@@ -770,30 +770,31 @@ abstract class _LeafIterator<K, V, E> implements Iterator<E> {
   _LeafNode<K, V>? _nextLeaf;
   int _nextIndex;
 
-  /// Key to resume from if the tree changed before the next step.
-  K? _seekKey;
+  /// Last yielded key (used for [current] and re-seeking after mutations),
+  /// or the inclusive start key before the first element of [valuesFromKey].
+  K? _key;
 
-  /// Whether [_seekKey] itself should be yielded when resuming.
+  /// Whether [_key] itself should be yielded when resuming.
   bool _seekInclusive;
 
-  /// Whether [_seekKey] is set.
+  /// Whether [_key] is set.
   bool _hasSeekKey;
 
-  var _hasCurrent = false;
   _LeafNode<K, V>? _currentLeaf;
   var _currentIndex = 0;
-  K? _currentKey;
   V? _currentValue;
 
-  _LeafIterator(this._tree, this._nextLeaf, this._nextIndex)
+  _LeafIterator(this._tree)
       : _modCount = _tree._modCount - 1,
+        _nextLeaf = _tree._head,
+        _nextIndex = 0,
         _seekInclusive = false,
         _hasSeekKey = false;
 
   _LeafIterator.fromKey(this._tree, K startKey)
       : _modCount = _tree._modCount,
         _nextIndex = 0,
-        _seekKey = startKey,
+        _key = startKey,
         _seekInclusive = true,
         _hasSeekKey = true {
     final (leaf, index) = _tree._seek(startKey, inclusive: true);
@@ -814,7 +815,7 @@ abstract class _LeafIterator<K, V, E> implements Iterator<E> {
     if (_modCount != modCount) {
       _modCount = modCount;
       if (_hasSeekKey) {
-        (leaf, idx) = _tree._seek(_seekKey as K, inclusive: _seekInclusive);
+        (leaf, idx) = _tree._seek(_key as K, inclusive: _seekInclusive);
       } else {
         leaf = _tree._head;
         idx = 0;
@@ -828,19 +829,16 @@ abstract class _LeafIterator<K, V, E> implements Iterator<E> {
     }
     if (current == null) {
       _nextLeaf = null;
-      _seekKey = null;
       _hasSeekKey = false;
       _clearCurrent();
       return false;
     }
 
     final key = current.keys[idx] as K;
-    _hasCurrent = true;
     _currentLeaf = current;
     _currentIndex = idx;
-    _currentKey = key;
+    _key = key;
     _currentValue = current.values[idx];
-    _seekKey = key;
     _seekInclusive = false;
     _hasSeekKey = true;
     _nextLeaf = current;
@@ -849,36 +847,35 @@ abstract class _LeafIterator<K, V, E> implements Iterator<E> {
   }
 
   void _clearCurrent() {
-    _hasCurrent = false;
     _currentLeaf = null;
-    _currentKey = null;
+    _key = null;
     _currentValue = null;
   }
 }
 
 class _BPlusKeyIterator<K, V> extends _LeafIterator<K, V, K> {
-  _BPlusKeyIterator(BPlusTree<K, V> tree) : super(tree, tree._head, 0);
+  _BPlusKeyIterator(super.tree);
 
   @override
   K get current {
-    if (!_hasCurrent) throw StateError('No current element');
-    return _currentKey as K;
+    if (_currentLeaf == null) throw StateError('No current element');
+    return _key as K;
   }
 }
 
 class _BPlusValueIterator<K, V> extends _LeafIterator<K, V, V> {
-  _BPlusValueIterator(BPlusTree<K, V> tree) : super(tree, tree._head, 0);
+  _BPlusValueIterator(super.tree);
 
   _BPlusValueIterator.fromKey(super.tree, super.startKey) : super.fromKey();
 
   @override
   V get current {
-    if (!_hasCurrent) throw StateError('No current element');
+    final leaf = _currentLeaf;
+    if (leaf == null) throw StateError('No current element');
     // While the structure is unchanged the slot still holds this entry, so
     // read it live to reflect in-place overwrites. Otherwise the entry may
     // have moved or been deleted, so return the value captured at moveNext.
-    final leaf = _currentLeaf;
-    if (leaf != null && _modCount == _tree._modCount) {
+    if (_modCount == _tree._modCount) {
       return leaf.values[_currentIndex] as V;
     }
     return _currentValue as V;

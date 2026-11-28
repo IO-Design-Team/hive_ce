@@ -101,12 +101,14 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
     final values = <Uint8List>[];
     while (reader.availableBytes > 0) {
       final view = reader.viewBytes(reader.readUint32());
-      final slack = view.buffer.lengthInBytes - view.length;
-      if (copy && (slack > _maxSlackBytes || slack > view.length)) {
-        values.add(Uint8List.fromList(view));
-      } else {
-        values.add(view);
+      if (copy) {
+        final slack = view.buffer.lengthInBytes - view.length;
+        if (slack > _maxSlackBytes || slack > view.length) {
+          values.add(Uint8List.fromList(view));
+          continue;
+        }
       }
+      values.add(view);
     }
     return values;
   }

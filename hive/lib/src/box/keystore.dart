@@ -230,8 +230,8 @@ class Keystore<E> {
         }
       }
 
-      if (key is int && key > _autoIncrement) {
-        _autoIncrement = key;
+      if (key is int) {
+        updateAutoIncrement(key);
       }
       _store.insert(key, deletedFrame);
       _notifier.notify(deletedFrame);
@@ -259,18 +259,14 @@ class Keystore<E> {
 
     final prevDeleted = canceled.previousDeletedEntries;
     if (prevDeleted != null) {
-      var forwarded = false;
       for (final t in transactions) {
         final nextPrev = t.previousDeletedEntries;
         if (nextPrev != null) {
           t.previousDeletedEntries = nextPrev + prevDeleted;
-          forwarded = true;
-          break;
+          return;
         }
       }
-      if (!forwarded) {
-        _deletedEntries += prevDeleted;
-      }
+      _deletedEntries += prevDeleted;
     }
   }
 

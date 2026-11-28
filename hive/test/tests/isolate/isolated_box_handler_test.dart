@@ -1,7 +1,6 @@
 @TestOn('vm')
 library;
 
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
@@ -46,8 +45,8 @@ void main() {
       connection.close();
     });
 
-    BoxImpl<Uint8List> createBox(String name) {
-      return BoxImpl<Uint8List>(
+    (BoxImpl<Uint8List>, IsolatedBoxHandler) createHandler(String name) {
+      final box = BoxImpl<Uint8List>(
         hive,
         name,
         null,
@@ -55,10 +54,12 @@ void main() {
         StorageBackendMemory(Uint8List(0), null, null),
         isolated: true,
       );
+      addTearDown(box.close);
+      return (box, IsolatedBoxHandler(box, connection));
     }
 
     LazyBoxImpl<Uint8List> createLazyBox(String name) {
-      return LazyBoxImpl<Uint8List>(
+      final box = LazyBoxImpl<Uint8List>(
         hive,
         name,
         null,
@@ -66,27 +67,31 @@ void main() {
         StorageBackendMemory(Uint8List(0), null, null),
         isolated: true,
       );
+      addTearDown(box.close);
+      return box;
     }
 
-    test('detaches surviving non-lazy putAll entry from large batch buffer',
-        () async {
-      final box = createBox('large_batch');
-      addTearDown(box.close);
-      final handler = IsolatedBoxHandler(box, connection);
+    Future<void> expectPutAllDetached(
+      String name, {
+      required int count,
+      required int payloadLength,
+    }) async {
+      final (box, handler) = createHandler(name);
 
-      final payload = Uint8List.fromList(List.generate(1000, (i) => i & 0xff));
-      final keys = [for (var i = 0; i < 1000; i++) 'k$i'];
-      final values = List.filled(1000, payload);
+      final payload =
+          Uint8List.fromList(List.generate(payloadLength, (i) => i & 0xff));
+      final keys = [for (var i = 0; i < count; i++) 'k$i'];
+      final values = List.filled(count, payload);
 
       await handler.call(
-        IsolateMethodCall('box_large_batch', 'putAll', {
+        IsolateMethodCall('box_$name', 'putAll', {
           'keys': keys,
           'values': _packValues(hive, values),
         }),
       );
 
       await handler.call(
-        IsolateMethodCall('box_large_batch', 'deleteAll', {
+        IsolateMethodCall('box_$name', 'deleteAll', {
           'keys': keys.sublist(1),
         }),
       );
@@ -94,40 +99,28 @@ void main() {
       final stored = box.get('k0') as Uint8List;
       expect(stored.buffer.lengthInBytes, stored.length);
       expect(_decodeValue(hive, stored), payload);
-    });
+    }
 
-    test('detaches surviving non-lazy putAll entry from small batch buffer',
-        () async {
-      final box = createBox('small_batch');
-      addTearDown(box.close);
-      final handler = IsolatedBoxHandler(box, connection);
+    test(
+      'detaches surviving non-lazy putAll entry from large batch buffer',
+      () => expectPutAllDetached(
+        'large_batch',
+        count: 1000,
+        payloadLength: 1000,
+      ),
+    );
 
-      final payload = Uint8List.fromList(List.generate(80, (i) => i & 0xff));
-      final keys = [for (var i = 0; i < 40; i++) 'k$i'];
-      final values = List.filled(40, payload);
-
-      await handler.call(
-        IsolateMethodCall('box_small_batch', 'putAll', {
-          'keys': keys,
-          'values': _packValues(hive, values),
-        }),
-      );
-
-      await handler.call(
-        IsolateMethodCall('box_small_batch', 'deleteAll', {
-          'keys': keys.sublist(1),
-        }),
-      );
-
-      final stored = box.get('k0') as Uint8List;
-      expect(stored.buffer.lengthInBytes, stored.length);
-      expect(_decodeValue(hive, stored), payload);
-    });
+    test(
+      'detaches surviving non-lazy putAll entry from small batch buffer',
+      () => expectPutAllDetached(
+        'small_batch',
+        count: 40,
+        payloadLength: 80,
+      ),
+    );
 
     test('detaches non-lazy addAll entries from shared batch buffer', () async {
-      final box = createBox('add_all');
-      addTearDown(box.close);
-      final handler = IsolatedBoxHandler(box, connection);
+      final (box, handler) = createHandler('add_all');
 
       final payload = Uint8List.fromList(List.generate(100, (i) => i & 0xff));
       final addedKeys = await handler.call(
@@ -147,9 +140,7 @@ void main() {
     test(
         'copies small entry and keeps large dominant entry as view in mixed putAll',
         () async {
-      final box = createBox('mixed_batch');
-      addTearDown(box.close);
-      final handler = IsolatedBoxHandler(box, connection);
+      final (box, handler) = createHandler('mixed_batch');
 
       final large = Uint8List.fromList(
         List.generate(70 * 1024, (i) => i & 0xff),
@@ -177,7 +168,6 @@ void main() {
     test('lazy box putAll succeeds without retaining value payloads in memory',
         () async {
       final box = createLazyBox('lazy_batch');
-      addTearDown(box.close);
       final handler = IsolatedBoxHandler(box, connection);
 
       final payload = Uint8List.fromList(List.generate(256, (i) => i & 0xff));

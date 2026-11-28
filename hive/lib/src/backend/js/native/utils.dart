@@ -3,34 +3,44 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart';
 
+Future<T> _eventFuture<T>(
+  EventTarget target,
+  String resolveEvent,
+  String rejectEvent,
+  T Function() resolveValue,
+  Object Function() rejectError,
+) {
+  final completer = Completer<T>();
+  late final EventListener onResolve;
+  late final EventListener onReject;
+  void cleanup() {
+    target.removeEventListener(resolveEvent, onResolve);
+    target.removeEventListener(rejectEvent, onReject);
+  }
+
+  onResolve = (Event e) {
+    cleanup();
+    if (!completer.isCompleted) completer.complete(resolveValue());
+  }.toJS;
+  onReject = (Event e) {
+    cleanup();
+    if (!completer.isCompleted) completer.completeError(rejectError());
+  }.toJS;
+  target.addEventListener(resolveEvent, onResolve);
+  target.addEventListener(rejectEvent, onReject);
+  return completer.future;
+}
+
 /// TODO: Document this!
 extension IDBRequestExtension on IDBRequest {
   /// TODO: Document this!
-  Future<T> asFuture<T extends JSAny?>() {
-    final completer = Completer<T>();
-    late final EventListener onSuccess;
-    late final EventListener onError;
-    void cleanup() {
-      removeEventListener('success', onSuccess);
-      removeEventListener('error', onError);
-    }
-
-    onSuccess = (Event e) {
-      cleanup();
-      if (!completer.isCompleted) completer.complete(result as T);
-    }.toJS;
-    onError = (Event e) {
-      cleanup();
-      if (!completer.isCompleted) {
-        completer.completeError(
-          error ?? StateError('IDBRequest failed without an error'),
-        );
-      }
-    }.toJS;
-    addEventListener('success', onSuccess);
-    addEventListener('error', onError);
-    return completer.future;
-  }
+  Future<T> asFuture<T extends JSAny?>() => _eventFuture<T>(
+        this,
+        'success',
+        'error',
+        () => result as T,
+        () => error ?? StateError('IDBRequest failed without an error'),
+      );
 }
 
 /// TODO: Document this!
@@ -61,31 +71,13 @@ extension IDBObjectStoreExtension on IDBObjectStore {
 extension IDBTransactionExtension on IDBTransaction {
   /// Returns a [Future] that completes when this transaction completes, or
   /// completes with an error if the transaction aborts.
-  Future<void> asFuture() {
-    final completer = Completer<void>();
-    late final EventListener onComplete;
-    late final EventListener onAbort;
-    void cleanup() {
-      removeEventListener('complete', onComplete);
-      removeEventListener('abort', onAbort);
-    }
-
-    onComplete = (Event e) {
-      cleanup();
-      if (!completer.isCompleted) completer.complete();
-    }.toJS;
-    onAbort = (Event e) {
-      cleanup();
-      if (!completer.isCompleted) {
-        completer.completeError(
-          error ?? StateError('IDBTransaction aborted without an error'),
-        );
-      }
-    }.toJS;
-    addEventListener('complete', onComplete);
-    addEventListener('abort', onAbort);
-    return completer.future;
-  }
+  Future<void> asFuture() => _eventFuture<void>(
+        this,
+        'complete',
+        'abort',
+        () {},
+        () => error ?? StateError('IDBTransaction aborted without an error'),
+      );
 
   /// Executes [action] synchronously within this transaction, aborting the
   /// transaction if [action] throws, and awaits transaction completion.
