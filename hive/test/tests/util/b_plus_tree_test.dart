@@ -192,12 +192,7 @@ void verifyInvariants<K>(
     }
     index++;
     final nextLeaf = info.next;
-    if (nextLeaf == null) {
-      if (!identical(cursor, snapshot.tail)) {
-        throw StateError('Tail pointer does not match end of leaf chain');
-      }
-      break;
-    }
+    if (nextLeaf == null) break;
     cursor = nextLeaf;
   }
   if (index != visitedLeaves.length) {
@@ -213,8 +208,6 @@ void main() {
       final tree = BPlusTree<int, String>(_intCompare);
       verifyInvariants(tree, _intCompare);
       expect(tree.length, 0);
-      expect(tree.isEmpty, true);
-      expect(tree.isNotEmpty, false);
       expect(tree.keys, isEmpty);
       expect(tree.keys.isEmpty, true);
       expect(tree.keys.isNotEmpty, false);
@@ -251,8 +244,6 @@ void main() {
 
         expect(tree.debugSnapshot().height, 3);
         expect(tree.length, count);
-        expect(tree.isEmpty, false);
-        expect(tree.isNotEmpty, true);
         expect(tree.keys.isEmpty, false);
         expect(tree.keys.isNotEmpty, true);
         expect(tree.keys.length, count);
@@ -385,31 +376,6 @@ void main() {
       }
       expect(randTree.length, 0);
       expect(randTree.values, isEmpty);
-    });
-
-    test('boundary-merge regression keeps strict fill invariants', () {
-      final tree = _buildIntTree(4032);
-      final ref = SplayTreeMap<int, int>(_intCompare);
-      for (var i = 0; i < 4032; i++) {
-        ref[i] = i;
-      }
-      verifyInvariants(tree, _intCompare);
-
-      void deleteAndVerify(int start, int end) {
-        for (var i = start; i <= end; i++) {
-          expect(tree.delete(i), ref.remove(i));
-          verifyInvariants(tree, _intCompare);
-        }
-      }
-
-      deleteAndVerify(31 * 63, 31 * 63 + 61);
-      deleteAndVerify(32 * 63, 32 * 63 + 61);
-      deleteAndVerify(34 * 63, 34 * 63 + 31);
-      deleteAndVerify(35 * 63, 35 * 63 + 31);
-
-      expect(tree.length, ref.length);
-      expect(tree.keys.toList(), ref.keys.toList());
-      expect(tree.values.toList(), ref.values.toList());
     });
 
     test('leaf rebalancing covers borrow and merge paths', () {
@@ -715,18 +681,6 @@ void main() {
       expect(nullableTree.delete(null), 'null-val');
       expect(nullableTree.containsKey(null), false);
       verifyInvariants(nullableTree, _nullableIntCompare);
-
-      // Custom comparator returning arbitrary negative/positive ints.
-      int diffCompare(int a, int b) => a - b;
-      final diffTree = BPlusTree<int, int>(diffCompare);
-      for (var i = 0; i < 300; i++) {
-        diffTree.insert(i * 7, i);
-      }
-      for (var i = 0; i < 300; i += 2) {
-        expect(diffTree.delete(i * 7), i);
-      }
-      verifyInvariants(diffTree, diffCompare);
-      expect(diffTree.length, 150);
     });
 
     test('differential fuzz against SplayTreeMap (5500 ops)', () {

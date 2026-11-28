@@ -67,7 +67,9 @@ class Class2Adapter extends TypeAdapter<Class2> {
   @override
   Class2 read(BinaryReader reader) {
     final numOfFields = reader.readByte();
-    dynamic field0, field1, field6;
+    dynamic field0;
+    dynamic field1;
+    dynamic field6;
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         case 0:
@@ -156,7 +158,10 @@ class IterableClassAdapter extends TypeAdapter<IterableClass> {
   @override
   IterableClass read(BinaryReader reader) {
     final numOfFields = reader.readByte();
-    dynamic field0, field1, field2, field3;
+    dynamic field0;
+    dynamic field1;
+    dynamic field2;
+    dynamic field3;
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         case 0:
@@ -211,7 +216,10 @@ class ConstructorDefaultsAdapter extends TypeAdapter<ConstructorDefaults> {
   @override
   ConstructorDefaults read(BinaryReader reader) {
     final numOfFields = reader.readByte();
-    dynamic field0, field1, field2, field3;
+    dynamic field0;
+    dynamic field1;
+    dynamic field2;
+    dynamic field3;
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         case 0:
@@ -266,7 +274,9 @@ class NullableTypesAdapter extends TypeAdapter<NullableTypes> {
   @override
   NullableTypes read(BinaryReader reader) {
     final numOfFields = reader.readByte();
-    dynamic field0, field1, field2;
+    dynamic field0;
+    dynamic field1;
+    dynamic field2;
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         case 0:
@@ -316,7 +326,10 @@ class NamedImportsAdapter extends TypeAdapter<NamedImports> {
   @override
   NamedImports read(BinaryReader reader) {
     final numOfFields = reader.readByte();
-    dynamic field0, field1, field2, field3;
+    dynamic field0;
+    dynamic field1;
+    dynamic field2;
+    dynamic field3;
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         case 0:

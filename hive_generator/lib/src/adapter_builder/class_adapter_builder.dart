@@ -83,9 +83,9 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
     returnCode.writeln(';');
 
-    // Even with no fields to assign, the payload may still contain fields
-    // (e.g. legacy data from removed/ignored fields or getter-only fields).
-    // Drain them so subsequent reads in the same stream are not corrupted.
+    // Even with no fields to assign, serialized data may still contain legacy
+    // fields (e.g. from removed or ignored fields). Drain them so subsequent
+    // reads in the same stream are not corrupted.
     if (fieldIndices.isEmpty) {
       return '''
     final numOfFields = reader.readByte();
@@ -100,7 +100,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
     final sorted = fieldIndices.toList()..sort();
     return '''
     final numOfFields = reader.readByte();
-    dynamic ${sorted.map((i) => 'field$i').join(', ')};
+    ${sorted.map((i) => 'dynamic field$i;').join('\n')}
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         ${sorted.map((i) => 'case $i: field$i = reader.read();').join('\n')}

@@ -477,6 +477,8 @@ class BinaryWriterImpl extends BinaryWriter {
 /// Caches a single [BinaryWriterImpl] for reuse across sequential writes while
 /// bounding retained buffer memory to 64 KiB (65536 bytes) and remaining safe
 /// under re-entrant calls.
+///
+/// Not part of public API
 class ReusableBinaryWriter {
   static const _maxRetainedBufferSize = 65536;
 

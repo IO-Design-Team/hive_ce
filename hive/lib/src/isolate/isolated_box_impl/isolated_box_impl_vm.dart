@@ -76,7 +76,7 @@ abstract class IsolatedBoxBaseImpl<E>
           ),
         )
         .cast<BoxEvent>();
-    return stream.where((event) => key == null || event.key == key);
+    return key == null ? stream : stream.where((event) => event.key == key);
   }
 
   @override
