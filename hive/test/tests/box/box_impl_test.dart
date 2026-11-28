@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/backend/storage_backend.dart';
 import 'package:hive_ce/src/binary/frame.dart';
@@ -220,6 +222,125 @@ void main() {
         ),
       );
       expect(box.toMap(), {'key1': 1, 'key2': 2, 'key4': 444});
+    });
+
+    group('.clear()', () {
+      test('clears keystore transactionally and backend', () async {
+        final backend = MockStorageBackend();
+        final keystore = MockKeystore();
+
+        when(keystore.beginClearTransaction).thenReturn(2);
+        returnFutureVoid(when(backend.clear));
+
+        final box = _getBox(backend: backend, keystore: keystore);
+
+        expect(await box.clear(), 2);
+        verifyInOrder([
+          keystore.beginClearTransaction,
+          backend.clear,
+          keystore.commitTransaction,
+        ]);
+      });
+
+      test('cancels transaction and rethrows on backend error', () async {
+        final backend = MockStorageBackend();
+        final keystore = MockKeystore();
+
+        when(keystore.beginClearTransaction).thenReturn(2);
+        when(backend.clear).thenThrow('clear failed');
+
+        final box = _getBox(backend: backend, keystore: keystore);
+
+        await expectLater(box.clear, throwsA('clear failed'));
+        verifyInOrder([
+          keystore.beginClearTransaction,
+          backend.clear,
+          keystore.cancelTransaction,
+        ]);
+        verifyNever(keystore.commitTransaction);
+      });
+
+      test('throws if box is closed', () async {
+        final backend = MockStorageBackend();
+        returnFutureVoid(when(backend.close));
+
+        final box = _getBox(backend: backend);
+        await box.close();
+        expect(box.clear, throwsHiveError(['closed']));
+      });
+
+      test('preserves concurrent put issued while clear is in flight',
+          () async {
+        final backend = MockStorageBackend();
+        final clearCompleter = Completer<void>();
+        final writeCompleter = Completer<void>();
+        when(backend.clear).thenAnswer((_) => clearCompleter.future);
+        when(() => backend.writeFrames(any()))
+            .thenAnswer((_) => writeCompleter.future);
+
+        final box = _getBox(
+          backend: backend,
+          keystore: Keystore.debug(frames: [Frame('old', 'v0')]),
+        );
+
+        final clearFuture = box.clear();
+        final putFuture = box.put('x', 'v');
+
+        expect(box.get('old'), null);
+        expect(box.get('x'), 'v');
+
+        clearCompleter.complete();
+        await clearFuture;
+        expect(box.get('x'), 'v');
+
+        writeCompleter.complete();
+        await putFuture;
+        expect(box.toMap(), {'x': 'v'});
+      });
+
+      test('handles failure of concurrent clear or put properly', () async {
+        // Case 1: clear fails while put succeeds -> old entries + 'x' survive.
+        final backend1 = MockStorageBackend();
+        final clear1 = Completer<void>();
+        final write1 = Completer<void>();
+        when(backend1.clear).thenAnswer((_) => clear1.future);
+        when(() => backend1.writeFrames(any()))
+            .thenAnswer((_) => write1.future);
+
+        final box1 = _getBox(
+          backend: backend1,
+          keystore: Keystore.debug(frames: [Frame('old', 'v0')]),
+        );
+        final clearFuture1 = expectLater(box1.clear(), throwsA('clear err'));
+        final putFuture1 = box1.put('x', 'v');
+
+        clear1.completeError('clear err');
+        await clearFuture1;
+        write1.complete();
+        await putFuture1;
+        expect(box1.toMap(), {'old': 'v0', 'x': 'v'});
+
+        // Case 2: clear succeeds while put fails -> box ends empty.
+        final backend2 = MockStorageBackend();
+        final clear2 = Completer<void>();
+        final write2 = Completer<void>();
+        when(backend2.clear).thenAnswer((_) => clear2.future);
+        when(() => backend2.writeFrames(any()))
+            .thenAnswer((_) => write2.future);
+
+        final box2 = _getBox(
+          backend: backend2,
+          keystore: Keystore.debug(frames: [Frame('old', 'v0')]),
+        );
+        final clearFuture2 = box2.clear();
+        final putFuture2 = expectLater(box2.put('x', 'v'), throwsA('put err'));
+
+        clear2.complete();
+        await clearFuture2;
+        write2.completeError('put err');
+        await putFuture2;
+        expect(box2.toMap(), isEmpty);
+      });
     });
   });
 }

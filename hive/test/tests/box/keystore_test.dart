@@ -684,5 +684,164 @@ void main() {
         );
       });
     });
+
+    group('.beginClearTransaction()', () {
+      test('clears store, disposes HiveObjects, resets counters, and notifies',
+          () {
+        final notifier = MockChangeNotifier();
+        final hiveObject = TestHiveObject();
+        final box = MockBox();
+        final keystore = Keystore.debug(
+          frames: [
+            Frame(5, 'v5'),
+            Frame('obj', hiveObject),
+          ],
+          box: box,
+          notifier: notifier,
+        );
+        keystore.insert(Frame.deleted(5));
+        expect(keystore.deletedEntries, 1);
+        expect(keystore.autoIncrement(), 6);
+        reset(notifier);
+
+        final count = keystore.beginClearTransaction();
+
+        expect(count, 1);
+        expect(keystore.frames, isEmpty);
+        expect(keystore.deletedEntries, 0);
+        expect(keystore.autoIncrement(), 0);
+        expect(hiveObject.key, null);
+        expect(hiveObject.box, null);
+        expect(keystore.transactions.length, 1);
+        expect(keystore.transactions.first.previousDeletedEntries, 1);
+        expect(
+          keystore.transactions.first.deleted,
+          {'obj': Frame('obj', hiveObject)},
+        );
+        verify(
+          () => notifier.notify(
+            Frame.deleted('obj'),
+            deletedValue: hiveObject,
+          ),
+        );
+      });
+
+      test('pushes transaction even when keystore is empty', () {
+        final keystore = Keystore.debug();
+
+        final count = keystore.beginClearTransaction();
+
+        expect(count, 0);
+        expect(keystore.transactions.length, 1);
+        expect(keystore.transactions.first.deleted, isEmpty);
+        expect(keystore.transactions.first.previousDeletedEntries, 0);
+      });
+
+      test(
+          'cancelTransaction restores frames, autoIncrement, deletedEntries, '
+          'and HiveObjects', () {
+        final notifier = MockChangeNotifier();
+        final hiveObject = TestHiveObject();
+        final box = MockBox();
+        final keystore = Keystore.debug(
+          frames: [
+            Frame(10, 'ten'),
+            Frame('a', hiveObject),
+          ],
+          box: box,
+          notifier: notifier,
+        );
+        keystore.insert(Frame(10, 'ten2'));
+        expect(keystore.deletedEntries, 1);
+        reset(notifier);
+
+        keystore.beginClearTransaction();
+        expect(keystore.frames, isEmpty);
+        expect(hiveObject.key, null);
+        expect(hiveObject.box, null);
+
+        keystore.cancelTransaction();
+        expect(
+          keystore.frames,
+          [Frame(10, 'ten2'), Frame('a', hiveObject)],
+        );
+        expect(keystore.deletedEntries, 1);
+        expect(keystore.autoIncrement(), 11);
+        expect(hiveObject.key, 'a');
+        expect(hiveObject.box, box);
+        expect(keystore.transactions, isEmpty);
+        verify(() => notifier.notify(Frame(10, 'ten2')));
+        verify(() => notifier.notify(Frame('a', hiveObject)));
+      });
+
+      test('interleaves with following put transaction', () {
+        final keystore = Keystore.debug(
+          frames: [
+            Frame('a', 1),
+            Frame('b', 2),
+          ],
+        );
+
+        keystore.beginClearTransaction();
+        keystore.beginTransaction([Frame('a', 10), Frame('x', 99)]);
+        expect(keystore.frames, [Frame('a', 10), Frame('x', 99)]);
+
+        // Clear fails while put is still pending: 'a' and 'x' stay from put,
+        // and original 'a' -> 1 is forwarded into the put transaction.
+        keystore.cancelTransaction();
+        expect(
+          keystore.frames,
+          [Frame('a', 10), Frame('b', 2), Frame('x', 99)],
+        );
+
+        // If the put then fails too, original 'a' -> 1 is restored and 'x' removed.
+        keystore.cancelTransaction();
+        expect(keystore.frames, [Frame('a', 1), Frame('b', 2)]);
+
+        // Separate case: clear commits, then following put cancels.
+        keystore.beginClearTransaction();
+        keystore.beginTransaction([Frame('x', 99)]);
+        keystore.commitTransaction();
+        keystore.cancelTransaction();
+        expect(keystore.frames, isEmpty);
+      });
+
+      test('override followed by clear forwards original frame on put cancel',
+          () {
+        final keystore = Keystore.debug(frames: [Frame('a', 1)]);
+        keystore.beginTransaction([Frame('a', 2)]);
+        keystore.beginClearTransaction();
+        expect(keystore.frames, isEmpty);
+
+        // Put fails before clear finishes: store stays empty.
+        keystore.cancelTransaction();
+        expect(keystore.frames, isEmpty);
+
+        // Clear then also fails: restores original 'a' -> 1 and deletedEntries.
+        keystore.cancelTransaction();
+        expect(keystore.frames, [Frame('a', 1)]);
+        expect(keystore.deletedEntries, 1);
+      });
+
+      test('chained clears forward previousDeletedEntries on cancel', () {
+        final keystore = Keystore.debug(frames: [Frame('a', 1)]);
+        keystore.insert(Frame('a', 2));
+        expect(keystore.deletedEntries, 1);
+
+        keystore.beginClearTransaction();
+        keystore.beginTransaction([Frame('b', 3)]);
+        keystore.beginClearTransaction();
+
+        // First clear cancels while second clear is still pending.
+        keystore.cancelTransaction();
+        expect(keystore.deletedEntries, 0);
+
+        // Put commits, then second clear cancels and restores deletedEntries.
+        keystore.commitTransaction();
+        keystore.cancelTransaction();
+        expect(keystore.frames, [Frame('a', 2), Frame('b', 3)]);
+        expect(keystore.deletedEntries, 1);
+      });
+    });
   });
 }
