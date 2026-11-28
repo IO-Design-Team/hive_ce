@@ -1,5 +1,6 @@
 ## NEXT
 
+- Speeds up box indexing with an order-64 B+ tree
 - Speeds up `IsolatedHive` reads and watch events by detaching oversized backing buffers and packing bulk reads into a single `TransferableTypedData`
 - Speeds up `IsolatedHive` batch and large writes by packing batch values into a single buffer and using selective `TransferableTypedData`
 - Speeds up web batch writes (`StorageBackendJs.writeFrames()`) and `CollectionBox.deleteAll()` by batching IndexedDB operations in a single transaction and fixing O(N²) cached key removal
