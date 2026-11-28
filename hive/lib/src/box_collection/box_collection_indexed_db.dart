@@ -95,11 +95,6 @@ class BoxCollection implements implementation.BoxCollection {
     for (final fun in cache) {
       unawaited(fun(txn));
     }
-    final completer = Completer<void>();
-    txn.oncomplete = (Event e) {
-      completer.complete();
-    }.toJS;
-    return;
   }
 
   @override
@@ -299,6 +294,9 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
         }
       });
     } else {
+      // Await request futures rather than txn.run() on a shared transaction so
+      // cache updates apply in request order (not after txn complete, when a
+      // later put on the same key could already have written the cache).
       final store = txn.objectStore(name);
       final requests = [
         for (final key in keys) store.delete(key.toJS).asFuture(),

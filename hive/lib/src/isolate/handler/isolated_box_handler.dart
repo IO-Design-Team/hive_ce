@@ -86,14 +86,27 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
     return TransferableTypedData.fromList(chunks);
   }
 
-  static List<Uint8List> _unpackValues(dynamic value) {
+  // Unpack values packed by the client as [length, bytes]*.
+  //
+  // Each value is a view into the shared batch buffer. Non-lazy boxes keep
+  // values in memory, so a single surviving view with significant slack (either
+  // > 4 KiB or larger than the value itself) would pin the entire batch
+  // buffer. Copy those views on non-lazy boxes while avoiding extra copies for
+  // lazy boxes, single-entry batches, and dominant entries.
+  static List<Uint8List> _unpackValues(dynamic value, {required bool copy}) {
     final reader = BinaryReaderImpl(
       unwrapBytes(value),
       TypeRegistryImpl.nullImpl,
     );
     final values = <Uint8List>[];
     while (reader.availableBytes > 0) {
-      values.add(reader.viewBytes(reader.readUint32()));
+      final view = reader.viewBytes(reader.readUint32());
+      final slack = view.buffer.lengthInBytes - view.length;
+      if (copy && (slack > _maxSlackBytes || slack > view.length)) {
+        values.add(Uint8List.fromList(view));
+      } else {
+        values.add(view);
+      }
     }
     return values;
   }
@@ -136,13 +149,15 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
         await box.putAll(
           Map.fromIterables(
             call.arguments['keys'] as List,
-            _unpackValues(call.arguments['values']),
+            _unpackValues(call.arguments['values'], copy: !box.lazy),
           ),
         );
       case 'add':
         return await box.add(unwrapBytes(call.arguments['value']));
       case 'addAll':
-        final keys = await box.addAll(_unpackValues(call.arguments['values']));
+        final keys = await box.addAll(
+          _unpackValues(call.arguments['values'], copy: !box.lazy),
+        );
         return keys.toList();
       case 'delete':
         await box.delete(call.arguments['key']);

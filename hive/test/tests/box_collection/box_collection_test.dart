@@ -179,6 +179,25 @@ void main() {
         expect(await box.get('fluffy'), null);
         expect(await box.getAllValues(), {});
       });
+
+      test('followed by put inside transaction keeps put value', () async {
+        final collection = await _openCollection(withData: true);
+        final box = await collection.openBox('cats');
+        await box.getAllKeys();
+        await box.get('fluffy');
+
+        await collection.transaction(() async {
+          await box.deleteAll(['fluffy']);
+          await box.put('fluffy', {'name': 'Fluffy2', 'age': 5});
+        });
+
+        expect(await box.get('fluffy'), {'name': 'Fluffy2', 'age': 5});
+        expect(await box.getAllKeys(), unorderedEquals(['fluffy', 'loki']));
+        expect(await box.getAllValues(), {
+          'fluffy': {'name': 'Fluffy2', 'age': 5},
+          'loki': {'name': 'Loki', 'age': 2},
+        });
+      });
     });
 
     test('.clear()', () async {
@@ -186,6 +205,32 @@ void main() {
       final box = await collection.openBox('cats');
       await box.clear();
       expect(await box.getAllKeys(), []);
+    });
+
+    test('.clear() without await followed by put() on preloaded box', () async {
+      final collection = await _openCollection();
+      final box = await collection.openBox<Map>('cats', preload: true);
+      await box.clear();
+      await box.put('old', {'name': 'Old', 'age': 1});
+
+      final clearFuture = box.clear();
+      await box.put('x', {'name': 'X', 'age': 2});
+      await clearFuture;
+
+      expect(await box.get('old'), null);
+      expect(await box.get('x'), {'name': 'X', 'age': 2});
+      expect(await box.getAllKeys(), ['x']);
+
+      if (!isBrowser) {
+        await Hive.close();
+        collection.close();
+
+        final reopened = await _openCollection();
+        final reopenedBox = await reopened.openBox<Map>('cats', preload: true);
+        expect(await reopenedBox.get('old'), null);
+        expect(await reopenedBox.get('x'), {'name': 'X', 'age': 2});
+        expect(await reopenedBox.getAllKeys(), ['x']);
+      }
     });
 
     test('json', () async {

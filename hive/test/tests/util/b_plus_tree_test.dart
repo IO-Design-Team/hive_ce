@@ -661,7 +661,8 @@ void main() {
       );
 
       // Mid-iteration leaf merge: pre-trim leaf 0 to 32 entries, then delete
-      // enough entries from leaf 1 mid-iteration that leaf 1 merges left.
+      // enough entries from leaf 1 mid-iteration that leaf 1 merges left;
+      // iteration must continue across the merged leaf and remaining leaves.
       final multiMerge = BPlusTree<int, int>(_intCompare);
       for (var i = 0; i < 150; i++) {
         multiMerge.insert(i, i);
@@ -679,7 +680,10 @@ void main() {
         }
       }
       verifyInvariants(multiMerge, _intCompare);
-      expect(mergeCollected, [63, 64, 65]);
+      expect(
+        mergeCollected,
+        [63, 64, 65, for (var i = 98; i < 150; i++) i],
+      );
     });
 
     test('custom comparators and nullable keys and values', () {
@@ -892,6 +896,125 @@ void main() {
       expect(valIt.current, 10);
       expect(valIt.moveNext(), false);
       expect(() => valIt.current, throwsStateError);
+    });
+
+    group('iteration during mutation', () {
+      test('deletes every key while iterating keys and values', () {
+        for (final n in [10, 1000]) {
+          final keysTree = _buildIntTree(n);
+          final visitedKeys = <int>[];
+          for (final key in keysTree.keys) {
+            visitedKeys.add(key);
+            keysTree.delete(key);
+          }
+          expect(visitedKeys, List.generate(n, (i) => i));
+          expect(keysTree.isEmpty, true);
+          verifyInvariants(keysTree, _intCompare);
+
+          final valuesTree = _buildIntTree(n);
+          final visitedValues = <int>[];
+          for (final value in valuesTree.values) {
+            visitedValues.add(value);
+            valuesTree.delete(value);
+          }
+          expect(visitedValues, List.generate(n, (i) => i));
+          expect(valuesTree.isEmpty, true);
+          verifyInvariants(valuesTree, _intCompare);
+        }
+      });
+
+      test('deletes every key while iterating valuesFromKey', () {
+        const n = 500;
+        final tree = _buildIntTree(n);
+        final visited = <int>[];
+        for (final value in tree.valuesFromKey(0)) {
+          visited.add(value);
+          tree.delete(value);
+        }
+        expect(visited, List.generate(n, (i) => i));
+        expect(tree.isEmpty, true);
+        verifyInvariants(tree, _intCompare);
+      });
+
+      test('deletes matching keys via where()', () {
+        const n = 500;
+        final tree = _buildIntTree(n);
+        final visited = <int>[];
+        for (final key in tree.keys.where((k) => k.isEven)) {
+          visited.add(key);
+          tree.delete(key);
+        }
+        expect(visited, [for (var i = 0; i < n; i += 2) i]);
+        expect(tree.keys.toList(), [for (var i = 1; i < n; i += 2) i]);
+        verifyInvariants(tree, _intCompare);
+      });
+
+      test('inserts before and after cursor without duplicates', () {
+        const n = 200;
+        final treeBefore = _buildIntTree(n, step: 10);
+        final seenBefore = <int>[];
+        for (final k in treeBefore.keys) {
+          seenBefore.add(k);
+          if (k % 10 == 0) {
+            treeBefore.insert(k - 5, k - 5);
+          }
+        }
+        expect(seenBefore, List.generate(n, (i) => i * 10));
+        expect(treeBefore.length, n * 2);
+        verifyInvariants(treeBefore, _intCompare);
+
+        final treeAfter = _buildIntTree(n, step: 10);
+        final seenAfter = <int>[];
+        for (final k in treeAfter.keys) {
+          seenAfter.add(k);
+          if (k % 10 == 0) {
+            treeAfter.insert(k + 5, k + 5);
+          }
+        }
+        expect(seenAfter, List.generate(n * 2, (i) => i * 5));
+        expect(seenAfter.toSet().length, n * 2);
+        verifyInvariants(treeAfter, _intCompare);
+      });
+
+      test('reflects in-place overwrites and caches deleted current', () {
+        final tree = _buildIntTree(5);
+        final valIt = tree.values.iterator;
+        expect(valIt.moveNext(), true);
+        expect(valIt.current, 0);
+        tree.insert(0, 999);
+        expect(valIt.current, 999);
+
+        final keyIt = tree.keys.iterator;
+        expect(keyIt.moveNext(), true);
+        expect(keyIt.current, 0);
+        tree.delete(0);
+        expect(keyIt.current, 0);
+
+        expect(valIt.moveNext(), true);
+        expect(valIt.current, 1);
+        tree.delete(1);
+        expect(valIt.current, 1);
+        expect(valIt.moveNext(), true);
+        expect(valIt.current, 2);
+      });
+
+      test('clear before first moveNext returns false', () {
+        final tree = _buildIntTree(100);
+        final keyIt = tree.keys.iterator;
+        final valIt = tree.values.iterator;
+        tree.clear();
+        expect(keyIt.moveNext(), false);
+        expect(valIt.moveNext(), false);
+      });
+
+      test('exhausted iterator stays false across later inserts', () {
+        final tree = _buildIntTree(3);
+        final it = tree.keys.iterator;
+        while (it.moveNext()) {}
+        tree.insert(100, 100);
+        expect(it.moveNext(), false);
+        expect(() => it.current, throwsStateError);
+      });
     });
   });
 }

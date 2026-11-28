@@ -18,6 +18,10 @@ class KeyTransaction<E> {
   /// The frames that have been deleted
   final Map<dynamic, Frame> deleted = HashMap();
 
+  /// The previous deleted entry count for a clear transaction, used to
+  /// restore deletedEntries if the clear is canceled.
+  int? previousDeletedEntries;
+
   /// Not part of public API
   @visibleForTesting
   KeyTransaction();
@@ -226,6 +230,9 @@ class Keystore<E> {
         }
       }
 
+      if (key is int && key > _autoIncrement) {
+        _autoIncrement = key;
+      }
       _store.insert(key, deletedFrame);
       _notifier.notify(deletedFrame);
     }
@@ -249,12 +256,25 @@ class Keystore<E> {
         _notifier.notify(Frame.deleted(key), deletedValue: deletedFrame?.value);
       }
     }
+
+    final prevDeleted = canceled.previousDeletedEntries;
+    if (prevDeleted != null) {
+      var forwarded = false;
+      for (final t in transactions) {
+        final nextPrev = t.previousDeletedEntries;
+        if (nextPrev != null) {
+          t.previousDeletedEntries = nextPrev + prevDeleted;
+          forwarded = true;
+          break;
+        }
+      }
+      if (!forwarded) {
+        _deletedEntries += prevDeleted;
+      }
+    }
   }
 
-  /// Not part of public API
-  int clear() {
-    final frameList = frames.toList();
-
+  int _clearInternal(List<Frame> frameList) {
     _store.clear();
 
     for (final frame in frameList) {
@@ -268,6 +288,21 @@ class Keystore<E> {
     _autoIncrement = -1;
     return frameList.length;
   }
+
+  /// Not part of public API
+  int beginClearTransaction() {
+    final frameList = frames.toList();
+    final transaction = KeyTransaction<E>()
+      ..previousDeletedEntries = _deletedEntries;
+    for (final frame in frameList) {
+      transaction.deleted[frame.key] = frame;
+    }
+    transactions.add(transaction);
+    return _clearInternal(frameList);
+  }
+
+  /// Not part of public API
+  int clear() => _clearInternal(frames.toList());
 
   /// Not part of public API
   Future close() {

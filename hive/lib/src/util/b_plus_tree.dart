@@ -205,6 +205,11 @@ class BPlusTree<K, V> {
   var _height = 1;
   var _length = 0;
 
+  /// Incremented whenever a key is added or removed, so iterators can detect
+  /// that entries may have moved. Overwriting an existing key's value does not
+  /// move entries and does not increment this.
+  var _modCount = 0;
+
   final _pathNodes = List<_InternalNode<K>?>.filled(_maxHeight, null);
   final _pathIndices = Int32List(_maxHeight);
 
@@ -275,21 +280,17 @@ class BPlusTree<K, V> {
     final leaf = _findLeaf(startKey);
     final idx = _findInLeaf(leaf, startKey);
     if (idx < 0) return const Iterable.empty();
-    return _valuesFrom(leaf, idx);
+    return _BPlusValuesFromIterable<K, V>(this, startKey);
   }
 
-  Iterable<V> _valuesFrom(_LeafNode<K, V> startLeaf, int startIndex) sync* {
-    _LeafNode<K, V>? leaf = startLeaf;
-    var idx = startIndex;
-    while (leaf != null) {
-      final values = leaf.values;
-      while (idx < leaf.count) {
-        yield values[idx] as V;
-        idx++;
-      }
-      leaf = leaf.next;
-      idx = 0;
-    }
+  /// Returns the leaf and slot of the first entry whose key is greater than
+  /// (or, if [inclusive], equal to) [key]. The slot may equal the leaf's count,
+  /// in which case iteration continues with the next leaf.
+  (_LeafNode<K, V>, int) _seek(K key, {required bool inclusive}) {
+    final leaf = _findLeaf(key);
+    final pos = _findInLeaf(leaf, key);
+    if (pos >= 0) return (leaf, inclusive ? pos : pos + 1);
+    return (leaf, -pos - 1);
   }
 
   /// Not part of public API
@@ -303,6 +304,7 @@ class BPlusTree<K, V> {
         tail.count = tailCount + 1;
         _incrementRightSpine();
         _length++;
+        _modCount++;
         return null;
       }
 
@@ -314,6 +316,7 @@ class BPlusTree<K, V> {
       _tail = newTail;
       _insertTailLeaf(key, newTail);
       _length++;
+      _modCount++;
       return null;
     }
 
@@ -353,6 +356,7 @@ class BPlusTree<K, V> {
       }
       _clearPath(depth);
       _length++;
+      _modCount++;
       return null;
     }
 
@@ -383,6 +387,7 @@ class BPlusTree<K, V> {
       _minFill,
     );
     _length++;
+    _modCount++;
     return null;
   }
 
@@ -408,6 +413,7 @@ class BPlusTree<K, V> {
     final oldValue = leaf.values[idx];
     leaf.removeAt(idx);
     _length--;
+    _modCount++;
 
     if (depth > 0) {
       for (var level = 0; level < depth; level++) {
@@ -749,43 +755,133 @@ class BPlusTree<K, V> {
       );
 }
 
+/// Iterates leaf entries in key order while tolerating concurrent mutation.
+///
+/// Iteration is commonly interleaved with writes (for example
+/// `for (final key in box.keys) await box.delete(key);`). Inserts and deletes
+/// shift entries within leaves and merge or split leaves, so a raw
+/// (leaf, index) cursor would skip, repeat, or stop early. Whenever the tree's
+/// structure changed since the last step, the cursor is re-seeked to the first
+/// entry after the last yielded key in O(log n).
 abstract class _LeafIterator<K, V, E> implements Iterator<E> {
+  final BPlusTree<K, V> _tree;
+  int _modCount;
+
   _LeafNode<K, V>? _nextLeaf;
-  var _nextIndex = 0;
+  int _nextIndex;
+
+  /// Key to resume from if the tree changed before the next step.
+  K? _seekKey;
+
+  /// Whether [_seekKey] itself should be yielded when resuming.
+  bool _seekInclusive;
+
+  /// Whether [_seekKey] is set.
+  bool _hasSeekKey;
+
+  var _hasCurrent = false;
   _LeafNode<K, V>? _currentLeaf;
   var _currentIndex = 0;
+  K? _currentKey;
+  V? _currentValue;
 
-  _LeafIterator(this._nextLeaf);
+  _LeafIterator(this._tree, this._nextLeaf, this._nextIndex)
+      : _modCount = _tree._modCount - 1,
+        _seekInclusive = false,
+        _hasSeekKey = false;
+
+  _LeafIterator.fromKey(this._tree, K startKey)
+      : _modCount = _tree._modCount,
+        _nextIndex = 0,
+        _seekKey = startKey,
+        _seekInclusive = true,
+        _hasSeekKey = true {
+    final (leaf, index) = _tree._seek(startKey, inclusive: true);
+    _nextLeaf = leaf;
+    _nextIndex = index;
+  }
 
   @override
   bool moveNext() {
     var leaf = _nextLeaf;
-    var idx = _nextIndex;
-    while (leaf != null && idx >= leaf.count) {
-      leaf = leaf.next;
-      idx = 0;
-    }
     if (leaf == null) {
-      _currentLeaf = null;
-      _nextLeaf = null;
+      _clearCurrent();
       return false;
     }
-    _currentLeaf = leaf;
+    var idx = _nextIndex;
+
+    final modCount = _tree._modCount;
+    if (_modCount != modCount) {
+      _modCount = modCount;
+      if (_hasSeekKey) {
+        (leaf, idx) = _tree._seek(_seekKey as K, inclusive: _seekInclusive);
+      } else {
+        leaf = _tree._head;
+        idx = 0;
+      }
+    }
+
+    _LeafNode<K, V>? current = leaf;
+    while (current != null && idx >= current.count) {
+      current = current.next;
+      idx = 0;
+    }
+    if (current == null) {
+      _nextLeaf = null;
+      _seekKey = null;
+      _hasSeekKey = false;
+      _clearCurrent();
+      return false;
+    }
+
+    final key = current.keys[idx] as K;
+    _hasCurrent = true;
+    _currentLeaf = current;
     _currentIndex = idx;
-    _nextLeaf = leaf;
+    _currentKey = key;
+    _currentValue = current.values[idx];
+    _seekKey = key;
+    _seekInclusive = false;
+    _hasSeekKey = true;
+    _nextLeaf = current;
     _nextIndex = idx + 1;
     return true;
+  }
+
+  void _clearCurrent() {
+    _hasCurrent = false;
+    _currentLeaf = null;
+    _currentKey = null;
+    _currentValue = null;
   }
 }
 
 class _BPlusKeyIterator<K, V> extends _LeafIterator<K, V, K> {
-  _BPlusKeyIterator(super.firstLeaf);
+  _BPlusKeyIterator(BPlusTree<K, V> tree) : super(tree, tree._head, 0);
 
   @override
   K get current {
+    if (!_hasCurrent) throw StateError('No current element');
+    return _currentKey as K;
+  }
+}
+
+class _BPlusValueIterator<K, V> extends _LeafIterator<K, V, V> {
+  _BPlusValueIterator(BPlusTree<K, V> tree) : super(tree, tree._head, 0);
+
+  _BPlusValueIterator.fromKey(super.tree, super.startKey) : super.fromKey();
+
+  @override
+  V get current {
+    if (!_hasCurrent) throw StateError('No current element');
+    // While the structure is unchanged the slot still holds this entry, so
+    // read it live to reflect in-place overwrites. Otherwise the entry may
+    // have moved or been deleted, so return the value captured at moveNext.
     final leaf = _currentLeaf;
-    if (leaf == null) throw StateError('No current element');
-    return leaf.keys[_currentIndex] as K;
+    if (leaf != null && _modCount == _tree._modCount) {
+      return leaf.values[_currentIndex] as V;
+    }
+    return _currentValue as V;
   }
 }
 
@@ -794,6 +890,11 @@ abstract class _BPlusIterable<K, V, E> extends IterableBase<E> {
   final BPlusTree<K, V> _tree;
 
   const _BPlusIterable(this._tree);
+}
+
+@immutable
+abstract class _BPlusFullIterable<K, V, E> extends _BPlusIterable<K, V, E> {
+  const _BPlusFullIterable(super.tree);
 
   @override
   int get length => _tree._length;
@@ -806,28 +907,28 @@ abstract class _BPlusIterable<K, V, E> extends IterableBase<E> {
 }
 
 @immutable
-class _BPlusKeyIterable<K, V> extends _BPlusIterable<K, V, K> {
+class _BPlusKeyIterable<K, V> extends _BPlusFullIterable<K, V, K> {
   const _BPlusKeyIterable(super.tree);
 
   @override
-  Iterator<K> get iterator => _BPlusKeyIterator<K, V>(_tree._head);
-}
-
-class _BPlusValueIterator<K, V> extends _LeafIterator<K, V, V> {
-  _BPlusValueIterator(super.firstLeaf);
-
-  @override
-  V get current {
-    final leaf = _currentLeaf;
-    if (leaf == null) throw StateError('No current element');
-    return leaf.values[_currentIndex] as V;
-  }
+  Iterator<K> get iterator => _BPlusKeyIterator<K, V>(_tree);
 }
 
 @immutable
-class _BPlusValueIterable<K, V> extends _BPlusIterable<K, V, V> {
+class _BPlusValueIterable<K, V> extends _BPlusFullIterable<K, V, V> {
   const _BPlusValueIterable(super.tree);
 
   @override
-  Iterator<V> get iterator => _BPlusValueIterator<K, V>(_tree._head);
+  Iterator<V> get iterator => _BPlusValueIterator<K, V>(_tree);
+}
+
+@immutable
+class _BPlusValuesFromIterable<K, V> extends _BPlusIterable<K, V, V> {
+  final K _startKey;
+
+  const _BPlusValuesFromIterable(super.tree, this._startKey);
+
+  @override
+  Iterator<V> get iterator =>
+      _BPlusValueIterator<K, V>.fromKey(_tree, _startKey);
 }

@@ -1,6 +1,7 @@
 @TestOn('browser')
 library;
 
+import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:hive_ce/src/backend/js/native/utils.dart';
@@ -67,6 +68,53 @@ void main() async {
 
         await expectLater(future, throwsStateError);
       });
+
+      test(
+          'preserves existing oncomplete handler and supports multiple listeners',
+          () async {
+        final txn = _txn(db);
+        final onCompleteDone = Completer<void>();
+        txn.oncomplete = (Event e) {
+          onCompleteDone.complete();
+        }.toJS;
+        txn.objectStore('box').put('value'.toJS, 'multiKey'.toJS);
+
+        final f1 = txn.asFuture();
+        final f2 = txn.asFuture();
+        await Future.wait([f1, f2, onCompleteDone.future]);
+
+        expect(await _get(db, 'multiKey'), 'value');
+      });
+
+      test('preserves existing onabort handler and supports multiple listeners',
+          () async {
+        final txn = _txn(db);
+        final onAbortDone = Completer<void>();
+        txn.onabort = (Event e) {
+          onAbortDone.complete();
+        }.toJS;
+        txn.objectStore('box')
+          ..add('first'.toJS, 'dupMulti'.toJS)
+          ..add('second'.toJS, 'dupMulti'.toJS);
+
+        final f1 = txn.asFuture();
+        final f2 = txn.asFuture();
+        await expectLater(
+          f1,
+          throwsA(
+            isA<DOMException>()
+                .having((e) => e.name, 'name', 'ConstraintError'),
+          ),
+        );
+        await expectLater(
+          f2,
+          throwsA(
+            isA<DOMException>()
+                .having((e) => e.name, 'name', 'ConstraintError'),
+          ),
+        );
+        await onAbortDone.future;
+      });
     });
 
     group('.run()', () {
@@ -98,6 +146,34 @@ void main() async {
         );
         expect(await _get(db, 'key'), 'before');
       });
+    });
+  });
+
+  group('IDBRequestExtension', () {
+    setUp(() => _txn(db).objectStore('box').clear().asFuture());
+
+    test(
+        '.asFuture() preserves existing onsuccess handler and supports multiple listeners',
+        () async {
+      await _txn(db)
+          .objectStore('box')
+          .put('reqVal'.toJS, 'reqKey'.toJS)
+          .asFuture();
+
+      final request =
+          _txn(db, 'readonly').objectStore('box').get('reqKey'.toJS);
+      final onSuccessDone = Completer<void>();
+      request.onsuccess = (Event e) {
+        onSuccessDone.complete();
+      }.toJS;
+
+      final f1 = request.asFuture<JSString?>();
+      final f2 = request.asFuture<JSString?>();
+      final results = await Future.wait([f1, f2]);
+      await onSuccessDone.future;
+
+      expect(results[0]?.toDart, 'reqVal');
+      expect(results[1]?.toDart, 'reqVal');
     });
   });
 }
