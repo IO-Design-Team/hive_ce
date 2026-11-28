@@ -83,6 +83,9 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
     returnCode.writeln(';');
 
+    // Even with no fields to assign, the payload may still contain fields
+    // (e.g. legacy data from removed/ignored fields or getter-only fields).
+    // Drain them so subsequent reads in the same stream are not corrupted.
     if (fieldIndices.isEmpty) {
       return '''
     final numOfFields = reader.readByte();
