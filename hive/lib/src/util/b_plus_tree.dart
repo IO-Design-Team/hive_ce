@@ -13,6 +13,124 @@ final class _InternalNode<K> {
   final children = List<Object?>.filled(_capacity, null);
   final counts = Int32List(_capacity);
   var count = 0;
+
+  (K, _InternalNode<K>, int, int) split() {
+    final promoted = keys[_minFill - 1] as K;
+    keys[_minFill - 1] = null;
+
+    final newRight = _InternalNode<K>();
+    final rKeys = newRight.keys;
+    final rChildren = newRight.children;
+    final rCounts = newRight.counts;
+
+    for (var i = _minFill; i < _capacity - 1; i++) {
+      rKeys[i - _minFill] = keys[i];
+      keys[i] = null;
+    }
+
+    var rightTotal = 0;
+    for (var i = _minFill; i < _capacity; i++) {
+      final dst = i - _minFill;
+      rChildren[dst] = children[i];
+      final childCount = counts[i];
+      rCounts[dst] = childCount;
+      rightTotal += childCount;
+      children[i] = null;
+      counts[i] = 0;
+    }
+
+    var leftTotal = 0;
+    for (var i = 0; i < _minFill; i++) {
+      leftTotal += counts[i];
+    }
+
+    count = _minFill;
+    newRight.count = _minFill;
+    return (promoted, newRight, leftTotal, rightTotal);
+  }
+
+  void mergeWithRight(K sepKey, _InternalNode<K> right) {
+    final leftCount = count;
+    final rightCount = right.count;
+    keys[leftCount - 1] = sepKey;
+    for (var i = 0; i < rightCount - 1; i++) {
+      keys[leftCount + i] = right.keys[i];
+      right.keys[i] = null;
+    }
+    for (var i = 0; i < rightCount; i++) {
+      children[leftCount + i] = right.children[i];
+      counts[leftCount + i] = right.counts[i];
+      right.children[i] = null;
+      right.counts[i] = 0;
+    }
+    count = leftCount + rightCount;
+    right.count = 0;
+  }
+
+  void removeChildAt(int removedChildIdx) {
+    final newCount = count - 1;
+    for (var i = removedChildIdx - 1; i < newCount - 1; i++) {
+      keys[i] = keys[i + 1];
+    }
+    for (var i = removedChildIdx; i < newCount; i++) {
+      children[i] = children[i + 1];
+      counts[i] = counts[i + 1];
+    }
+    keys[newCount - 1] = null;
+    children[newCount] = null;
+    counts[newCount] = 0;
+    count = newCount;
+  }
+
+  (K, int) borrowFromLeft(_InternalNode<K> left, K parentSep) {
+    final leftLast = left.count - 1;
+    final movedChild = left.children[leftLast] as Object;
+    final movedCount = left.counts[leftLast];
+    final movedKey = left.keys[leftLast - 1] as K;
+
+    for (var i = count - 1; i > 0; i--) {
+      keys[i] = keys[i - 1];
+    }
+    for (var i = count; i > 0; i--) {
+      children[i] = children[i - 1];
+      counts[i] = counts[i - 1];
+    }
+    keys[0] = parentSep;
+    children[0] = movedChild;
+    counts[0] = movedCount;
+    count++;
+
+    left.keys[leftLast - 1] = null;
+    left.children[leftLast] = null;
+    left.counts[leftLast] = 0;
+    left.count = leftLast;
+    return (movedKey, movedCount);
+  }
+
+  (K, int) borrowFromRight(_InternalNode<K> right, K parentSep) {
+    final movedChild = right.children[0] as Object;
+    final movedCount = right.counts[0];
+    final movedKey = right.keys[0] as K;
+
+    keys[count - 1] = parentSep;
+    children[count] = movedChild;
+    counts[count] = movedCount;
+    count++;
+
+    final newRightCount = right.count - 1;
+    for (var i = 0; i < newRightCount - 1; i++) {
+      right.keys[i] = right.keys[i + 1];
+    }
+    for (var i = 0; i < newRightCount; i++) {
+      right.children[i] = right.children[i + 1];
+      right.counts[i] = right.counts[i + 1];
+    }
+    right.keys[newRightCount - 1] = null;
+    right.children[newRightCount] = null;
+    right.counts[newRightCount] = 0;
+    right.count = newRightCount;
+    return (movedKey, movedCount);
+  }
 }
 
 final class _LeafNode<K, V> {
@@ -160,8 +278,8 @@ class BPlusTree<K, V> {
     return _valuesFrom(leaf, idx);
   }
 
-  Iterable<V> _valuesFrom(_LeafNode<K, V>? startLeaf, int startIndex) sync* {
-    var leaf = startLeaf;
+  Iterable<V> _valuesFrom(_LeafNode<K, V> startLeaf, int startIndex) sync* {
+    _LeafNode<K, V>? leaf = startLeaf;
     var idx = startIndex;
     while (leaf != null) {
       final values = leaf.values;
@@ -465,7 +583,7 @@ class BPlusTree<K, V> {
       }
 
       // Internal node transiently has _capacity (64) children; split 32 + 32.
-      final (promoted, newRight, leftTotal, rightTotal) = _splitInternal(node);
+      final (promoted, newRight, leftTotal, rightTotal) = node.split();
       currentSep = promoted;
       currentRight = newRight;
       currentLeftCount = leftTotal;
@@ -484,124 +602,43 @@ class BPlusTree<K, V> {
     _clearPath(depth);
   }
 
-  (K, _InternalNode<K>, int, int) _splitInternal(_InternalNode<K> left) {
-    final keys = left.keys;
-    final children = left.children;
-    final counts = left.counts;
-
-    final promoted = keys[_minFill - 1] as K;
-    keys[_minFill - 1] = null;
-
-    final newRight = _InternalNode<K>();
-    final rKeys = newRight.keys;
-    final rChildren = newRight.children;
-    final rCounts = newRight.counts;
-
-    for (var i = _minFill; i < _capacity - 1; i++) {
-      rKeys[i - _minFill] = keys[i];
-      keys[i] = null;
-    }
-
-    var rightTotal = 0;
-    for (var i = _minFill; i < _capacity; i++) {
-      final dst = i - _minFill;
-      rChildren[dst] = children[i];
-      final childCount = counts[i];
-      rCounts[dst] = childCount;
-      rightTotal += childCount;
-      children[i] = null;
-      counts[i] = 0;
-    }
-
-    var leftTotal = 0;
-    for (var i = 0; i < _minFill; i++) {
-      leftTotal += counts[i];
-    }
-
-    left.count = _minFill;
-    newRight.count = _minFill;
-    return (promoted, newRight, leftTotal, rightTotal);
-  }
-
-  void _appendInternal(
-    _InternalNode<K> left,
-    K sepKey,
-    _InternalNode<K> right,
-  ) {
-    final leftCount = left.count;
-    final rightCount = right.count;
-    left.keys[leftCount - 1] = sepKey;
-    for (var i = 0; i < rightCount - 1; i++) {
-      left.keys[leftCount + i] = right.keys[i];
-      right.keys[i] = null;
-    }
-    for (var i = 0; i < rightCount; i++) {
-      left.children[leftCount + i] = right.children[i];
-      left.counts[leftCount + i] = right.counts[i];
-      right.children[i] = null;
-      right.counts[i] = 0;
-    }
-    left.count = leftCount + rightCount;
-    right.count = 0;
-  }
-
-  void _removeChildAt(_InternalNode<K> parent, int removedChildIdx) {
-    final newCount = parent.count - 1;
-    final keys = parent.keys;
-    final children = parent.children;
-    final counts = parent.counts;
-    for (var i = removedChildIdx - 1; i < newCount - 1; i++) {
-      keys[i] = keys[i + 1];
-    }
-    for (var i = removedChildIdx; i < newCount; i++) {
-      children[i] = children[i + 1];
-      counts[i] = counts[i + 1];
-    }
-    keys[newCount - 1] = null;
-    children[newCount] = null;
-    counts[newCount] = 0;
-    parent.count = newCount;
-  }
-
   void _rebalanceLeaf(_LeafNode<K, V> leaf, int depth) {
     final parent = _pathNodes[depth - 1] as _InternalNode<K>;
     final childIdx = _pathIndices[depth - 1];
 
+    final int leftIdx;
+    final _LeafNode<K, V> left;
+    final _LeafNode<K, V> right;
     if (childIdx > 0) {
-      final left = parent.children[childIdx - 1] as _LeafNode<K, V>;
+      leftIdx = childIdx - 1;
+      left = parent.children[leftIdx] as _LeafNode<K, V>;
       if (left.count > _minFill) {
         leaf.borrowFromLeft(left);
-        parent.keys[childIdx - 1] = leaf.keys[0];
-        parent.counts[childIdx - 1]--;
+        parent.keys[leftIdx] = leaf.keys[0];
+        parent.counts[leftIdx]--;
         parent.counts[childIdx]++;
         return;
       }
-
-      left.mergeWithRight(leaf);
-      if (identical(leaf, _tail)) {
-        _tail = left;
+      right = leaf;
+    } else {
+      leftIdx = 0;
+      left = leaf;
+      right = parent.children[1] as _LeafNode<K, V>;
+      if (right.count > _minFill) {
+        leaf.borrowFromRight(right);
+        parent.keys[0] = right.keys[0];
+        parent.counts[0]++;
+        parent.counts[1]--;
+        return;
       }
-      parent.counts[childIdx - 1] += parent.counts[childIdx];
-      _removeChildAt(parent, childIdx);
-      _rebalanceInternal(depth - 1);
-      return;
     }
 
-    final right = parent.children[1] as _LeafNode<K, V>;
-    if (right.count > _minFill) {
-      leaf.borrowFromRight(right);
-      parent.keys[0] = right.keys[0];
-      parent.counts[0]++;
-      parent.counts[1]--;
-      return;
-    }
-
-    leaf.mergeWithRight(right);
+    left.mergeWithRight(right);
     if (identical(right, _tail)) {
-      _tail = leaf;
+      _tail = left;
     }
-    parent.counts[0] += parent.counts[1];
-    _removeChildAt(parent, 1);
+    parent.counts[leftIdx] += parent.counts[leftIdx + 1];
+    parent.removeChildAt(leftIdx + 1);
     _rebalanceInternal(depth - 1);
   }
 
@@ -625,76 +662,38 @@ class BPlusTree<K, V> {
       final parent = _pathNodes[level - 1] as _InternalNode<K>;
       final childIdx = _pathIndices[level - 1];
 
+      final int leftIdx;
+      final _InternalNode<K> left;
+      final _InternalNode<K> right;
       if (childIdx > 0) {
-        final left = parent.children[childIdx - 1] as _InternalNode<K>;
+        leftIdx = childIdx - 1;
+        left = parent.children[leftIdx] as _InternalNode<K>;
         if (left.count > _minFill) {
-          final leftLast = left.count - 1;
-          final movedChild = left.children[leftLast] as Object;
-          final movedCount = left.counts[leftLast];
-          final movedKey = left.keys[leftLast - 1] as K;
-
-          for (var i = node.count - 1; i > 0; i--) {
-            node.keys[i] = node.keys[i - 1];
-          }
-          for (var i = node.count; i > 0; i--) {
-            node.children[i] = node.children[i - 1];
-            node.counts[i] = node.counts[i - 1];
-          }
-          node.keys[0] = parent.keys[childIdx - 1];
-          node.children[0] = movedChild;
-          node.counts[0] = movedCount;
-          node.count++;
-
-          parent.keys[childIdx - 1] = movedKey;
-          parent.counts[childIdx - 1] -= movedCount;
+          final (movedKey, movedCount) =
+              node.borrowFromLeft(left, parent.keys[leftIdx] as K);
+          parent.keys[leftIdx] = movedKey;
+          parent.counts[leftIdx] -= movedCount;
           parent.counts[childIdx] += movedCount;
-
-          left.keys[leftLast - 1] = null;
-          left.children[leftLast] = null;
-          left.counts[leftLast] = 0;
-          left.count = leftLast;
           return;
         }
-
-        _appendInternal(left, parent.keys[childIdx - 1] as K, node);
-        parent.counts[childIdx - 1] += parent.counts[childIdx];
-        _removeChildAt(parent, childIdx);
-        continue;
+        right = node;
+      } else {
+        leftIdx = 0;
+        left = node;
+        right = parent.children[1] as _InternalNode<K>;
+        if (right.count > _minFill) {
+          final (movedKey, movedCount) =
+              node.borrowFromRight(right, parent.keys[0] as K);
+          parent.keys[0] = movedKey;
+          parent.counts[0] += movedCount;
+          parent.counts[1] -= movedCount;
+          return;
+        }
       }
 
-      final right = parent.children[1] as _InternalNode<K>;
-      if (right.count > _minFill) {
-        final movedChild = right.children[0] as Object;
-        final movedCount = right.counts[0];
-        final movedKey = right.keys[0] as K;
-
-        node.keys[node.count - 1] = parent.keys[0];
-        node.children[node.count] = movedChild;
-        node.counts[node.count] = movedCount;
-        node.count++;
-
-        parent.keys[0] = movedKey;
-        parent.counts[0] += movedCount;
-        parent.counts[1] -= movedCount;
-
-        final newRightCount = right.count - 1;
-        for (var i = 0; i < newRightCount - 1; i++) {
-          right.keys[i] = right.keys[i + 1];
-        }
-        for (var i = 0; i < newRightCount; i++) {
-          right.children[i] = right.children[i + 1];
-          right.counts[i] = right.counts[i + 1];
-        }
-        right.keys[newRightCount - 1] = null;
-        right.children[newRightCount] = null;
-        right.counts[newRightCount] = 0;
-        right.count = newRightCount;
-        return;
-      }
-
-      _appendInternal(node, parent.keys[0] as K, right);
-      parent.counts[0] += parent.counts[1];
-      _removeChildAt(parent, 1);
+      left.mergeWithRight(parent.keys[leftIdx] as K, right);
+      parent.counts[leftIdx] += parent.counts[leftIdx + 1];
+      parent.removeChildAt(leftIdx + 1);
     }
   }
 
@@ -791,10 +790,10 @@ class _BPlusKeyIterator<K, V> extends _LeafIterator<K, V, K> {
 }
 
 @immutable
-class _BPlusKeyIterable<K, V> extends IterableBase<K> {
+abstract class _BPlusIterable<K, V, E> extends IterableBase<E> {
   final BPlusTree<K, V> _tree;
 
-  const _BPlusKeyIterable(this._tree);
+  const _BPlusIterable(this._tree);
 
   @override
   int get length => _tree._length;
@@ -804,6 +803,11 @@ class _BPlusKeyIterable<K, V> extends IterableBase<K> {
 
   @override
   bool get isNotEmpty => _tree._length > 0;
+}
+
+@immutable
+class _BPlusKeyIterable<K, V> extends _BPlusIterable<K, V, K> {
+  const _BPlusKeyIterable(super.tree);
 
   @override
   Iterator<K> get iterator => _BPlusKeyIterator<K, V>(_tree._head);
@@ -821,19 +825,8 @@ class _BPlusValueIterator<K, V> extends _LeafIterator<K, V, V> {
 }
 
 @immutable
-class _BPlusValueIterable<K, V> extends IterableBase<V> {
-  final BPlusTree<K, V> _tree;
-
-  const _BPlusValueIterable(this._tree);
-
-  @override
-  int get length => _tree._length;
-
-  @override
-  bool get isEmpty => _tree._length == 0;
-
-  @override
-  bool get isNotEmpty => _tree._length > 0;
+class _BPlusValueIterable<K, V> extends _BPlusIterable<K, V, V> {
+  const _BPlusValueIterable(super.tree);
 
   @override
   Iterator<V> get iterator => _BPlusValueIterator<K, V>(_tree._head);

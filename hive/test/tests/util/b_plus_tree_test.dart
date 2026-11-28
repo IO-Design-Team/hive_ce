@@ -325,6 +325,12 @@ void main() {
       for (var i = 0; i < 300; i++) {
         expect(tree.get(i), i % 3 == 0 ? 'b$i' : 'a$i');
       }
+
+      // Overwrite the exact right-edge max key in _tail (_comparator == 0).
+      expect(tree.insert(299, 'tail_override'), 'a299');
+      verifyInvariants(tree, _intCompare);
+      expect(tree.length, 300);
+      expect(tree.get(299), 'tail_override');
     });
 
     test('deletions down to zero (ascending, descending, and random)', () {
@@ -525,6 +531,11 @@ void main() {
     });
 
     test('internal rebalancing covers borrow, merge, and root collapse', () {
+      int rootCount(BPlusTree<int, int> tree) {
+        final snap = tree.debugSnapshot();
+        return snap.inspect(snap.root).count;
+      }
+
       void expectRootState(
         BPlusTree<int, int> tree,
         int expectedHeight,
@@ -592,10 +603,7 @@ void main() {
       }
       verifyInvariants(mergeLeft, _intCompare);
       expect(mergeLeft.debugSnapshot().height, 2);
-      expect(
-        mergeLeft.debugSnapshot().inspect(mergeLeft.debugSnapshot().root).count,
-        63,
-      );
+      expect(rootCount(mergeLeft), 63);
 
       // 4. Internal right-merge (childIdx == 0) + root collapse 3 -> 2 -> 1.
       final mergeRight = BPlusTree<int, int>(_intCompare);
@@ -611,13 +619,7 @@ void main() {
       }
       verifyInvariants(mergeRight, _intCompare);
       expect(mergeRight.debugSnapshot().height, 2);
-      expect(
-        mergeRight
-            .debugSnapshot()
-            .inspect(mergeRight.debugSnapshot().root)
-            .count,
-        63,
-      );
+      expect(rootCount(mergeRight), 63);
 
       final remainingKeys = mergeRight.keys.toList();
       for (var i = 0; i < remainingKeys.length - 32; i++) {
@@ -650,19 +652,13 @@ void main() {
       // while root keeps 2 children and stays at height 3.
       for (var k = minMidKey; k <= maxMidKey; k++) {
         nonCollapse.delete(k);
-        if (nonCollapse.debugSnapshot().inspect(ncSnap.root).count == 2) {
+        if (rootCount(nonCollapse) == 2) {
           break;
         }
       }
       verifyInvariants(nonCollapse, _intCompare);
       expect(nonCollapse.debugSnapshot().height, 3);
-      expect(
-        nonCollapse
-            .debugSnapshot()
-            .inspect(nonCollapse.debugSnapshot().root)
-            .count,
-        2,
-      );
+      expect(rootCount(nonCollapse), 2);
     });
 
     test('valuesFromKey across leaf boundaries and missing keys', () {
@@ -734,6 +730,27 @@ void main() {
           for (var i = 47; i < 150; i++) i,
         ],
       );
+
+      // Mid-iteration leaf merge: pre-trim leaf 0 to 32 entries, then delete
+      // enough entries from leaf 1 mid-iteration that leaf 1 merges left.
+      final multiMerge = BPlusTree<int, int>(_intCompare);
+      for (var i = 0; i < 150; i++) {
+        multiMerge.insert(i, i);
+      }
+      for (var i = 0; i < 31; i++) {
+        expect(multiMerge.delete(i), i);
+      }
+      final mergeCollected = <int>[];
+      for (final val in multiMerge.valuesFromKey(63)) {
+        mergeCollected.add(val);
+        if (val == 65) {
+          for (var i = 66; i <= 97; i++) {
+            expect(multiMerge.delete(i), i);
+          }
+        }
+      }
+      verifyInvariants(multiMerge, _intCompare);
+      expect(mergeCollected, [63, 64, 65]);
     });
 
     test('custom comparators and nullable keys and values', () {

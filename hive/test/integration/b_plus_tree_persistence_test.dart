@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math';
 
@@ -108,60 +109,67 @@ void main() {
       }
     }
 
-    test('eager Box fuzz with compaction, close/reopen, and clear', () async {
+    Future<void> runPersistenceFuzz<B extends BoxBase<dynamic>>({
+      required Future<B> Function(HiveImpl hive, String boxName) open,
+      required FutureOr<void> Function(
+        B box,
+        SplayTreeMap<dynamic, dynamic> ref,
+      ) verify,
+      required String prefix,
+      required int seed,
+    }) async {
       final dir = await getTempDir();
       final hive = HiveImpl()..init(dir.path);
       addTearDown(hive.close);
 
       final boxName = generateBoxName();
-      var box = await hive.openBox<dynamic>(
-        boxName,
-        compactionStrategy: (entries, deletedEntries) => false,
-        crashRecovery: false,
-      );
+      var box = await open(hive, boxName);
 
       final ref = SplayTreeMap<dynamic, dynamic>(defaultKeyComparator);
       final keyPool = buildKeyPool();
-      final rng = Random(41401);
+      final rng = Random(seed);
 
       // Grow past 1,050 live keys first so the B+ tree spans multiple levels.
       for (var i = 0; i < keyPool.length; i++) {
         final k = keyPool[i];
-        final v = 'init_$i';
+        final v = '${prefix}init_$i';
         await box.put(k, v);
         ref[k] = v;
       }
       expect(box.length, greaterThan(1000));
-      verifyEagerBox(box, ref);
+      await verify(box, ref);
 
       // Mixed ops with periodic compact and close/reopen checkpoints.
       for (var step = 0; step < 600; step++) {
         final op = rng.nextInt(100);
         if (op < 35) {
           final k = keyPool[rng.nextInt(keyPool.length)];
-          final v = 'put_$step';
+          final v = '${prefix}put_$step';
           await box.put(k, v);
           ref[k] = v;
         } else if (op < 48) {
           final batch = <dynamic, dynamic>{};
           for (var j = 0; j < 4; j++) {
             final k = keyPool[rng.nextInt(keyPool.length)];
-            batch[k] = 'putAll_${step}_$j';
+            batch[k] = '${prefix}putAll_${step}_$j';
           }
           await box.putAll(batch);
           ref.addAll(batch);
         } else if (op < 56 && ref.isNotEmpty) {
           final idx = rng.nextInt(ref.length);
           final k = ref.keys.elementAt(idx);
-          final v = 'putAt_$step';
+          final v = '${prefix}putAt_$step';
           await box.putAt(idx, v);
           ref[k] = v;
         } else if (op < 63) {
-          final v = 'add_$step';
+          final v = '${prefix}add_$step';
           final k = await box.add(v);
           ref[k] = v;
         } else if (op < 68) {
-          final vals = ['addAll_${step}_0', 'addAll_${step}_1'];
+          final vals = [
+            '${prefix}addAll_${step}_0',
+            '${prefix}addAll_${step}_1',
+          ];
           final keys = (await box.addAll(vals)).toList();
           for (var j = 0; j < keys.length; j++) {
             ref[keys[j]] = vals[j];
@@ -186,153 +194,59 @@ void main() {
         }
 
         if (step == 199 || step == 399 || step == 599) {
-          verifyEagerBox(box, ref);
+          await verify(box, ref);
           await box.compact();
-          verifyEagerBox(box, ref);
+          await verify(box, ref);
 
           await box.close();
-          box = await hive.openBox<dynamic>(
-            boxName,
-            compactionStrategy: (entries, deletedEntries) => false,
-            crashRecovery: false,
-          );
-          verifyEagerBox(box, ref);
+          box = await open(hive, boxName);
+          await verify(box, ref);
         }
       }
 
       // Clear and regrow across splits, then compact and reopen.
       await box.clear();
       ref.clear();
-      verifyEagerBox(box, ref);
+      await verify(box, ref);
 
       for (var i = 0; i < 400; i++) {
         final k = keyPool[i];
-        final v = 'regrow_$i';
+        final v = '${prefix}regrow_$i';
         await box.put(k, v);
         ref[k] = v;
       }
       await box.compact();
-      verifyEagerBox(box, ref);
+      await verify(box, ref);
 
       await box.close();
-      box = await hive.openBox<dynamic>(
-        boxName,
-        compactionStrategy: (entries, deletedEntries) => false,
-        crashRecovery: false,
+      box = await open(hive, boxName);
+      await verify(box, ref);
+    }
+
+    test('eager Box fuzz with compaction, close/reopen, and clear', () {
+      return runPersistenceFuzz<Box<dynamic>>(
+        open: (hive, boxName) => hive.openBox<dynamic>(
+          boxName,
+          compactionStrategy: (entries, deletedEntries) => false,
+          crashRecovery: false,
+        ),
+        verify: verifyEagerBox,
+        prefix: '',
+        seed: 41401,
       );
-      verifyEagerBox(box, ref);
     });
 
-    test('LazyBox fuzz with compaction, close/reopen, and clear', () async {
-      final dir = await getTempDir();
-      final hive = HiveImpl()..init(dir.path);
-      addTearDown(hive.close);
-
-      final boxName = generateBoxName();
-      var box = await hive.openLazyBox<dynamic>(
-        boxName,
-        compactionStrategy: (entries, deletedEntries) => false,
-        crashRecovery: false,
+    test('LazyBox fuzz with compaction, close/reopen, and clear', () {
+      return runPersistenceFuzz<LazyBox<dynamic>>(
+        open: (hive, boxName) => hive.openLazyBox<dynamic>(
+          boxName,
+          compactionStrategy: (entries, deletedEntries) => false,
+          crashRecovery: false,
+        ),
+        verify: verifyLazyBox,
+        prefix: 'lazy_',
+        seed: 41402,
       );
-
-      final ref = SplayTreeMap<dynamic, dynamic>(defaultKeyComparator);
-      final keyPool = buildKeyPool();
-      final rng = Random(41402);
-
-      for (var i = 0; i < keyPool.length; i++) {
-        final k = keyPool[i];
-        final v = 'lazy_init_$i';
-        await box.put(k, v);
-        ref[k] = v;
-      }
-      expect(box.length, greaterThan(1000));
-      await verifyLazyBox(box, ref);
-
-      for (var step = 0; step < 600; step++) {
-        final op = rng.nextInt(100);
-        if (op < 35) {
-          final k = keyPool[rng.nextInt(keyPool.length)];
-          final v = 'lazy_put_$step';
-          await box.put(k, v);
-          ref[k] = v;
-        } else if (op < 48) {
-          final batch = <dynamic, dynamic>{};
-          for (var j = 0; j < 4; j++) {
-            final k = keyPool[rng.nextInt(keyPool.length)];
-            batch[k] = 'lazy_putAll_${step}_$j';
-          }
-          await box.putAll(batch);
-          ref.addAll(batch);
-        } else if (op < 56 && ref.isNotEmpty) {
-          final idx = rng.nextInt(ref.length);
-          final k = ref.keys.elementAt(idx);
-          final v = 'lazy_putAt_$step';
-          await box.putAt(idx, v);
-          ref[k] = v;
-        } else if (op < 63) {
-          final v = 'lazy_add_$step';
-          final k = await box.add(v);
-          ref[k] = v;
-        } else if (op < 68) {
-          final vals = ['lazy_addAll_${step}_0', 'lazy_addAll_${step}_1'];
-          final keys = (await box.addAll(vals)).toList();
-          for (var j = 0; j < keys.length; j++) {
-            ref[keys[j]] = vals[j];
-          }
-        } else if (op < 84) {
-          final k = keyPool[rng.nextInt(keyPool.length)];
-          await box.delete(k);
-          ref.remove(k);
-        } else if (op < 92) {
-          final delKeys = [
-            for (var j = 0; j < 3; j++) keyPool[rng.nextInt(keyPool.length)],
-          ];
-          await box.deleteAll(delKeys);
-          for (final k in delKeys) {
-            ref.remove(k);
-          }
-        } else if (ref.isNotEmpty) {
-          final idx = rng.nextInt(ref.length);
-          final k = ref.keys.elementAt(idx);
-          await box.deleteAt(idx);
-          ref.remove(k);
-        }
-
-        if (step == 199 || step == 399 || step == 599) {
-          await verifyLazyBox(box, ref);
-          await box.compact();
-          await verifyLazyBox(box, ref);
-
-          await box.close();
-          box = await hive.openLazyBox<dynamic>(
-            boxName,
-            compactionStrategy: (entries, deletedEntries) => false,
-            crashRecovery: false,
-          );
-          await verifyLazyBox(box, ref);
-        }
-      }
-
-      await box.clear();
-      ref.clear();
-      await verifyLazyBox(box, ref);
-
-      for (var i = 0; i < 400; i++) {
-        final k = keyPool[i];
-        final v = 'lazy_regrow_$i';
-        await box.put(k, v);
-        ref[k] = v;
-      }
-      await box.compact();
-      await verifyLazyBox(box, ref);
-
-      await box.close();
-      box = await hive.openLazyBox<dynamic>(
-        boxName,
-        compactionStrategy: (entries, deletedEntries) => false,
-        crashRecovery: false,
-      );
-      await verifyLazyBox(box, ref);
     });
 
     test('custom reverse keyComparator box compact and reopen', () async {
