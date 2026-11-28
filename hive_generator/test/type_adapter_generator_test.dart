@@ -90,9 +90,7 @@ class ItemAdapter extends TypeAdapter<Item> {
   @override
   Item read(BinaryReader reader) {
     final numOfFields = reader.readByte();
-    dynamic field0;
-    dynamic field1;
-    dynamic field2;
+    dynamic field0, field1, field2;
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         case 0:

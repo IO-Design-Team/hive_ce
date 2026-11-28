@@ -15,8 +15,7 @@ class ClassSpec1Adapter extends TypeAdapter<ClassSpec1> {
   @override
   ClassSpec1 read(BinaryReader reader) {
     final numOfFields = reader.readByte();
-    dynamic field0;
-    dynamic field1;
+    dynamic field0, field1;
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         case 0:
@@ -58,11 +57,7 @@ class ClassSpec2Adapter extends TypeAdapter<ClassSpec2> {
   @override
   ClassSpec2 read(BinaryReader reader) {
     final numOfFields = reader.readByte();
-    dynamic field0;
-    dynamic field1;
-    dynamic field2;
-    dynamic field3;
-    dynamic field4;
+    dynamic field0, field1, field2, field3, field4;
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         case 0:

@@ -100,7 +100,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
     final sorted = fieldIndices.toList()..sort();
     return '''
     final numOfFields = reader.readByte();
-    ${sorted.map((i) => 'dynamic field$i;').join('\n')}
+    dynamic ${sorted.map((i) => 'field$i').join(', ')};
     for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
         ${sorted.map((i) => 'case $i: field$i = reader.read();').join('\n')}
