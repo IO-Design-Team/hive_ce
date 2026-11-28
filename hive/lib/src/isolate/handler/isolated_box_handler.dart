@@ -86,25 +86,24 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
     return TransferableTypedData.fromList(chunks);
   }
 
-  // Non-lazy boxes store unpacked values in memory, so copy views with
-  // significant slack (> _maxSlackBytes or > length) so a surviving entry
-  // cannot pin an entire batch buffer. Lazy boxes, single-entry batches, and
-  // dominant entries stay zero-copy views.
-  static List<Uint8List> _unpackValues(dynamic value, {required bool copy}) {
+  // Non-lazy boxes retain unpacked values in memory, so copy entries with
+  // significant slack (> _maxSlackBytes or > length) to avoid pinning the
+  // batch buffer. Lazy boxes, single-entry batches, and dominant entries stay
+  // views.
+  List<Uint8List> _unpackValues(dynamic value) {
     final bytes = unwrapBytes(value);
+    final copy = !box.lazy;
     final bufferLength = copy ? bytes.buffer.lengthInBytes : 0;
     final reader = BinaryReaderImpl(bytes, TypeRegistryImpl.nullImpl);
     final values = <Uint8List>[];
     while (reader.availableBytes > 0) {
       final length = reader.readUint32();
-      if (copy) {
-        final slack = bufferLength - length;
-        if (slack > _maxSlackBytes || slack > length) {
-          values.add(reader.readBytes(length));
-          continue;
-        }
-      }
-      values.add(reader.viewBytes(length));
+      final slack = bufferLength - length;
+      values.add(
+        copy && (slack > _maxSlackBytes || slack > length)
+            ? reader.readBytes(length)
+            : reader.viewBytes(length),
+      );
     }
     return values;
   }
@@ -147,15 +146,13 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
         await box.putAll(
           Map.fromIterables(
             call.arguments['keys'] as List,
-            _unpackValues(call.arguments['values'], copy: !box.lazy),
+            _unpackValues(call.arguments['values']),
           ),
         );
       case 'add':
         return await box.add(unwrapBytes(call.arguments['value']));
       case 'addAll':
-        final keys = await box.addAll(
-          _unpackValues(call.arguments['values'], copy: !box.lazy),
-        );
+        final keys = await box.addAll(_unpackValues(call.arguments['values']));
         return keys.toList();
       case 'delete':
         await box.delete(call.arguments['key']);
