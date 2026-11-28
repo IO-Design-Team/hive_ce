@@ -1,19 +1,11 @@
 ## NEXT
 
-- Speeds up box indexing with an order-64 B+ tree
-- Speeds up `IsolatedHive` reads and watch events by detaching oversized backing buffers and packing bulk reads into a single `TransferableTypedData`
-- Speeds up `IsolatedHive` batch and large writes by packing batch values into a single buffer and using selective `TransferableTypedData`
-- Speeds up web batch writes (`StorageBackendJs.writeFrames()`) and `CollectionBox.deleteAll()` by batching IndexedDB operations in a single transaction and fixing O(N²) cached key removal
-- Speeds up encrypted and `IsolatedHive` writes and reduces memory usage by reusing a bounded `BinaryWriterImpl` via `ReusableBinaryWriter`
-- Speeds up box compaction writes by reusing a fixed buffer in `BufferedFileWriter`
-- Speeds up type adapter lookup with an O(1) `Type` map in `TypeRegistryImpl`
-- Reduces memory usage and speeds up UTF-8 string decoding by reading buffer ranges directly in `BinaryReaderImpl`
-- Speeds up web `CollectionBox.getAllValues()` by issuing bulk `getAllKeys` and `getAll` requests
-- Speeds up `Map` serialization by iterating `map.entries` instead of looking up each key
-- Speeds up binary serialization by eliminating per-write closure allocations in `BinaryWriterImpl`
-- Speeds up box compaction and cuts memory usage by seeking past deleted gaps instead of buffering them
-- Speeds up `Set` serialization by writing sets directly without intermediate `.toList()` copies
-- Speeds up `CollectionBox.clear()` on VM by delegating directly to `box.clear()`
+- Speeds up box indexing with a B+ tree
+- Speeds up binary serialization, UTF-8 string decoding, type adapter lookups, and encrypted writes while reducing memory allocations
+- Speeds up `IsolatedHive` reads, writes, and watch events and reduces memory overhead
+- Speeds up box compaction and reduces memory usage
+- Speeds up web batch writes and deletes by batching IndexedDB operations in a single transaction
+- Speeds up `CollectionBox` operations (`getAllValues` and `deleteAll` on web, `clear` on VM)
 - Updates `isolate_channel` to `0.6.3`
 
 ## 2.24.0
