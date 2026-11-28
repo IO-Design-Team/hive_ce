@@ -86,16 +86,16 @@ void example() {
 
 ## Benchmarks
 
-With 1 MiB values, Hive CE batch writes were **11.8× faster** and reopening was
-**9.2× faster** than Hive v2. Hive CE and IsolatedHive use zlib for CRC32,
+With 1 MiB values, Hive CE batch writes were **14.6× faster** and reopening was
+**11.1× faster** than Hive v2. Hive CE and IsolatedHive use zlib for CRC32,
 enabled by `Hive.initFlutter()` from `package:hive_ce_flutter`. Hive v2
 computes CRC32 in Dart.
 
-![Standard speed benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/9e4271dd80fb9645086320577603c26c60d431db/benchmarks/charts/speed.svg)
+![Standard speed benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/c39e8cd612f12ba2a203f5575422cd9a85277df8/benchmarks/charts/speed.svg)
 
-![Large binary value benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/9e4271dd80fb9645086320577603c26c60d431db/benchmarks/charts/large_values.svg)
+![Large binary value benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/c39e8cd612f12ba2a203f5575422cd9a85277df8/benchmarks/charts/large_values.svg)
 
-![Memory and database size benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/9e4271dd80fb9645086320577603c26c60d431db/benchmarks/charts/memory.svg)
+![Memory and database size benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/c39e8cd612f12ba2a203f5575422cd9a85277df8/benchmarks/charts/memory.svg)
 
 <details>
 <summary>Measurement details</summary>
