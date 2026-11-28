@@ -97,6 +97,28 @@ void main() {
         'whiskers': {'name': 'Whiskers', 'age': 5},
       });
     });
+
+    test('.transaction applies clear, put, and delete in order', () async {
+      final collection = await _openCollection(withData: true);
+      final catsBox = await collection.openBox('cats');
+      await catsBox.getAllKeys();
+      await catsBox.get('fluffy');
+
+      await collection.transaction(() async {
+        await catsBox.clear();
+        await catsBox.put('whiskers', {'name': 'Whiskers', 'age': 5});
+        await catsBox.put('mittens', {'name': 'Mittens', 'age': 3});
+        await catsBox.delete('mittens');
+      });
+
+      expect(await catsBox.getAllKeys(), ['whiskers']);
+      expect(await catsBox.get('fluffy'), null);
+      expect(await catsBox.get('mittens'), null);
+      expect(await catsBox.get('whiskers'), {'name': 'Whiskers', 'age': 5});
+      expect(await catsBox.getAllValues(), {
+        'whiskers': {'name': 'Whiskers', 'age': 5},
+      });
+    });
   });
 
   group('CollectionBox', () {
