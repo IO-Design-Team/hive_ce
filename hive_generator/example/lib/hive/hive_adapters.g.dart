@@ -191,7 +191,12 @@ class ClassSpec4Adapter extends TypeAdapter<ClassSpec4> {
 
   @override
   ClassSpec4 read(BinaryReader reader) {
-    reader.readByte();
+    final numOfFields = reader.readByte();
+    for (var i = 0; i < numOfFields; i++) {
+      reader
+        ..readByte()
+        ..read();
+    }
     return ClassSpec4();
   }
 

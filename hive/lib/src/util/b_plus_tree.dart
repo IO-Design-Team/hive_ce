@@ -223,12 +223,6 @@ class BPlusTree<K, V> {
   int get length => _length;
 
   /// Not part of public API
-  bool get isEmpty => _length == 0;
-
-  /// Not part of public API
-  bool get isNotEmpty => _length > 0;
-
-  /// Not part of public API
   Iterable<K> get keys => _BPlusKeyIterable<K, V>(this);
 
   /// Not part of public API

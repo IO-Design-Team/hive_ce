@@ -7,6 +7,7 @@ import 'package:hive_ce_generator/src/helper/helper.dart';
 import 'package:hive_ce_generator/src/model/hive_schema.dart';
 import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as path;
+import 'package:source_gen/builder.dart';
 import 'package:test/test.dart';
 
 const schemaComment = HiveSchema.comment;
@@ -59,6 +60,7 @@ Future<void> expectGeneration({
     readerWriter.testing.writeString(makeAssetId(key), value);
   }
 
+  final combining = combiningBuilder();
   final registrar = getRegistrarBuilder(const BuilderOptions({}));
   buildPackageRoot = project.path;
   TestBuilderResult? result;
@@ -68,6 +70,7 @@ Future<void> expectGeneration({
       [
         getTypeAdapterBuilder(const BuilderOptions({})),
         getAdaptersBuilder(const BuilderOptions({})),
+        combining,
         getRegistrarIntermediateBuilder(const BuilderOptions({})),
         registrar,
       ],
@@ -78,7 +81,7 @@ Future<void> expectGeneration({
       rootPackage: _testPackage,
       packageConfig: await _packageConfig(),
       readerWriter: readerWriter,
-      visibleOutputBuilders: {registrar},
+      visibleOutputBuilders: {combining, registrar},
     );
   } catch (e) {
     error = e;

@@ -1,6 +1,7 @@
 ## NEXT
 
 - Speeds up generated `TypeAdapter.read` methods by using a `switch` statement instead of allocating a temporary field map
+- Fixes generated `TypeAdapter.read` methods for classes with no readable fields leaving serialized fields unread
 
 ## 1.12.1
 
