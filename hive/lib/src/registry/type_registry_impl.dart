@@ -34,7 +34,37 @@ class _NullTypeRegistry implements TypeRegistryImpl {
   const _NullTypeRegistry();
 
   @override
-  Never noSuchMethod(Invocation invocation) => throw UnimplementedError();
+  Never get _typeAdapters => throw UnimplementedError();
+
+  @override
+  Never get _typeAdaptersByType => throw UnimplementedError();
+
+  @override
+  Never findAdapterForTypeId(int typeId) => throw UnimplementedError();
+
+  @override
+  Never findAdapterForValue(value) => throw UnimplementedError();
+
+  @override
+  ResolvedAdapter? findAdapterForType<T>() => throw UnimplementedError();
+
+  @override
+  Never ignoreTypeId<T>(int typeId) => throw UnimplementedError();
+
+  @override
+  Never isAdapterRegistered(int typeId, {bool internal = false}) =>
+      throw UnimplementedError();
+
+  @override
+  Never registerAdapter<T>(
+    TypeAdapter<T> adapter, {
+    bool internal = false,
+    bool override = false,
+  }) =>
+      throw UnimplementedError();
+
+  @override
+  Never resetAdapters() => throw UnimplementedError();
 }
 
 /// Not part of public API
