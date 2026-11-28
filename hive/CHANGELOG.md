@@ -1,6 +1,5 @@
 ## NEXT
 
-- Speeds up box indexing with a B+ tree
 - Speeds up binary serialization, UTF-8 string decoding, type adapter lookups, and encrypted writes while reducing memory allocations
 - Speeds up `IsolatedHive` reads, writes, and watch events and reduces memory overhead
 - Speeds up box compaction and reduces memory usage
