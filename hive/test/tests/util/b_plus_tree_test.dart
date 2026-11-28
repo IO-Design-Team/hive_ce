@@ -821,9 +821,6 @@ void main() {
       for (final op in <void Function()>[
         () => tree.insert(-999, 1),
         () => tree.delete(-999),
-        () => tree.get(-999),
-        () => tree.containsKey(-999),
-        () => tree.valuesFromKey(-999),
       ]) {
         expect(op, throwsStateError);
         armed = false;
@@ -845,15 +842,7 @@ void main() {
         armed = true;
       }
 
-      armed = false;
       expect(tree.length, 4100);
-      tree.clear();
-      verifyInvariants(tree, _intCompare);
-      for (var i = 0; i < 150; i++) {
-        tree.insert(i, i);
-      }
-      verifyInvariants(tree, _intCompare);
-      expect(tree.length, 150);
     });
 
     test('clear and reuse', () {

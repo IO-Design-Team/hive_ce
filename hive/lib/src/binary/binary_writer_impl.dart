@@ -337,8 +337,10 @@ class BinaryWriterImpl extends BinaryWriter {
     } else if (value is String) {
       if (withTypeId) writeTypeId(FrameValueType.stringT);
       writeString(value);
-    } else if (value is List || value is Set) {
-      _writeList(value as Iterable, withTypeId: withTypeId);
+    } else if (value is List) {
+      _writeList(value, withTypeId: withTypeId);
+    } else if (value is Set) {
+      _writeSet(value, withTypeId: withTypeId);
     } else if (value is Map) {
       if (withTypeId) writeTypeId(FrameValueType.mapT);
       writeMap(value);
@@ -355,7 +357,7 @@ class BinaryWriterImpl extends BinaryWriter {
 
   @pragma('vm:prefer-inline')
   @pragma('dart2js:tryInline')
-  void _writeList(Iterable value, {bool withTypeId = true}) {
+  void _writeList(List value, {bool withTypeId = true}) {
     if (value is HiveList) {
       if (withTypeId) writeTypeId(FrameValueType.hiveListT);
       writeHiveList(value);
@@ -374,10 +376,16 @@ class BinaryWriterImpl extends BinaryWriter {
     } else if (value is List<String>) {
       if (withTypeId) writeTypeId(FrameValueType.stringListT);
       writeStringList(value);
-    } else if (value is List) {
+    } else {
       if (withTypeId) writeTypeId(FrameValueType.listT);
       writeList(value);
-    } else if (value is Set<int>) {
+    }
+  }
+
+  @pragma('vm:prefer-inline')
+  @pragma('dart2js:tryInline')
+  void _writeSet(Set value, {bool withTypeId = true}) {
+    if (value is Set<int>) {
       if (withTypeId) writeTypeId(FrameValueType.intSetT);
       _writeIntSet(value);
     } else if (value is Set<double>) {
@@ -386,11 +394,12 @@ class BinaryWriterImpl extends BinaryWriter {
     } else if (value is Set<String>) {
       if (withTypeId) writeTypeId(FrameValueType.stringSetT);
       _writeStringSet(value);
-    } else if (value is Set) {
-      if (withTypeId) writeTypeId(FrameValueType.setT);
-      _writeSet(value);
     } else {
-      throw HiveError('Cannot write, unknown type: ${value.runtimeType}.');
+      if (withTypeId) writeTypeId(FrameValueType.setT);
+      writeUint32(value.length);
+      for (final element in value) {
+        write(element);
+      }
     }
   }
 
@@ -420,13 +429,6 @@ class BinaryWriterImpl extends BinaryWriter {
     writeUint32(set.length);
     for (final str in set) {
       writeString(str);
-    }
-  }
-
-  void _writeSet(Set<dynamic> set) {
-    writeUint32(set.length);
-    for (final value in set) {
-      write(value);
     }
   }
 

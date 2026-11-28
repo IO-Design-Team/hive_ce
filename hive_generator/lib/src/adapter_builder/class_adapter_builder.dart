@@ -84,7 +84,14 @@ class ClassAdapterBuilder extends AdapterBuilder {
     returnCode.writeln(';');
 
     if (fieldIndices.isEmpty) {
-      return 'reader.readByte();\n$returnCode';
+      return '''
+    final numOfFields = reader.readByte();
+    for (var i = 0; i < numOfFields; i++) {
+      reader
+        ..readByte()
+        ..read();
+    }
+    $returnCode''';
     }
 
     final sorted = fieldIndices.toList()..sort();

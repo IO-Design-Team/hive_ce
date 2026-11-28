@@ -14,6 +14,7 @@
 - Speeds up box compaction and cuts memory usage by seeking past deleted gaps instead of buffering them
 - Speeds up `Set` serialization by writing sets directly without intermediate `.toList()` copies
 - Speeds up `CollectionBox.clear()` on VM by delegating directly to `box.clear()`
+- Updates `isolate_channel` to `0.6.3`
 
 ## 2.24.0
 
