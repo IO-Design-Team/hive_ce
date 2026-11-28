@@ -192,14 +192,14 @@ void main() {
       final collection = await _openCollection();
       final box = await collection.openBox<Map>('cats', preload: true);
       await box.clear();
-      await box.put('old', {'name': 'Old', 'age': 1});
+      await box.put('old', {'name': 'Old'});
 
       final clearFuture = box.clear();
-      await box.put('x', {'name': 'X', 'age': 2});
+      await box.put('x', {'name': 'X'});
       await clearFuture;
 
       expect(await box.get('old'), null);
-      expect(await box.get('x'), {'name': 'X', 'age': 2});
+      expect(await box.get('x'), {'name': 'X'});
       expect(await box.getAllKeys(), ['x']);
 
       if (!isBrowser) {
@@ -209,7 +209,7 @@ void main() {
         final reopened = await _openCollection();
         final reopenedBox = await reopened.openBox<Map>('cats', preload: true);
         expect(await reopenedBox.get('old'), null);
-        expect(await reopenedBox.get('x'), {'name': 'X', 'age': 2});
+        expect(await reopenedBox.get('x'), {'name': 'X'});
         expect(await reopenedBox.getAllKeys(), ['x']);
       }
     });

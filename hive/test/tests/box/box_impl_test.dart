@@ -225,6 +225,21 @@ void main() {
     });
 
     group('.clear()', () {
+      (BoxImpl, Completer<void>, Completer<void>) setupConcurrentBox() {
+        final backend = MockStorageBackend();
+        final clearCompleter = Completer<void>();
+        final writeCompleter = Completer<void>();
+        when(backend.clear).thenAnswer((_) => clearCompleter.future);
+        when(() => backend.writeFrames(any()))
+            .thenAnswer((_) => writeCompleter.future);
+
+        final box = _getBox(
+          backend: backend,
+          keystore: Keystore.debug(frames: [Frame('old', 'v0')]),
+        );
+        return (box, clearCompleter, writeCompleter);
+      }
+
       test('clears keystore transactionally and backend', () async {
         final backend = MockStorageBackend();
         final keystore = MockKeystore();
@@ -271,17 +286,7 @@ void main() {
 
       test('preserves concurrent put issued while clear is in flight',
           () async {
-        final backend = MockStorageBackend();
-        final clearCompleter = Completer<void>();
-        final writeCompleter = Completer<void>();
-        when(backend.clear).thenAnswer((_) => clearCompleter.future);
-        when(() => backend.writeFrames(any()))
-            .thenAnswer((_) => writeCompleter.future);
-
-        final box = _getBox(
-          backend: backend,
-          keystore: Keystore.debug(frames: [Frame('old', 'v0')]),
-        );
+        final (box, clearCompleter, writeCompleter) = setupConcurrentBox();
 
         final clearFuture = box.clear();
         final putFuture = box.put('x', 'v');
@@ -299,18 +304,7 @@ void main() {
       });
 
       test('handles failure of concurrent clear or put properly', () async {
-        // Case 1: clear fails while put succeeds -> old entries + 'x' survive.
-        final backend1 = MockStorageBackend();
-        final clear1 = Completer<void>();
-        final write1 = Completer<void>();
-        when(backend1.clear).thenAnswer((_) => clear1.future);
-        when(() => backend1.writeFrames(any()))
-            .thenAnswer((_) => write1.future);
-
-        final box1 = _getBox(
-          backend: backend1,
-          keystore: Keystore.debug(frames: [Frame('old', 'v0')]),
-        );
+        final (box1, clear1, write1) = setupConcurrentBox();
         final clearFuture1 = expectLater(box1.clear(), throwsA('clear err'));
         final putFuture1 = box1.put('x', 'v');
 
@@ -320,18 +314,7 @@ void main() {
         await putFuture1;
         expect(box1.toMap(), {'old': 'v0', 'x': 'v'});
 
-        // Case 2: clear succeeds while put fails -> box ends empty.
-        final backend2 = MockStorageBackend();
-        final clear2 = Completer<void>();
-        final write2 = Completer<void>();
-        when(backend2.clear).thenAnswer((_) => clear2.future);
-        when(() => backend2.writeFrames(any()))
-            .thenAnswer((_) => write2.future);
-
-        final box2 = _getBox(
-          backend: backend2,
-          keystore: Keystore.debug(frames: [Frame('old', 'v0')]),
-        );
+        final (box2, clear2, write2) = setupConcurrentBox();
         final clearFuture2 = box2.clear();
         final putFuture2 = expectLater(box2.put('x', 'v'), throwsA('put err'));
 
