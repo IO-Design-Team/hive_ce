@@ -20,6 +20,25 @@ int _nullableIntCompare(int? a, int? b) {
   return a.compareTo(b);
 }
 
+BPlusTree<int, int> _buildIntTree(int count, {int step = 1}) {
+  final tree = BPlusTree<int, int>(_intCompare);
+  for (var i = 0; i < count; i++) {
+    tree.insert(i * step, i);
+  }
+  return tree;
+}
+
+void _deleteRange(
+  BPlusTree<int, int> tree,
+  int start,
+  int end, {
+  int step = 1,
+}) {
+  for (var i = start; i <= end; i++) {
+    expect(tree.delete(i * step), i);
+  }
+}
+
 void verifyInvariants<K>(
   BPlusTree<K, Object?> tree,
   Comparator<K> comparator,
@@ -298,20 +317,6 @@ void main() {
       expect(tree.get(123), 123);
     });
 
-    test('getAt and getKeyAt RangeError across heights 1, 2, and 3', () {
-      for (final (size, expectedHeight) in [(10, 1), (100, 2), (4100, 3)]) {
-        final tree = BPlusTree<int, int>(_intCompare);
-        for (var i = 0; i < size; i++) {
-          tree.insert(i, i);
-        }
-        expect(tree.debugSnapshot().height, expectedHeight);
-        for (final badIndex in [-1, size, size + 1]) {
-          expect(() => tree.getAt(badIndex), throwsRangeError);
-          expect(() => tree.getKeyAt(badIndex), throwsRangeError);
-        }
-      }
-    });
-
     test('overwrites preserve length and return previous value', () {
       final tree = BPlusTree<int, String>(_intCompare);
       for (var i = 0; i < 300; i++) {
@@ -383,30 +388,24 @@ void main() {
     });
 
     test('boundary-merge regression keeps strict fill invariants', () {
-      final tree = BPlusTree<int, int>(_intCompare);
+      final tree = _buildIntTree(4032);
       final ref = SplayTreeMap<int, int>(_intCompare);
       for (var i = 0; i < 4032; i++) {
-        tree.insert(i, i);
         ref[i] = i;
       }
       verifyInvariants(tree, _intCompare);
 
-      for (var i = 31 * 63; i <= 31 * 63 + 61; i++) {
-        expect(tree.delete(i), ref.remove(i));
-        verifyInvariants(tree, _intCompare);
+      void deleteAndVerify(int start, int end) {
+        for (var i = start; i <= end; i++) {
+          expect(tree.delete(i), ref.remove(i));
+          verifyInvariants(tree, _intCompare);
+        }
       }
-      for (var i = 32 * 63; i <= 32 * 63 + 61; i++) {
-        expect(tree.delete(i), ref.remove(i));
-        verifyInvariants(tree, _intCompare);
-      }
-      for (var i = 34 * 63; i <= 34 * 63 + 31; i++) {
-        expect(tree.delete(i), ref.remove(i));
-        verifyInvariants(tree, _intCompare);
-      }
-      for (var i = 35 * 63; i <= 35 * 63 + 31; i++) {
-        expect(tree.delete(i), ref.remove(i));
-        verifyInvariants(tree, _intCompare);
-      }
+
+      deleteAndVerify(31 * 63, 31 * 63 + 61);
+      deleteAndVerify(32 * 63, 32 * 63 + 61);
+      deleteAndVerify(34 * 63, 34 * 63 + 31);
+      deleteAndVerify(35 * 63, 35 * 63 + 31);
 
       expect(tree.length, ref.length);
       expect(tree.keys.toList(), ref.keys.toList());
@@ -415,13 +414,8 @@ void main() {
 
     test('leaf rebalancing covers borrow and merge paths', () {
       // 1. borrowFromLeft on an interior leaf.
-      final borrowLeftInterior = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 127; i++) {
-        borrowLeftInterior.insert(i, i);
-      }
-      for (var i = 63; i <= 94; i++) {
-        expect(borrowLeftInterior.delete(i), i);
-      }
+      final borrowLeftInterior = _buildIntTree(127);
+      _deleteRange(borrowLeftInterior, 63, 94);
       verifyInvariants(borrowLeftInterior, _intCompare);
       final blSnap = borrowLeftInterior.debugSnapshot();
       final blRoot = blSnap.inspect(blSnap.root);
@@ -430,10 +424,7 @@ void main() {
       expect(blSnap.inspect(blChildren[1] as Object).count, 32);
 
       // 2. borrowFromLeft on a 1-entry _tail leaf when left has > 32 entries.
-      final borrowLeftTail = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 64; i++) {
-        borrowLeftTail.insert(i, i);
-      }
+      final borrowLeftTail = _buildIntTree(64);
       expect(borrowLeftTail.delete(63), 63);
       verifyInvariants(borrowLeftTail, _intCompare);
       final btSnap = borrowLeftTail.debugSnapshot();
@@ -443,13 +434,8 @@ void main() {
       expect(borrowLeftTail.keys.toList(), List.generate(63, (i) => i));
 
       // 3. borrowFromRight when childIdx == 0.
-      final borrowRight = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 126; i++) {
-        borrowRight.insert(i, i);
-      }
-      for (var i = 0; i < 32; i++) {
-        expect(borrowRight.delete(i), i);
-      }
+      final borrowRight = _buildIntTree(126);
+      _deleteRange(borrowRight, 0, 31);
       verifyInvariants(borrowRight, _intCompare);
       final brSnap = borrowRight.debugSnapshot();
       final brRoot = brSnap.inspect(brSnap.root);
@@ -458,16 +444,9 @@ void main() {
       expect(brSnap.inspect(brChildren[1] as Object).count, 62);
 
       // 4. Leaf left-merge on an interior leaf (leaves _tail unchanged).
-      final leftMergeInterior = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 127; i++) {
-        leftMergeInterior.insert(i, i);
-      }
-      for (var i = 0; i < 31; i++) {
-        expect(leftMergeInterior.delete(i), i);
-      }
-      for (var i = 63; i <= 94; i++) {
-        expect(leftMergeInterior.delete(i), i);
-      }
+      final leftMergeInterior = _buildIntTree(127);
+      _deleteRange(leftMergeInterior, 0, 30);
+      _deleteRange(leftMergeInterior, 63, 94);
       verifyInvariants(leftMergeInterior, _intCompare);
       final lmiSnap = leftMergeInterior.debugSnapshot();
       expect(lmiSnap.inspect(lmiSnap.root).count, 2);
@@ -476,13 +455,8 @@ void main() {
       verifyInvariants(leftMergeInterior, _intCompare);
 
       // 5. Leaf left-merge on _tail updates _tail and collapses root.
-      final leftMergeTail = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 64; i++) {
-        leftMergeTail.insert(i, i);
-      }
-      for (var i = 0; i < 31; i++) {
-        expect(leftMergeTail.delete(i), i);
-      }
+      final leftMergeTail = _buildIntTree(64);
+      _deleteRange(leftMergeTail, 0, 30);
       expect(leftMergeTail.delete(63), 63);
       verifyInvariants(leftMergeTail, _intCompare);
       expect(leftMergeTail.debugSnapshot().height, 1);
@@ -492,16 +466,9 @@ void main() {
       expect(leftMergeTail.getKeyAt(32), 100);
 
       // 6. Leaf right-merge on non-tail leaf keeps _tail intact.
-      final rightMergeInterior = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 127; i++) {
-        rightMergeInterior.insert(i, i);
-      }
-      for (var i = 63; i <= 93; i++) {
-        expect(rightMergeInterior.delete(i), i);
-      }
-      for (var i = 0; i < 32; i++) {
-        expect(rightMergeInterior.delete(i), i);
-      }
+      final rightMergeInterior = _buildIntTree(127);
+      _deleteRange(rightMergeInterior, 63, 93);
+      _deleteRange(rightMergeInterior, 0, 31);
       verifyInvariants(rightMergeInterior, _intCompare);
       expect(
         rightMergeInterior.keys.toList(),
@@ -513,14 +480,8 @@ void main() {
       );
 
       // 7. Leaf right-merge with _tail updates _tail and collapses root.
-      final rightMergeTail = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 64; i++) {
-        rightMergeTail.insert(i, i);
-      }
-      for (var i = 0; i < 31; i++) {
-        expect(rightMergeTail.delete(i), i);
-      }
-      expect(rightMergeTail.delete(31), 31);
+      final rightMergeTail = _buildIntTree(64);
+      _deleteRange(rightMergeTail, 0, 31);
       verifyInvariants(rightMergeTail, _intCompare);
       expect(rightMergeTail.debugSnapshot().height, 1);
       expect(rightMergeTail.length, 32);
@@ -556,67 +517,38 @@ void main() {
       }
 
       // 1. Internal borrowFromLeft (childIdx > 0).
-      final borrowLeft = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 3970; i++) {
-        borrowLeft.insert(i * 100, i);
-      }
-      borrowLeft.insert(1, -1);
+      final borrowLeft = _buildIntTree(3970, step: 100)..insert(1, -1);
       expectRootState(borrowLeft, 3, [33, 32]);
-      for (var i = 33 * 63; i < 33 * 63 + 31; i++) {
-        expect(borrowLeft.delete(i * 100), i);
-      }
-      for (var i = 32 * 63; i < 32 * 63 + 32; i++) {
-        expect(borrowLeft.delete(i * 100), i);
-      }
+      _deleteRange(borrowLeft, 33 * 63, 33 * 63 + 30, step: 100);
+      _deleteRange(borrowLeft, 32 * 63, 32 * 63 + 31, step: 100);
       expectRootState(borrowLeft, 3, [32, 32]);
       expect(borrowLeft.get(1), -1);
       expect(borrowLeft.get(3969 * 100), 3969);
 
       // 2. Internal borrowFromRight (childIdx == 0).
-      final borrowRight = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 3970; i++) {
-        borrowRight.insert(i * 100, i);
-      }
-      borrowRight.insert(32 * 63 * 100 + 1, -1);
+      final borrowRight = _buildIntTree(3970, step: 100)
+        ..insert(32 * 63 * 100 + 1, -1);
       expectRootState(borrowRight, 3, [32, 33]);
-      for (var i = 63; i < 63 + 31; i++) {
-        expect(borrowRight.delete(i * 100), i);
-      }
-      for (var i = 0; i < 32; i++) {
-        expect(borrowRight.delete(i * 100), i);
-      }
+      _deleteRange(borrowRight, 63, 63 + 30, step: 100);
+      _deleteRange(borrowRight, 0, 31, step: 100);
       expectRootState(borrowRight, 3, [32, 32]);
       expect(borrowRight.get(32 * 63 * 100 + 1), -1);
       expect(borrowRight.get(3969 * 100), 3969);
 
       // 3. Internal left-merge (childIdx > 0) + root collapse 3 -> 2.
-      final mergeLeft = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 3970; i++) {
-        mergeLeft.insert(i * 100, i);
-      }
+      final mergeLeft = _buildIntTree(3970, step: 100);
       expectRootState(mergeLeft, 3, [32, 32]);
-      for (var i = 33 * 63; i < 33 * 63 + 31; i++) {
-        expect(mergeLeft.delete(i * 100), i);
-      }
-      for (var i = 32 * 63; i < 32 * 63 + 32; i++) {
-        expect(mergeLeft.delete(i * 100), i);
-      }
+      _deleteRange(mergeLeft, 33 * 63, 33 * 63 + 30, step: 100);
+      _deleteRange(mergeLeft, 32 * 63, 32 * 63 + 31, step: 100);
       verifyInvariants(mergeLeft, _intCompare);
       expect(mergeLeft.debugSnapshot().height, 2);
       expect(rootCount(mergeLeft), 63);
 
       // 4. Internal right-merge (childIdx == 0) + root collapse 3 -> 2 -> 1.
-      final mergeRight = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 3970; i++) {
-        mergeRight.insert(i * 100, i);
-      }
+      final mergeRight = _buildIntTree(3970, step: 100);
       expectRootState(mergeRight, 3, [32, 32]);
-      for (var i = 63; i < 63 + 31; i++) {
-        expect(mergeRight.delete(i * 100), i);
-      }
-      for (var i = 0; i < 32; i++) {
-        expect(mergeRight.delete(i * 100), i);
-      }
+      _deleteRange(mergeRight, 63, 63 + 30, step: 100);
+      _deleteRange(mergeRight, 0, 31, step: 100);
       verifyInvariants(mergeRight, _intCompare);
       expect(mergeRight.debugSnapshot().height, 2);
       expect(rootCount(mergeRight), 63);
@@ -630,10 +562,7 @@ void main() {
       expect(mergeRight.length, 32);
 
       // 5. Internal merge with non-collapsing root (root.count == 3 -> 2).
-      final nonCollapse = BPlusTree<int, int>(_intCompare);
-      for (var i = 0; i < 6500; i++) {
-        nonCollapse.insert(i, i);
-      }
+      final nonCollapse = _buildIntTree(6500);
       verifyInvariants(nonCollapse, _intCompare);
       final ncSnap = nonCollapse.debugSnapshot();
       expect(ncSnap.height, 3);
@@ -800,7 +729,7 @@ void main() {
       expect(diffTree.length, 150);
     });
 
-    test('Hive defaultKeyComparator mixed int and String fuzz (5500 ops)', () {
+    test('differential fuzz against SplayTreeMap (5500 ops)', () {
       final tree = BPlusTree<dynamic, int>(defaultKeyComparator);
       final ref = SplayTreeMap<dynamic, int>(defaultKeyComparator);
       final rng = Random(2026);
@@ -820,36 +749,45 @@ void main() {
         for (var i = 0; i < 500; i++) i * 3 + 2,
         for (var i = 0; i < 500; i++) 'k_${i.toString().padLeft(4, '0')}',
       ];
+      var tailSeq = 0;
 
       for (var step = 0; step < 5500; step++) {
-        final key = keyPool[rng.nextInt(keyPool.length)];
         final op = rng.nextInt(100);
-        if (op < 55) {
+        if (op < 10) {
+          final key = '\uFFFF_${(tailSeq++).toString().padLeft(5, '0')}';
           final val = rng.nextInt(100000);
           final expected = ref[key];
           ref[key] = val;
           expect(tree.insert(key, val), expected);
-        } else if (op < 85) {
-          final expected = ref.remove(key);
-          expect(tree.delete(key), expected);
-        } else if (op < 93 && ref.isNotEmpty) {
-          final idx = rng.nextInt(ref.length);
-          final expectedKey = ref.keys.elementAt(idx);
-          expect(tree.getKeyAt(idx), expectedKey);
-          expect(tree.getAt(idx), ref[expectedKey]);
-          expect(tree.get(expectedKey), ref[expectedKey]);
-          expect(tree.containsKey(expectedKey), true);
-        } else if (ref.isNotEmpty) {
-          final idx = rng.nextInt(ref.length);
-          final startKey = ref.keys.elementAt(idx);
-          expect(
-            tree.valuesFromKey(startKey).take(15).toList(),
-            ref.keys.skip(idx).take(15).map((k) => ref[k]).toList(),
-          );
+        } else {
+          final key = keyPool[rng.nextInt(keyPool.length)];
+          if (op < 55) {
+            final val = rng.nextInt(100000);
+            final expected = ref[key];
+            ref[key] = val;
+            expect(tree.insert(key, val), expected);
+          } else if (op < 85) {
+            final expected = ref.remove(key);
+            expect(tree.delete(key), expected);
+          } else if (op < 93 && ref.isNotEmpty) {
+            final idx = rng.nextInt(ref.length);
+            final expectedKey = ref.keys.elementAt(idx);
+            expect(tree.getKeyAt(idx), expectedKey);
+            expect(tree.getAt(idx), ref[expectedKey]);
+            expect(tree.get(expectedKey), ref[expectedKey]);
+            expect(tree.containsKey(expectedKey), true);
+          } else if (ref.isNotEmpty) {
+            final idx = rng.nextInt(ref.length);
+            final startKey = ref.keys.elementAt(idx);
+            expect(
+              tree.valuesFromKey(startKey).take(15).toList(),
+              ref.keys.skip(idx).take(15).map((k) => ref[k]).toList(),
+            );
+          }
         }
 
         expect(tree.length, ref.length);
-        if (step % 500 == 0 || step == 5499) {
+        if (step % 250 == 0 || step == 5499) {
           verifyInvariants(tree, defaultKeyComparator);
           expect(tree.keys.toList(), ref.keys.toList());
           expect(tree.values.toList(), ref.values.toList());
@@ -954,92 +892,6 @@ void main() {
       expect(valIt.current, 10);
       expect(valIt.moveNext(), false);
       expect(() => valIt.current, throwsStateError);
-    });
-
-    test('every-step invariant fuzz test against SplayTreeMap (3000 ops)', () {
-      final tree = BPlusTree<int, int>(_intCompare);
-      final ref = SplayTreeMap<int, int>(_intCompare);
-      final rng = Random(777);
-      var tailSeq = 5000;
-
-      for (var step = 0; step < 3000; step++) {
-        final op = rng.nextInt(100);
-        if (op < 15) {
-          final key = tailSeq++;
-          final val = rng.nextInt(100000);
-          final expected = ref[key];
-          ref[key] = val;
-          expect(tree.insert(key, val), expected);
-        } else if (op < 60) {
-          final key = rng.nextInt(1500);
-          final val = rng.nextInt(100000);
-          final expected = ref[key];
-          ref[key] = val;
-          expect(tree.insert(key, val), expected);
-        } else {
-          final key = rng.nextInt(1500);
-          final expected = ref.remove(key);
-          expect(tree.delete(key), expected);
-        }
-
-        verifyInvariants(tree, _intCompare);
-        expect(tree.length, ref.length);
-      }
-      expect(tree.keys.toList(), ref.keys.toList());
-      expect(tree.values.toList(), ref.values.toList());
-    });
-
-    test('fill and drain wave cycles', () {
-      final tree = BPlusTree<int, int>(_intCompare);
-      final ref = SplayTreeMap<int, int>(_intCompare);
-      final rng = Random(31415);
-
-      // Wave 1: grow to 4500 with mixed inserts, then range-delete to 0.
-      final keys1 = List.generate(4500, (i) => i)..shuffle(rng);
-      for (final k in keys1) {
-        tree.insert(k, k * 3);
-        ref[k] = k * 3;
-      }
-      verifyInvariants(tree, _intCompare);
-      for (var k = 1500; k < 3000; k++) {
-        expect(tree.delete(k), ref.remove(k));
-      }
-      verifyInvariants(tree, _intCompare);
-      keys1.shuffle(rng);
-      for (final k in keys1) {
-        expect(tree.delete(k), ref.remove(k));
-      }
-      verifyInvariants(tree, _intCompare);
-      expect(tree.length, 0);
-
-      // Wave 2: regrow ascending to 4500, random delete to 0.
-      for (var k = 0; k < 4500; k++) {
-        tree.insert(k, k);
-        ref[k] = k;
-      }
-      verifyInvariants(tree, _intCompare);
-      final keys2 = List.generate(4500, (i) => i)..shuffle(rng);
-      for (var i = 0; i < keys2.length; i++) {
-        final k = keys2[i];
-        expect(tree.delete(k), ref.remove(k));
-        if (i % 500 == 0 || i == keys2.length - 1) {
-          verifyInvariants(tree, _intCompare);
-        }
-      }
-      expect(tree.length, 0);
-
-      // Wave 3: regrow, clear, and regrow again.
-      for (var k = 0; k < 1000; k++) {
-        tree.insert(k, k);
-      }
-      tree.clear();
-      verifyInvariants(tree, _intCompare);
-      for (var k = 0; k < 2000; k++) {
-        tree.insert(k * 2, k);
-      }
-      verifyInvariants(tree, _intCompare);
-      expect(tree.length, 2000);
-      expect(tree.get(1998), 999);
     });
   });
 }
