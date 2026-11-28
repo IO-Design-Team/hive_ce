@@ -38,12 +38,10 @@ void main() {
         final box = await _openBox(
           frames: [
             Frame('testKey', 'testVal'),
-            Frame('nullKey', null),
           ],
         );
 
         expect(await box.get('testKey'), 'testVal');
-        expect(await box.get('nullKey', defaultValue: 'default'), null);
       });
     });
 

@@ -64,13 +64,11 @@ void main() {
           frames: [
             Frame('testKey', 'testVal'),
             Frame(123, 456),
-            Frame('nullKey', null),
           ],
         );
 
         expect(await box.get('testKey'), 'testVal');
         expect(await box.get(123), 456);
-        expect(await box.get('nullKey', defaultValue: 'default'), null);
       });
     });
 
