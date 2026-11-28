@@ -32,6 +32,63 @@ Future<String?> _get(IDBDatabase db, String key) async {
 void main() async {
   final db = await _openDb();
 
+  group('IDBRequestExtension', () {
+    setUp(() => _txn(db).objectStore('box').clear().asFuture());
+
+    group('.asFuture()', () {
+      test(
+        'supports multiple callers and preserves existing onsuccess handler',
+        () async {
+          await _txn(db)
+              .objectStore('box')
+              .put('value'.toJS, 'key'.toJS)
+              .asFuture();
+
+          final request =
+              _txn(db, 'readonly').objectStore('box').get('key'.toJS);
+          var onSuccessCalled = false;
+          request.onsuccess = (Event _) {
+            onSuccessCalled = true;
+          }.toJS;
+
+          final results = await Future.wait([
+            request.asFuture<JSString?>(),
+            request.asFuture<JSString?>(),
+          ]);
+          expect(onSuccessCalled, isTrue);
+          expect(results.map((e) => e?.toDart), ['value', 'value']);
+        },
+      );
+
+      test(
+        'supports multiple callers and preserves existing onerror handler',
+        () async {
+          await _txn(db)
+              .objectStore('box')
+              .put('first'.toJS, 'dup'.toJS)
+              .asFuture();
+
+          final txn = _txn(db);
+          final request = txn.objectStore('box').add('second'.toJS, 'dup'.toJS);
+          var onErrorCalled = false;
+          request.onerror = (Event e) {
+            e.preventDefault();
+            onErrorCalled = true;
+          }.toJS;
+
+          final constraintError = isA<DOMException>()
+              .having((e) => e.name, 'name', 'ConstraintError');
+          await Future.wait([
+            expectLater(request.asFuture(), throwsA(constraintError)),
+            expectLater(request.asFuture(), throwsA(constraintError)),
+          ]);
+          await txn.asFuture();
+          expect(onErrorCalled, isTrue);
+        },
+      );
+    });
+  });
+
   group('IDBTransactionExtension', () {
     setUp(() => _txn(db).objectStore('box').clear().asFuture());
 
@@ -43,6 +100,22 @@ void main() async {
 
         expect(await _get(db, 'key'), 'value');
       });
+
+      test(
+        'supports multiple callers and preserves existing oncomplete handler',
+        () async {
+          final txn = _txn(db);
+          var onCompleteCalled = false;
+          txn.oncomplete = (Event _) {
+            onCompleteCalled = true;
+          }.toJS;
+          txn.objectStore('box').put('value'.toJS, 'key'.toJS);
+
+          await Future.wait([txn.asFuture(), txn.asFuture()]);
+          expect(onCompleteCalled, isTrue);
+          expect(await _get(db, 'key'), 'value');
+        },
+      );
 
       test('fails with request error on abort', () async {
         final txn = _txn(db);
@@ -59,6 +132,28 @@ void main() async {
         );
         expect(await _get(db, 'dup'), isNull);
       });
+
+      test(
+        'supports multiple callers and preserves existing onabort handler',
+        () async {
+          final txn = _txn(db);
+          var onAbortCalled = false;
+          txn.onabort = (Event _) {
+            onAbortCalled = true;
+          }.toJS;
+          txn.objectStore('box')
+            ..add('first'.toJS, 'dup'.toJS)
+            ..add('second'.toJS, 'dup'.toJS);
+
+          final constraintError = isA<DOMException>()
+              .having((e) => e.name, 'name', 'ConstraintError');
+          await Future.wait([
+            expectLater(txn.asFuture(), throwsA(constraintError)),
+            expectLater(txn.asFuture(), throwsA(constraintError)),
+          ]);
+          expect(onAbortCalled, isTrue);
+        },
+      );
 
       test('fails with StateError when manually aborted', () async {
         final txn = _txn(db);

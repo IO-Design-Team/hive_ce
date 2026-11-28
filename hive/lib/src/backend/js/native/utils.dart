@@ -8,14 +8,27 @@ extension IDBRequestExtension on IDBRequest {
   /// TODO: Document this!
   Future<T> asFuture<T extends JSAny?>() {
     final completer = Completer<T>();
-    onsuccess = (Event e) {
+    late final EventListener onSuccess;
+    late final EventListener onError;
+
+    void cleanup() {
+      removeEventListener('success', onSuccess);
+      removeEventListener('error', onError);
+    }
+
+    onSuccess = (Event _) {
+      cleanup();
       completer.complete(result as T);
     }.toJS;
-    onerror = (Event e) {
+    onError = (Event _) {
+      cleanup();
       completer.completeError(
         error ?? StateError('IDBRequest failed without an error'),
       );
     }.toJS;
+
+    addEventListener('success', onSuccess);
+    addEventListener('error', onError);
     return completer.future;
   }
 }
@@ -50,14 +63,27 @@ extension IDBTransactionExtension on IDBTransaction {
   /// completes with an error if the transaction aborts.
   Future<void> asFuture() {
     final completer = Completer<void>();
-    oncomplete = (Event e) {
+    late final EventListener onComplete;
+    late final EventListener onAbort;
+
+    void cleanup() {
+      removeEventListener('complete', onComplete);
+      removeEventListener('abort', onAbort);
+    }
+
+    onComplete = (Event _) {
+      cleanup();
       completer.complete();
     }.toJS;
-    onabort = (Event e) {
+    onAbort = (Event _) {
+      cleanup();
       completer.completeError(
         error ?? StateError('IDBTransaction aborted without an error'),
       );
     }.toJS;
+
+    addEventListener('complete', onComplete);
+    addEventListener('abort', onAbort);
     return completer.future;
   }
 

@@ -77,6 +77,26 @@ void main() {
       expect(await catsBox.get('fluffy'), {'name': 'Fluffy', 'age': 4});
       expect(await catsBox.get('loki'), {'name': 'Loki', 'age': 2});
     });
+
+    test('.transaction recovers if action throws', () async {
+      final collection = await _openCollection(withData: true);
+      final catsBox = await collection.openBox('cats');
+
+      await expectLater(
+        collection.transaction(
+          () => Future<void>.error(StateError('boom')),
+        ),
+        throwsStateError,
+      );
+
+      await catsBox.put('whiskers', {'name': 'Whiskers', 'age': 5});
+      expect(await catsBox.get('whiskers'), {'name': 'Whiskers', 'age': 5});
+      expect(await catsBox.getAllValues(), {
+        'fluffy': {'name': 'Fluffy', 'age': 4},
+        'loki': {'name': 'Loki', 'age': 2},
+        'whiskers': {'name': 'Whiskers', 'age': 5},
+      });
+    });
   });
 
   group('CollectionBox', () {
@@ -179,6 +199,54 @@ void main() {
         expect(await box.get('fluffy'), null);
         expect(await box.getAllValues(), {});
       });
+
+      test(
+        'deleteAll followed by put on overlapping key inside transaction',
+        () async {
+          final collection = await _openCollection(withData: true);
+          final box = await collection.openBox('cats');
+          await box.getAllKeys();
+          await box.get('fluffy');
+
+          await collection.transaction(() async {
+            await box.deleteAll(['fluffy', 'loki']);
+            await box.put('fluffy', {'name': 'Fluffy Jr.', 'age': 1});
+          });
+
+          expect(await box.getAllKeys(), ['fluffy']);
+          expect(await box.get('fluffy'), {'name': 'Fluffy Jr.', 'age': 1});
+          expect(await box.get('loki'), null);
+          expect(await box.getAllValues(), {
+            'fluffy': {'name': 'Fluffy Jr.', 'age': 1},
+          });
+        },
+      );
+
+      test(
+        'multiple calls and caller list mutation inside transaction',
+        () async {
+          final collection = await _openCollection(withData: true);
+          final box = await collection.openBox('cats');
+          await box.put('whiskers', {'name': 'Whiskers', 'age': 5});
+          await box.getAllKeys();
+          await box.get('fluffy');
+          await box.get('whiskers');
+
+          await collection.transaction(() async {
+            final keys = ['fluffy'];
+            await box.deleteAll(keys);
+            keys.clear();
+            await box.deleteAll(['whiskers']);
+          });
+
+          expect(await box.getAllKeys(), ['loki']);
+          expect(await box.get('fluffy'), null);
+          expect(await box.get('whiskers'), null);
+          expect(await box.getAllValues(), {
+            'loki': {'name': 'Loki', 'age': 2},
+          });
+        },
+      );
     });
 
     test('.clear()', () async {

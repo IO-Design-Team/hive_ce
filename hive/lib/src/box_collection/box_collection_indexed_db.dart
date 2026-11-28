@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
@@ -69,7 +68,7 @@ class BoxCollection implements implementation.BoxCollection {
 
   final List<CollectionBox> _openBoxes = [];
 
-  List<Future<void> Function(IDBTransaction txn)>? _txnCache;
+  List<void Function(IDBTransaction txn)>? _txnCache;
 
   @override
   Future<void> transaction(
@@ -82,24 +81,23 @@ class BoxCollection implements implementation.BoxCollection {
       await action();
       return;
     }
-    _txnCache = [];
-    await action();
-    final cache =
-        List<Future<void> Function(IDBTransaction txn)>.from(_txnCache ?? []);
-    _txnCache = null;
+    final cache = <void Function(IDBTransaction txn)>[];
+    _txnCache = cache;
+    try {
+      await action();
+    } finally {
+      _txnCache = null;
+    }
     if (cache.isEmpty) return;
     final txn = _db.transaction(
       boxNames.map((e) => e.toJS).toList().toJS,
       readOnly ? 'readonly' : 'readwrite',
     );
-    for (final fun in cache) {
-      unawaited(fun(txn));
-    }
-    final completer = Completer<void>();
-    txn.oncomplete = (Event e) {
-      completer.complete();
-    }.toJS;
-    return;
+    await txn.run(() {
+      for (final fun in cache) {
+        fun(txn);
+      }
+    });
   }
 
   @override
@@ -211,16 +209,6 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
     if (val == null) {
       return await delete(key, txn);
     }
-    final txnCache = boxCollection._txnCache;
-    if (txnCache != null) {
-      txnCache.add((txn) => put(key, val, txn));
-      _cache[key] = val;
-      _cachedKeys?.add(key);
-      return;
-    }
-
-    txn ??= boxCollection._db.transaction(name.toJS, 'readwrite');
-    final store = txn.objectStore(name);
 
     JSAny? value;
     if (_isPrimitive(val)) {
@@ -240,10 +228,19 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
       }
     }
 
+    final txnCache = boxCollection._txnCache;
+    if (txnCache != null) {
+      txnCache.add((txn) => txn.objectStore(name).put(value, key.toJS));
+      _cache[key] = val;
+      _cachedKeys?.add(key);
+      return;
+    }
+
+    txn ??= boxCollection._db.transaction(name.toJS, 'readwrite');
+    final store = txn.objectStore(name);
     await store.put(value, key.toJS).asFuture();
     _cache[key] = val;
     _cachedKeys?.add(key);
-    return;
   }
 
   bool _isPrimitive(Object? val) {
@@ -262,7 +259,7 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
   Future<void> delete(String key, [IDBTransaction? txn]) async {
     final txnCache = boxCollection._txnCache;
     if (txnCache != null) {
-      txnCache.add((txn) => delete(key, txn));
+      txnCache.add((txn) => txn.objectStore(name).delete(key.toJS));
       _cache[key] = null;
       _cachedKeys?.remove(key);
       return;
@@ -273,7 +270,6 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
     await store.delete(key.toJS).asFuture();
     _cache[key] = null;
     _cachedKeys?.remove(key);
-    return;
   }
 
   @override
@@ -282,7 +278,13 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
 
     final txnCache = boxCollection._txnCache;
     if (txnCache != null) {
-      txnCache.add((txn) => deleteAll(keys, txn));
+      final keysCopy = List<String>.of(keys);
+      txnCache.add((txn) {
+        final store = txn.objectStore(name);
+        for (final key in keysCopy) {
+          store.delete(key.toJS);
+        }
+      });
       for (final key in keys) {
         _cache[key] = null;
       }
@@ -290,21 +292,13 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
       return;
     }
 
-    if (txn == null) {
-      txn = boxCollection._db.transaction(name.toJS, 'readwrite');
-      final store = txn.objectStore(name);
-      await txn.run(() {
-        for (final key in keys) {
-          store.delete(key.toJS);
-        }
-      });
-    } else {
-      final store = txn.objectStore(name);
-      final requests = [
-        for (final key in keys) store.delete(key.toJS).asFuture(),
-      ];
-      await Future.wait(requests);
-    }
+    txn ??= boxCollection._db.transaction(name.toJS, 'readwrite');
+    final store = txn.objectStore(name);
+    await txn.run(() {
+      for (final key in keys) {
+        store.delete(key.toJS);
+      }
+    });
     for (final key in keys) {
       _cache[key] = null;
     }
@@ -315,7 +309,7 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
   Future<void> clear([IDBTransaction? txn]) async {
     final txnCache = boxCollection._txnCache;
     if (txnCache != null) {
-      txnCache.add(clear);
+      txnCache.add((txn) => txn.objectStore(name).clear());
       _cache.clear();
       _cachedKeys = null;
       return;
@@ -326,7 +320,6 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
     await store.clear().asFuture();
     _cache.clear();
     _cachedKeys = null;
-    return;
   }
 
   @override
