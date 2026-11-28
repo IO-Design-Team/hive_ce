@@ -8,6 +8,7 @@ import 'package:hive_ce/src/binary/binary_writer_impl.dart';
 import 'package:hive_ce/src/connect/hive_connect.dart';
 import 'package:hive_ce/src/connect/hive_connect_api.dart';
 import 'package:hive_ce/src/connect/inspectable_box.dart';
+import 'package:hive_ce/src/isolate/isolate_transfer.dart';
 import 'package:hive_ce/src/isolate/isolated_hive_impl/impl/isolated_hive_impl_vm.dart';
 import 'package:isolate_channel/isolate_channel.dart';
 
@@ -16,10 +17,6 @@ import 'package:isolate_channel/isolate_channel.dart';
 /// Most methods are async due to isolate communication
 abstract class IsolatedBoxBaseImpl<E>
     implements IsolatedBoxBase<E>, InspectableBox {
-  /// Value to inform the get method to return the default value
-  static const defaultValuePlaceholder = '_hive_ce.defaultValue';
-  static const _transferThreshold = 65536;
-
   final IsolatedHiveImpl _hive;
   final HiveCipher? _cipher;
   final IsolateMethodChannel _channel;
@@ -69,14 +66,16 @@ abstract class IsolatedBoxBaseImpl<E>
 
   @override
   Stream<BoxEvent> watch({dynamic key}) {
-    final stream = _stream ??=
-        _eventChannel.receiveBroadcastStream(identityHashCode(this)).map(
-              (event) => BoxEvent(
-                event['key'],
-                _readValue(event['value']),
-                event['deleted'],
-              ),
-            );
+    final stream = _stream ??= _eventChannel
+        .receiveBroadcastStream(
+          identityHashCode(this),
+          (event) => BoxEvent(
+            event['key'],
+            _readValue(event['value']),
+            event['deleted'],
+          ),
+        )
+        .cast<BoxEvent>();
     return stream.where((event) => key == null || event.key == key);
   }
 
@@ -158,7 +157,7 @@ abstract class IsolatedBoxBaseImpl<E>
   Future<E?> get(dynamic key, {E? defaultValue}) async {
     final result =
         await _channel.invokeMethod('get', {'name': name, 'key': key});
-    if (result == defaultValuePlaceholder) return defaultValue;
+    if (result == null) return defaultValue;
     return _readValue(result);
   }
 
@@ -169,13 +168,6 @@ abstract class IsolatedBoxBaseImpl<E>
     return _readValue(bytes);
   }
 
-  // Copy out of the reused writer buffer: use TransferableTypedData for large
-  // payloads to avoid an extra SendPort copy, or copy small slices directly.
-  static Object _wrapBytes(Uint8List bytes) =>
-      bytes.length >= _transferThreshold
-          ? TransferableTypedData.fromList([bytes])
-          : Uint8List.fromList(bytes);
-
   Object _writeValue(E value) {
     final writer = _writer.acquire();
     try {
@@ -184,7 +176,7 @@ abstract class IsolatedBoxBaseImpl<E>
       } else {
         writer.write(value);
       }
-      return _wrapBytes(writer.toBytes());
+      return wrapBytes(writer.toBytes());
     } finally {
       _writer.release(writer);
     }
@@ -196,15 +188,15 @@ abstract class IsolatedBoxBaseImpl<E>
       for (final value in values) {
         writer.writeLengthPrefixed(value, cipher: _cipher);
       }
-      return _wrapBytes(writer.toBytes());
+      return wrapBytes(writer.toBytes());
     } finally {
       _writer.release(writer);
     }
   }
 
-  E? _readValue(Uint8List? bytes) {
+  E? _readValue(dynamic bytes) {
     if (bytes == null) return null;
-    final reader = BinaryReaderImpl(bytes, _hive);
+    final reader = BinaryReaderImpl(unwrapBytes(bytes), _hive);
     final E? value;
     if (_cipher != null) {
       value = reader.readEncrypted(_cipher);
@@ -243,27 +235,50 @@ class IsolatedBoxImpl<E> extends IsolatedBoxBaseImpl<E>
   @override
   final lazy = false;
 
+  List<E> _unpackValues(TransferableTypedData? packed) {
+    if (packed == null) return List<E>.empty();
+    final buffer = packed.materialize();
+    final count = buffer.asUint32List(0, 1)[0];
+    final lengths = buffer.asUint32List(4, count);
+    final reader = BinaryReaderImpl(
+      buffer.asUint8List((count + 1) * 4),
+      _hive,
+    );
+    return List<E>.generate(
+      count,
+      (i) => reader.readValue(lengths[i], cipher: _cipher) as E,
+      growable: false,
+    );
+  }
+
   @override
   Future<Iterable<E>> get values async {
-    final bytes =
-        await _channel.invokeListMethod<Uint8List>('values', {'name': name});
-    return bytes.map(_readValue).cast<E>();
+    final bytes = await _channel.invokeMethod<TransferableTypedData?>(
+      'values',
+      {'name': name},
+    );
+    return _unpackValues(bytes);
   }
 
   @override
   Future<Iterable<E>> valuesBetween({dynamic startKey, dynamic endKey}) async {
-    final bytes = await _channel.invokeListMethod<Uint8List>(
+    final bytes = await _channel.invokeMethod<TransferableTypedData?>(
       'valuesBetween',
       {'name': name, 'startKey': startKey, 'endKey': endKey},
     );
-    return bytes.map(_readValue).cast<E>();
+    return _unpackValues(bytes);
   }
 
   @override
   Future<Map<dynamic, E>> toMap() async {
-    final bytes = await _channel
-        .invokeMapMethod<dynamic, Uint8List>('toMap', {'name': name});
-    return bytes.map((key, value) => MapEntry(key, _readValue(value) as E));
+    final result = await _channel.invokeMapMethod<String, dynamic>(
+      'toMap',
+      {'name': name},
+    );
+    return Map<dynamic, E>.fromIterables(
+      result['keys'] as List,
+      _unpackValues(result['values'] as TransferableTypedData?),
+    );
   }
 }
 
