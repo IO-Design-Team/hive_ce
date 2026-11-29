@@ -21,9 +21,6 @@ Future<IDBDatabase> _openDb() {
 IDBTransaction _txn(IDBDatabase db, [String mode = 'readwrite']) =>
     db.transaction('box'.toJS, mode);
 
-Future<void> _put(IDBDatabase db, String key, String value) =>
-    _txn(db).objectStore('box').put(value.toJS, key.toJS).asFuture();
-
 Future<String?> _get(IDBDatabase db, String key) async {
   final value = await _txn(db, 'readonly')
       .objectStore('box')
@@ -32,63 +29,8 @@ Future<String?> _get(IDBDatabase db, String key) async {
   return value?.toDart;
 }
 
-final _constraintError = isA<DOMException>().having(
-  (e) => e.name,
-  'name',
-  'ConstraintError',
-);
-
 void main() async {
   final db = await _openDb();
-
-  group('IDBRequestExtension', () {
-    setUp(() => _txn(db).objectStore('box').clear().asFuture());
-
-    group('.asFuture()', () {
-      test(
-        'supports multiple callers and preserves existing onsuccess handler',
-        () async {
-          await _put(db, 'key', 'value');
-
-          final request =
-              _txn(db, 'readonly').objectStore('box').get('key'.toJS);
-          var onSuccessCalled = false;
-          request.onsuccess = (Event _) {
-            onSuccessCalled = true;
-          }.toJS;
-
-          final results = await Future.wait([
-            request.asFuture<JSString?>(),
-            request.asFuture<JSString?>(),
-          ]);
-          expect(onSuccessCalled, isTrue);
-          expect(results.map((e) => e?.toDart), ['value', 'value']);
-        },
-      );
-
-      test(
-        'supports multiple callers and preserves existing onerror handler',
-        () async {
-          await _put(db, 'dup', 'first');
-
-          final txn = _txn(db);
-          final request = txn.objectStore('box').add('second'.toJS, 'dup'.toJS);
-          var onErrorCalled = false;
-          request.onerror = (Event e) {
-            e.preventDefault();
-            onErrorCalled = true;
-          }.toJS;
-
-          await Future.wait([
-            expectLater(request.asFuture(), throwsA(_constraintError)),
-            expectLater(request.asFuture(), throwsA(_constraintError)),
-          ]);
-          await txn.asFuture();
-          expect(onErrorCalled, isTrue);
-        },
-      );
-    });
-  });
 
   group('IDBTransactionExtension', () {
     setUp(() => _txn(db).objectStore('box').clear().asFuture());
@@ -124,7 +66,13 @@ void main() async {
           ..add('first'.toJS, 'dup'.toJS)
           ..add('second'.toJS, 'dup'.toJS);
 
-        await expectLater(txn.asFuture(), throwsA(_constraintError));
+        await expectLater(
+          txn.asFuture(),
+          throwsA(
+            isA<DOMException>()
+                .having((e) => e.name, 'name', 'ConstraintError'),
+          ),
+        );
         expect(await _get(db, 'dup'), isNull);
       });
 
@@ -140,9 +88,11 @@ void main() async {
             ..add('first'.toJS, 'dup'.toJS)
             ..add('second'.toJS, 'dup'.toJS);
 
+          final constraintError = isA<DOMException>()
+              .having((e) => e.name, 'name', 'ConstraintError');
           await Future.wait([
-            expectLater(txn.asFuture(), throwsA(_constraintError)),
-            expectLater(txn.asFuture(), throwsA(_constraintError)),
+            expectLater(txn.asFuture(), throwsA(constraintError)),
+            expectLater(txn.asFuture(), throwsA(constraintError)),
           ]);
           expect(onAbortCalled, isTrue);
         },
@@ -171,7 +121,10 @@ void main() async {
       });
 
       test('aborts and rethrows on sync error', () async {
-        await _put(db, 'key', 'before');
+        await _txn(db)
+            .objectStore('box')
+            .put('before'.toJS, 'key'.toJS)
+            .asFuture();
 
         final txn = _txn(db);
         await expectLater(

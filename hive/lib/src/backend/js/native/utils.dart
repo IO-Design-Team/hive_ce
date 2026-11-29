@@ -3,48 +3,21 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart';
 
-extension on EventTarget {
-  Future<T> _once<T>(
-    String completeEvent,
-    String errorEvent, {
-    required T Function() onComplete,
-    required Object Function() onError,
-  }) {
+/// TODO: Document this!
+extension IDBRequestExtension on IDBRequest {
+  /// TODO: Document this!
+  Future<T> asFuture<T extends JSAny?>() {
     final completer = Completer<T>();
-    late final EventListener completeListener;
-    late final EventListener errorListener;
-
-    void cleanup() {
-      removeEventListener(completeEvent, completeListener);
-      removeEventListener(errorEvent, errorListener);
-    }
-
-    completeListener = (Event _) {
-      cleanup();
-      completer.complete(onComplete());
+    onsuccess = (Event e) {
+      completer.complete(result as T);
     }.toJS;
-    errorListener = (Event _) {
-      cleanup();
-      completer.completeError(onError());
+    onerror = (Event e) {
+      completer.completeError(
+        error ?? StateError('IDBRequest failed without an error'),
+      );
     }.toJS;
-
-    addEventListener(completeEvent, completeListener);
-    addEventListener(errorEvent, errorListener);
     return completer.future;
   }
-}
-
-/// Extensions for [IDBRequest]
-extension IDBRequestExtension on IDBRequest {
-  /// Returns a [Future] that completes with the request result, or completes
-  /// with an error if the request fails.
-  Future<T> asFuture<T extends JSAny?>() => _once(
-        'success',
-        'error',
-        onComplete: () => result as T,
-        onError: () =>
-            error ?? StateError('IDBRequest failed without an error'),
-      );
 }
 
 /// TODO: Document this!
@@ -75,13 +48,31 @@ extension IDBObjectStoreExtension on IDBObjectStore {
 extension IDBTransactionExtension on IDBTransaction {
   /// Returns a [Future] that completes when this transaction completes, or
   /// completes with an error if the transaction aborts.
-  Future<void> asFuture() => _once(
-        'complete',
-        'abort',
-        onComplete: () {},
-        onError: () =>
-            error ?? StateError('IDBTransaction aborted without an error'),
+  Future<void> asFuture() {
+    final completer = Completer<void>();
+    late final EventListener onComplete;
+    late final EventListener onAbort;
+
+    void cleanup() {
+      removeEventListener('complete', onComplete);
+      removeEventListener('abort', onAbort);
+    }
+
+    onComplete = (Event _) {
+      cleanup();
+      completer.complete();
+    }.toJS;
+    onAbort = (Event _) {
+      cleanup();
+      completer.completeError(
+        error ?? StateError('IDBTransaction aborted without an error'),
       );
+    }.toJS;
+
+    addEventListener('complete', onComplete);
+    addEventListener('abort', onAbort);
+    return completer.future;
+  }
 
   /// Executes [action] synchronously within this transaction, aborting the
   /// transaction if [action] throws, and awaits transaction completion.

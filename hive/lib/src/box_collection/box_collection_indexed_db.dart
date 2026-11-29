@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
@@ -68,7 +69,7 @@ class BoxCollection implements implementation.BoxCollection {
 
   final List<CollectionBox> _openBoxes = [];
 
-  List<void Function(IDBTransaction txn)>? _txnCache;
+  List<Future<void> Function(IDBTransaction txn)>? _txnCache;
 
   @override
   Future<void> transaction(
@@ -76,28 +77,29 @@ class BoxCollection implements implementation.BoxCollection {
     List<String>? boxNames,
     bool readOnly = false,
   }) async {
+    boxNames ??= this.boxNames.toList();
     if (_txnCache != null) {
       await action();
       return;
     }
-    final cache = <void Function(IDBTransaction txn)>[];
-    _txnCache = cache;
-    try {
-      await action();
-    } finally {
-      _txnCache = null;
-    }
+    _txnCache = [];
+    await action();
+    final cache =
+        List<Future<void> Function(IDBTransaction txn)>.from(_txnCache ?? []);
+    _txnCache = null;
     if (cache.isEmpty) return;
-    final storeNames = (boxNames ?? this.boxNames).map((e) => e.toJS).toList();
     final txn = _db.transaction(
-      storeNames.toJS,
+      boxNames.map((e) => e.toJS).toList().toJS,
       readOnly ? 'readonly' : 'readwrite',
     );
-    await txn.run(() {
-      for (final fun in cache) {
-        fun(txn);
-      }
-    });
+    for (final fun in cache) {
+      unawaited(fun(txn));
+    }
+    final completer = Completer<void>();
+    txn.oncomplete = (Event e) {
+      completer.complete();
+    }.toJS;
+    return;
   }
 
   @override
@@ -200,61 +202,48 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
     return value;
   }
 
-  JSAny? _encodeValue(V val) {
-    if (_isPrimitive(val)) {
-      return val.jsify();
+  @override
+  Future<void> put(String key, V val, [Object? transaction]) async {
+    IDBTransaction? txn;
+    if ((transaction as JSAny?).isA<IDBTransaction>()) {
+      txn = transaction as IDBTransaction;
     }
-    if (fromJson == null) {
-      throw HiveError(
-        'Non-primitive CollectionBoxes must be provided a fromJson converter',
-      );
+    if (val == null) {
+      return await delete(key, txn);
     }
-    try {
-      return (jsonDecode(jsonEncode(val)) as Map).jsify();
-    } catch (_) {
-      throw HiveError(
-        'Failed to convert type $V to JSON. Non-primitive types must implement a toJson method to be stored in a CollectionBox.',
-      );
-    }
-  }
-
-  Future<void> _write(
-    IDBTransaction? txn,
-    void Function(IDBObjectStore store) action,
-    void Function() updateCache,
-  ) async {
     final txnCache = boxCollection._txnCache;
     if (txnCache != null) {
-      txnCache.add((txn) => action(txn.objectStore(name)));
-      updateCache();
+      txnCache.add((txn) => put(key, val, txn));
+      _cache[key] = val;
+      _cachedKeys?.add(key);
       return;
     }
 
     txn ??= boxCollection._db.transaction(name.toJS, 'readwrite');
     final store = txn.objectStore(name);
-    await txn.run(() => action(store));
-    updateCache();
-  }
 
-  @override
-  Future<void> put(String key, V val, [Object? transaction]) async {
-    final txn = (transaction as JSAny?).isA<IDBTransaction>()
-        ? transaction as IDBTransaction
-        : null;
-    if (val == null) {
-      await delete(key, txn);
-      return;
+    JSAny? value;
+    if (_isPrimitive(val)) {
+      value = val.jsify();
+    } else {
+      if (fromJson == null) {
+        throw HiveError(
+          'Non-primitive CollectionBoxes must be provided a fromJson converter',
+        );
+      }
+      try {
+        value = (jsonDecode(jsonEncode(val)) as Map).jsify();
+      } catch (_) {
+        throw HiveError(
+          'Failed to convert type $V to JSON. Non-primitive types must implement a toJson method to be stored in a CollectionBox.',
+        );
+      }
     }
 
-    final value = _encodeValue(val);
-    await _write(
-      txn,
-      (store) => store.put(value, key.toJS),
-      () {
-        _cache[key] = val;
-        _cachedKeys?.add(key);
-      },
-    );
+    await store.put(value, key.toJS).asFuture();
+    _cache[key] = val;
+    _cachedKeys?.add(key);
+    return;
   }
 
   bool _isPrimitive(Object? val) {
@@ -270,45 +259,74 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
   }
 
   @override
-  Future<void> delete(String key, [IDBTransaction? txn]) => _write(
-        txn,
-        (store) => store.delete(key.toJS),
-        () {
-          _cache[key] = null;
-          _cachedKeys?.remove(key);
-        },
-      );
+  Future<void> delete(String key, [IDBTransaction? txn]) async {
+    final txnCache = boxCollection._txnCache;
+    if (txnCache != null) {
+      txnCache.add((txn) => delete(key, txn));
+      _cache[key] = null;
+      _cachedKeys?.remove(key);
+      return;
+    }
 
-  @override
-  Future<void> deleteAll(List<String> keys, [IDBTransaction? txn]) {
-    if (keys.isEmpty) return Future.value();
-
-    final keysCopy = List<String>.of(keys);
-    return _write(
-      txn,
-      (store) {
-        for (final key in keysCopy) {
-          store.delete(key.toJS);
-        }
-      },
-      () {
-        for (final key in keysCopy) {
-          _cache[key] = null;
-        }
-        _cachedKeys?.removeAll(keysCopy);
-      },
-    );
+    txn ??= boxCollection._db.transaction(name.toJS, 'readwrite');
+    final store = txn.objectStore(name);
+    await store.delete(key.toJS).asFuture();
+    _cache[key] = null;
+    _cachedKeys?.remove(key);
+    return;
   }
 
   @override
-  Future<void> clear([IDBTransaction? txn]) => _write(
-        txn,
-        (store) => store.clear(),
-        () {
-          _cache.clear();
-          _cachedKeys = null;
-        },
-      );
+  Future<void> deleteAll(List<String> keys, [IDBTransaction? txn]) async {
+    if (keys.isEmpty) return;
+
+    final txnCache = boxCollection._txnCache;
+    if (txnCache != null) {
+      final keysCopy = List<String>.of(keys);
+      txnCache.add((txn) {
+        final store = txn.objectStore(name);
+        for (final key in keysCopy) {
+          store.delete(key.toJS);
+        }
+        return Future.value();
+      });
+      for (final key in keys) {
+        _cache[key] = null;
+      }
+      _cachedKeys?.removeAll(keys);
+      return;
+    }
+
+    txn ??= boxCollection._db.transaction(name.toJS, 'readwrite');
+    final store = txn.objectStore(name);
+    await txn.run(() {
+      for (final key in keys) {
+        store.delete(key.toJS);
+      }
+    });
+    for (final key in keys) {
+      _cache[key] = null;
+    }
+    _cachedKeys?.removeAll(keys);
+  }
+
+  @override
+  Future<void> clear([IDBTransaction? txn]) async {
+    final txnCache = boxCollection._txnCache;
+    if (txnCache != null) {
+      txnCache.add(clear);
+      _cache.clear();
+      _cachedKeys = null;
+      return;
+    }
+
+    txn ??= boxCollection._db.transaction(name.toJS, 'readwrite');
+    final store = txn.objectStore(name);
+    await store.clear().asFuture();
+    _cache.clear();
+    _cachedKeys = null;
+    return;
+  }
 
   @override
   Future<void> flush() => Future.value();
