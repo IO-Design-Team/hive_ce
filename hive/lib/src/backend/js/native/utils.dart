@@ -50,14 +50,27 @@ extension IDBTransactionExtension on IDBTransaction {
   /// completes with an error if the transaction aborts.
   Future<void> asFuture() {
     final completer = Completer<void>();
-    oncomplete = (Event e) {
+    late final EventListener onComplete;
+    late final EventListener onAbort;
+
+    void cleanup() {
+      removeEventListener('complete', onComplete);
+      removeEventListener('abort', onAbort);
+    }
+
+    onComplete = (Event _) {
+      cleanup();
       completer.complete();
     }.toJS;
-    onabort = (Event e) {
+    onAbort = (Event _) {
+      cleanup();
       completer.completeError(
         error ?? StateError('IDBTransaction aborted without an error'),
       );
     }.toJS;
+
+    addEventListener('complete', onComplete);
+    addEventListener('abort', onAbort);
     return completer.future;
   }
 

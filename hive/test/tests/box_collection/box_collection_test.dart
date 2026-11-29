@@ -179,6 +179,34 @@ void main() {
         expect(await box.get('fluffy'), null);
         expect(await box.getAllValues(), {});
       });
+
+      test(
+        'followed by put on overlapping key inside transaction',
+        () async {
+          final collection = await _openCollection(withData: true);
+          final box = await collection.openBox('cats');
+          await box.put('whiskers', {'name': 'Whiskers', 'age': 5});
+          await box.getAllKeys();
+          await box.get('fluffy');
+          await box.get('whiskers');
+
+          await collection.transaction(() async {
+            final keys = ['fluffy', 'loki'];
+            await box.deleteAll(keys);
+            keys.clear();
+            await box.put('fluffy', {'name': 'Fluffy Jr.', 'age': 1});
+            await box.deleteAll(['whiskers']);
+          });
+
+          expect(await box.getAllKeys(), ['fluffy']);
+          expect(await box.get('fluffy'), {'name': 'Fluffy Jr.', 'age': 1});
+          expect(await box.get('loki'), null);
+          expect(await box.get('whiskers'), null);
+          expect(await box.getAllValues(), {
+            'fluffy': {'name': 'Fluffy Jr.', 'age': 1},
+          });
+        },
+      );
     });
 
     test('.clear()', () async {

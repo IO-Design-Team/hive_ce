@@ -44,6 +44,22 @@ void main() async {
         expect(await _get(db, 'key'), 'value');
       });
 
+      test(
+        'supports multiple callers and preserves existing oncomplete handler',
+        () async {
+          final txn = _txn(db);
+          var onCompleteCalled = false;
+          txn.oncomplete = (Event _) {
+            onCompleteCalled = true;
+          }.toJS;
+          txn.objectStore('box').put('value'.toJS, 'key'.toJS);
+
+          await Future.wait([txn.asFuture(), txn.asFuture()]);
+          expect(onCompleteCalled, isTrue);
+          expect(await _get(db, 'key'), 'value');
+        },
+      );
+
       test('fails with request error on abort', () async {
         final txn = _txn(db);
         txn.objectStore('box')
@@ -59,6 +75,28 @@ void main() async {
         );
         expect(await _get(db, 'dup'), isNull);
       });
+
+      test(
+        'supports multiple callers and preserves existing onabort handler',
+        () async {
+          final txn = _txn(db);
+          var onAbortCalled = false;
+          txn.onabort = (Event _) {
+            onAbortCalled = true;
+          }.toJS;
+          txn.objectStore('box')
+            ..add('first'.toJS, 'dup'.toJS)
+            ..add('second'.toJS, 'dup'.toJS);
+
+          final constraintError = isA<DOMException>()
+              .having((e) => e.name, 'name', 'ConstraintError');
+          await Future.wait([
+            expectLater(txn.asFuture(), throwsA(constraintError)),
+            expectLater(txn.asFuture(), throwsA(constraintError)),
+          ]);
+          expect(onAbortCalled, isTrue);
+        },
+      );
 
       test('fails with StateError when manually aborted', () async {
         final txn = _txn(db);

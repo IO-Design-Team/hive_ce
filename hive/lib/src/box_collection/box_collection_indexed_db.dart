@@ -282,7 +282,14 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
 
     final txnCache = boxCollection._txnCache;
     if (txnCache != null) {
-      txnCache.add((txn) => deleteAll(keys, txn));
+      final keysCopy = List<String>.of(keys);
+      txnCache.add((txn) {
+        final store = txn.objectStore(name);
+        for (final key in keysCopy) {
+          store.delete(key.toJS);
+        }
+        return Future.value();
+      });
       for (final key in keys) {
         _cache[key] = null;
       }
@@ -290,21 +297,13 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
       return;
     }
 
-    if (txn == null) {
-      txn = boxCollection._db.transaction(name.toJS, 'readwrite');
-      final store = txn.objectStore(name);
-      await txn.run(() {
-        for (final key in keys) {
-          store.delete(key.toJS);
-        }
-      });
-    } else {
-      final store = txn.objectStore(name);
-      final requests = [
-        for (final key in keys) store.delete(key.toJS).asFuture(),
-      ];
-      await Future.wait(requests);
-    }
+    txn ??= boxCollection._db.transaction(name.toJS, 'readwrite');
+    final store = txn.objectStore(name);
+    await txn.run(() {
+      for (final key in keys) {
+        store.delete(key.toJS);
+      }
+    });
     for (final key in keys) {
       _cache[key] = null;
     }
