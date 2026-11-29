@@ -4,7 +4,7 @@
 - Speeds up `IsolatedHive` reads, writes, and watch events and reduces memory overhead
 - Speeds up box compaction and reduces memory usage
 - Speeds up web batch writes and deletes by batching IndexedDB operations in a single transaction
-- Speeds up `CollectionBox` operations (`getAllValues` and `deleteAll` on web, `clear` on VM)
+- Speeds up `CollectionBox` operations (`getAllValues` and `deleteAll` on web)
 - Updates `isolate_channel` to `0.6.3`
 
 ## 2.24.0
