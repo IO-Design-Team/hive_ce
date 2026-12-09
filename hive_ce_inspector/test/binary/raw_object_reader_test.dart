@@ -1,11 +1,11 @@
-// Exercises TimeOfDayAdapter, which still uses the in-framework TimeOfDay.
-// ignore_for_file: unnecessary_ignore, deprecated_member_use
-import 'package:flutter/material.dart';
+import 'dart:ui';
+
 import 'package:hive_ce/src/binary/raw_object_reader.dart';
 import 'package:hive_ce/src/binary/raw_object_writer.dart';
 import 'package:hive_ce/src/registry/type_registry_impl.dart';
 import 'package:hive_ce_flutter/adapters.dart';
 import 'package:hive_ce_inspector/util/base_schema.dart';
+import 'package:material_ui/material_ui.dart' show TimeOfDay;
 import 'package:test/test.dart';
 
 void main() {
@@ -35,7 +35,7 @@ void main() {
 
     test('TimeOfDay', () {
       final typeRegistry = TypeRegistryImpl()
-        ..registerAdapter(const TimeOfDayAdapter());
+        ..registerAdapter(const MaterialUiTimeOfDayAdapter());
 
       const hour = 12;
       const minute = 30;

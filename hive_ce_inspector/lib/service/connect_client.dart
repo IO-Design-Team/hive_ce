@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:devtools_extensions/devtools_extensions.dart';
+import 'package:devtools_shared/devtools_shared.dart';
 import 'package:dtd/dtd.dart';
 import 'package:hive_ce_inspector/model/hive_internal.dart';
 import 'package:hive_ce_inspector/service/dtd_extension.dart';
@@ -50,10 +51,10 @@ class ConnectClient {
       uris.addAll(contents);
     }
 
-    final appPackageRoot = await serviceManager.connectedAppPackageRoot(
-      dtdManager,
-    );
-    if (appPackageRoot == null) throw 'App package root not found';
+    final appPackageRootString = await service
+        .rootPackageDirectoryForMainIsolate(dtd: dtd);
+    if (appPackageRootString == null) throw 'App package root not found';
+    final appPackageRoot = Uri.parse(appPackageRootString);
 
     final hiveSchemasUris = uris
         .where((e) => e.path.endsWith('hive_adapters.g.yaml'))
