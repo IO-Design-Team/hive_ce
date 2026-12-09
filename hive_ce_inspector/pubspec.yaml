@@ -13,13 +13,15 @@ dependencies:
   two_dimensional_scrollables: ^0.5.2
   vm_service: ^15.0.0
   yaml: ^3.1.3
-  devtools_extensions: ^0.5.0
-  devtools_app_shared: ^0.5.0
+  devtools_extensions: ^0.6.0
+  devtools_app_shared: ^0.6.0
+  devtools_shared: ^15.0.0
+  material_ui: ^1.4.0
   dtd: ^4.0.0
 
 dev_dependencies:
   rexios_lints: ^19.0.0
-  hive_ce_flutter: ^2.3.2
+  hive_ce_flutter: ^2.4.0
   test: ^1.26.3
 
 dependency_overrides:

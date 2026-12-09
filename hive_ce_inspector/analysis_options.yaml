@@ -8,7 +8,3 @@ analyzer:
     - macos/**
     - linux/**
 include: package:rexios_lints/flutter/core_extra.yaml
-
-linter:
-  rules:
-    migrate_design_widgets: false

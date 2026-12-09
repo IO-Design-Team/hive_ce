@@ -1,7 +1,5 @@
-// Hosted by DevTools, which still provides the in-framework Material theme.
-// ignore_for_file: unnecessary_ignore, deprecated_member_use
 import 'package:devtools_extensions/devtools_extensions.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hive_ce_inspector/model/hive_internal.dart';
 import 'package:hive_ce_inspector/service/connect_client.dart';
 import 'package:hive_ce_inspector/widget/connected_layout.dart';
