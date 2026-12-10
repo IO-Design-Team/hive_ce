@@ -86,30 +86,27 @@ void example() {
 
 ## Benchmarks
 
-With 1 MiB values, Hive CE batch writes were **14.6× faster** and reopening was
-**11.1× faster** than Hive v2. Hive CE and IsolatedHive use zlib for CRC32,
-enabled by `Hive.initFlutter()` from `package:hive_ce_flutter`. Hive v2
-computes CRC32 in Dart.
+![Standard speed benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/speed.svg)
 
-![Standard speed benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/c39e8cd612f12ba2a203f5575422cd9a85277df8/benchmarks/charts/speed.svg)
+![Encrypted storage benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/encrypted.svg)
 
-![Large binary value benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/c39e8cd612f12ba2a203f5575422cd9a85277df8/benchmarks/charts/large_values.svg)
+![Database compaction benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/compaction.svg)
 
-![Memory and database size benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/c39e8cd612f12ba2a203f5575422cd9a85277df8/benchmarks/charts/memory.svg)
+![Large binary value benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/large_values.svg)
+
+![Memory and database size benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/memory.svg)
 
 <details>
 <summary>Measurement details</summary>
 
 - macOS release build on an Apple M3 Max. All results are averages of three runs.
-- Batch writes include a flush where needed. Hive v4, sqflite, drift, and
-  ObjectBox commit each individual write.
-- The range query returns 100 matches. The disk sizes for sqflite, drift, and
-  ObjectBox include the index used by the query.
-- The standard open-and-read timing loads keys for lazy boxes and values for
-  other databases. The memory read measures loading values for every database.
-  Batch write memory includes creating the input values.
-- The 1 MiB reopen timer stops before the payloads are read back for validation.
-  Hive v4 stores the values as base64 strings, and Sembast uses its Blob type.
+- Hive CE and IsolatedHive use zlib for CRC32 via `Hive.initFlutter()` from `package:hive_ce_flutter`.
+- Standard, encrypted, and memory workloads use 10,000 structured objects keyed by string ID (including integers, UTF-8 strings, a double, a boolean, a UTC `DateTime`, a `List<String>`, and a `Map<String, String>`). Random reads and individual writes measure 1,000 operations.
+- Batch and individual writes include a flush where needed. Hive v4, sqflite, drift, and ObjectBox commit each individual write.
+- The open-and-read timing loads keys for lazy boxes and values for other databases. The memory read measures loading values for every database. Batch write memory includes creating the input values.
+- Encryption compares the ten configurations supporting AES-256 encryption: built-in encryption for Hive CE, IsolatedHive, Hive v2, and Hive v4; `SQLite3MultipleCiphers` (`sqlcipher` mode with a raw 256-bit key) for `sqflite` and `drift`; and a PointyCastle AES-256-CBC `SembastCodec` for `sembast`.
+- Compaction writes 25,000 objects with auto-compaction disabled, deletes 90% (22,500), and measures `compact()` / `VACUUM` time and peak RSS on the nine databases that support explicit compaction.
+- The 1 MiB reopen timer stops before the payloads are read back for validation. Hive v4 stores the values as base64 strings, and Sembast uses its Blob type.
 
 </details>
 

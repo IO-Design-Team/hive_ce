@@ -12,16 +12,16 @@ class TestModelAdapter extends TypeAdapter<TestModel> {
       for (var i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
     return TestModel(
-      testModelFieldZero: (fields[0] as num).toInt(),
-      testModelFieldOne: (fields[1] as num).toInt(),
-      testModelFieldTwo: (fields[2] as num).toInt(),
-      testModelFieldThree: (fields[3] as num).toInt(),
-      testModelFieldFour: (fields[4] as num).toInt(),
-      testModelFieldFive: (fields[5] as num).toInt(),
-      testModelFieldSix: (fields[6] as num).toInt(),
-      testModelFieldSeven: (fields[7] as num).toInt(),
-      testModelFieldEight: (fields[8] as num).toInt(),
-      testModelFieldNine: (fields[9] as num).toInt(),
+      id: fields[0] as String,
+      sequence: (fields[1] as num).toInt(),
+      name: fields[2] as String,
+      email: fields[3] as String,
+      bio: fields[4] as String,
+      score: (fields[5] as num).toDouble(),
+      active: fields[6] as bool,
+      createdAt: fields[7] as DateTime,
+      tags: (fields[8] as List).cast<String>(),
+      metadata: (fields[9] as Map).cast<String, String>(),
     );
   }
 
@@ -30,24 +30,24 @@ class TestModelAdapter extends TypeAdapter<TestModel> {
     writer
       ..writeByte(10)
       ..writeByte(0)
-      ..write(obj.testModelFieldZero)
+      ..write(obj.id)
       ..writeByte(1)
-      ..write(obj.testModelFieldOne)
+      ..write(obj.sequence)
       ..writeByte(2)
-      ..write(obj.testModelFieldTwo)
+      ..write(obj.name)
       ..writeByte(3)
-      ..write(obj.testModelFieldThree)
+      ..write(obj.email)
       ..writeByte(4)
-      ..write(obj.testModelFieldFour)
+      ..write(obj.bio)
       ..writeByte(5)
-      ..write(obj.testModelFieldFive)
+      ..write(obj.score)
       ..writeByte(6)
-      ..write(obj.testModelFieldSix)
+      ..write(obj.active)
       ..writeByte(7)
-      ..write(obj.testModelFieldSeven)
+      ..write(obj.createdAt)
       ..writeByte(8)
-      ..write(obj.testModelFieldEight)
+      ..write(obj.tags)
       ..writeByte(9)
-      ..write(obj.testModelFieldNine);
+      ..write(obj.metadata);
   }
 }

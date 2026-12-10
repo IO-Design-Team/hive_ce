@@ -5,6 +5,8 @@ environment:
   sdk: ^3.9.0
 
 dependencies:
+  meta: ^1.14.0
+  pointycastle: ^4.0.0
   sembast: ^3.10.0
   storage_benchmark:
     path: ../common

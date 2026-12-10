@@ -45,16 +45,16 @@ class TestModelAdapter extends TypeAdapter<TestModel> {
       }
     }
     return TestModel(
-      testModelFieldZero: (field0 as num).toInt(),
-      testModelFieldOne: (field1 as num).toInt(),
-      testModelFieldTwo: (field2 as num).toInt(),
-      testModelFieldThree: (field3 as num).toInt(),
-      testModelFieldFour: (field4 as num).toInt(),
-      testModelFieldFive: (field5 as num).toInt(),
-      testModelFieldSix: (field6 as num).toInt(),
-      testModelFieldSeven: (field7 as num).toInt(),
-      testModelFieldEight: (field8 as num).toInt(),
-      testModelFieldNine: (field9 as num).toInt(),
+      id: field0 as String,
+      sequence: (field1 as num).toInt(),
+      name: field2 as String,
+      email: field3 as String,
+      bio: field4 as String,
+      score: (field5 as num).toDouble(),
+      active: field6 as bool,
+      createdAt: field7 as DateTime,
+      tags: (field8 as List).cast<String>(),
+      metadata: (field9 as Map).cast<String, String>(),
     );
   }
 
@@ -63,24 +63,24 @@ class TestModelAdapter extends TypeAdapter<TestModel> {
     writer
       ..writeByte(10)
       ..writeByte(0)
-      ..write(obj.testModelFieldZero)
+      ..write(obj.id)
       ..writeByte(1)
-      ..write(obj.testModelFieldOne)
+      ..write(obj.sequence)
       ..writeByte(2)
-      ..write(obj.testModelFieldTwo)
+      ..write(obj.name)
       ..writeByte(3)
-      ..write(obj.testModelFieldThree)
+      ..write(obj.email)
       ..writeByte(4)
-      ..write(obj.testModelFieldFour)
+      ..write(obj.bio)
       ..writeByte(5)
-      ..write(obj.testModelFieldFive)
+      ..write(obj.score)
       ..writeByte(6)
-      ..write(obj.testModelFieldSix)
+      ..write(obj.active)
       ..writeByte(7)
-      ..write(obj.testModelFieldSeven)
+      ..write(obj.createdAt)
       ..writeByte(8)
-      ..write(obj.testModelFieldEight)
+      ..write(obj.tags)
       ..writeByte(9)
-      ..write(obj.testModelFieldNine);
+      ..write(obj.metadata);
   }
 }

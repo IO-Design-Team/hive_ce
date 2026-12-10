@@ -1,21 +1,58 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:storage_benchmark/test_model.dart';
 
 part 'database.g.dart';
 
+class _UtcDateTimeConverter extends TypeConverter<DateTime, int> {
+  const _UtcDateTimeConverter();
+
+  @override
+  DateTime fromSql(int fromDb) =>
+      DateTime.fromMicrosecondsSinceEpoch(fromDb, isUtc: true);
+
+  @override
+  int toSql(DateTime value) => value.microsecondsSinceEpoch;
+}
+
+class _StringListConverter extends TypeConverter<List<String>, String> {
+  const _StringListConverter();
+
+  @override
+  List<String> fromSql(String fromDb) =>
+      (jsonDecode(fromDb) as List).cast<String>();
+
+  @override
+  String toSql(List<String> value) => jsonEncode(value);
+}
+
+class _StringMapConverter extends TypeConverter<Map<String, String>, String> {
+  const _StringMapConverter();
+
+  @override
+  Map<String, String> fromSql(String fromDb) =>
+      (jsonDecode(fromDb) as Map).cast<String, String>();
+
+  @override
+  String toSql(Map<String, String> value) => jsonEncode(value);
+}
+
 @UseRowClass(TestModel, generateInsertable: true)
-@TableIndex(name: 'test_model_field_zero', columns: {#testModelFieldZero})
 class TestModels extends Table {
-  IntColumn get testModelFieldZero => integer()();
-  IntColumn get testModelFieldOne => integer()();
-  IntColumn get testModelFieldTwo => integer()();
-  IntColumn get testModelFieldThree => integer()();
-  IntColumn get testModelFieldFour => integer()();
-  IntColumn get testModelFieldFive => integer()();
-  IntColumn get testModelFieldSix => integer()();
-  IntColumn get testModelFieldSeven => integer()();
-  IntColumn get testModelFieldEight => integer()();
-  IntColumn get testModelFieldNine => integer()();
+  TextColumn get id => text()();
+  IntColumn get sequence => integer()();
+  TextColumn get name => text()();
+  TextColumn get email => text()();
+  TextColumn get bio => text()();
+  RealColumn get score => real()();
+  BoolColumn get active => boolean()();
+  IntColumn get createdAt => integer().map(const _UtcDateTimeConverter())();
+  TextColumn get tags => text().map(const _StringListConverter())();
+  TextColumn get metadata => text().map(const _StringMapConverter())();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
 }
 
 @DriftDatabase(tables: [TestModels])
