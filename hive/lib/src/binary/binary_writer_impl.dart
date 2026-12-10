@@ -209,10 +209,10 @@ class BinaryWriterImpl extends BinaryWriter {
     if (writeLength) {
       writeUint32(map.length);
     }
-    for (final entry in map.entries) {
-      write(entry.key);
-      write(entry.value);
-    }
+    map.forEach((key, value) {
+      write(key);
+      write(value);
+    });
   }
 
   /// Not part of public API
@@ -514,5 +514,10 @@ class ReusableBinaryWriter {
       writer._offset = 0;
       _writer = writer;
     }
+  }
+
+  /// Discards any cached writer so its buffer can be garbage-collected.
+  void clear() {
+    _writer = null;
   }
 }

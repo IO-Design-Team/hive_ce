@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/binary/binary_reader_impl.dart';
-import 'package:hive_ce/src/binary/binary_writer_impl.dart';
 import 'package:hive_ce/src/connect/hive_connect.dart';
 import 'package:hive_ce/src/connect/hive_connect_api.dart';
 import 'package:hive_ce/src/connect/inspectable_box.dart';
@@ -21,7 +20,6 @@ abstract class IsolatedBoxBaseImpl<E>
   final HiveCipher? _cipher;
   final IsolateMethodChannel _channel;
   final IsolateEventChannel _eventChannel;
-  late final _writer = ReusableBinaryWriter(_hive);
   Stream<BoxEvent>? _stream;
 
   var _open = true;
@@ -169,7 +167,7 @@ abstract class IsolatedBoxBaseImpl<E>
   }
 
   Object _writeValue(E value) {
-    final writer = _writer.acquire();
+    final writer = _hive.writer.acquire();
     try {
       if (_cipher != null) {
         writer.writeEncrypted(value, _cipher);
@@ -178,19 +176,19 @@ abstract class IsolatedBoxBaseImpl<E>
       }
       return wrapBytes(writer.toBytes());
     } finally {
-      _writer.release(writer);
+      _hive.writer.release(writer);
     }
   }
 
   Object _writeValues(Iterable<E> values) {
-    final writer = _writer.acquire();
+    final writer = _hive.writer.acquire();
     try {
       for (final value in values) {
         writer.writeLengthPrefixed(value, cipher: _cipher);
       }
       return wrapBytes(writer.toBytes());
     } finally {
-      _writer.release(writer);
+      _hive.writer.release(writer);
     }
   }
 

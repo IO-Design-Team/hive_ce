@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
 import 'package:hive_ce/src/connect/hive_connect.dart';
 import 'package:hive_ce/src/isolate/handler/isolate_entry_point.dart';
 import 'package:hive_ce/src/isolate/isolated_box_impl/isolated_box_impl_vm.dart';
@@ -26,6 +27,15 @@ class IsolatedHiveImpl extends TypeRegistryImpl
 
   final _boxes = <String, IsolatedBoxBaseImpl>{};
   final _openingBoxes = <String, Future>{};
+  ReusableBinaryWriter? _writer;
+
+  /// Shared reusable binary writer used by open isolated boxes to serialize
+  /// values before sending them to the Hive isolate.
+  ///
+  /// Cleared when the last open box is unregistered.
+  ///
+  /// Not part of public API
+  ReusableBinaryWriter get writer => _writer ??= ReusableBinaryWriter(this);
 
   @override
   IsolateConnection get connection {
@@ -284,6 +294,7 @@ class IsolatedHiveImpl extends TypeRegistryImpl
     name = name.toLowerCase();
     _openingBoxes.remove(name)?.ignore();
     _boxes.remove(name);
+    if (_boxes.isEmpty) _writer?.clear();
     await _hiveChannel.invokeMethod('unregisterBox', {'name': name});
   }
 
