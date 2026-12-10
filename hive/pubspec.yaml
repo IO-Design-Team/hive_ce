@@ -1,6 +1,6 @@
 name: hive_ce
 description: Hive Community Edition - A spiritual continuation of Hive v2
-version: 2.24.0
+version: 2.25.0
 homepage: https://docs.hive.isar.community
 repository: https://github.com/IO-Design-Team/hive_ce/tree/main/hive
 

@@ -1,4 +1,4 @@
-## NEXT
+## 2.25.0
 
 - Speeds up binary serialization, UTF-8 decoding, type adapter lookups, and encrypted writes
 - Speeds up `IsolatedHive` reads, writes, and watch events while reducing memory usage
