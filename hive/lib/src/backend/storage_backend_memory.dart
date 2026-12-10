@@ -43,6 +43,7 @@ class StorageBackendMemory extends StorageBackend {
       registry,
       _cipher,
       _keyCrc,
+      verbatim: isolated,
     );
 
     if (recoveryOffset != -1) {
