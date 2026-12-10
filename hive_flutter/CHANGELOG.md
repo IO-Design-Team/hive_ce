@@ -1,3 +1,7 @@
+## NEXT
+
+- Skips compiling the Windows zlib build hook when no C compiler is configured
+
 ## 2.6.0
 
 - `initFlutter` sets up Hive to compute checksums with zlib, which speeds up opening large boxes
