@@ -1,4 +1,4 @@
-## NEXT
+## 2.6.1
 
 - Skips compiling the Windows zlib build hook when no C compiler is configured
 
