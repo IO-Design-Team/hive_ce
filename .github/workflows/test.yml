@@ -367,7 +367,8 @@ jobs:
             os: ubuntu-latest
             device: emulator-5554
           - platform: ios
-            os: macos-latest
+            # Avoid iOS 26 simulator boot regression (CoreLocationMigrator ~4m) on macos-26-arm64.
+            os: macos-15
             device: ios
           - platform: linux
             os: ubuntu-latest
@@ -440,22 +441,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
-      - name: Build tests (iOS)
-        if: matrix.platform == 'ios'
-        run: |
-          mkdir -p build/ios/prebuilt
-          for test_file in integration_test/*_test.dart; do
-            name=$(basename "$test_file" .dart)
-            flutter build ios --simulator --debug --no-pub -t "$test_file"
-            rm -rf "build/ios/prebuilt/$name.app"
-            ditto build/ios/iphonesimulator/Runner.app "build/ios/prebuilt/$name.app"
-          done
       - name: Boot iOS simulator
         if: matrix.platform == 'ios'
         run: |
           xcrun simctl shutdown all || true
           selected=$(xcrun simctl list devices available -j | jq -r '
-            [.devices[][] | select(.name | startswith("iPhone"))]
+            .devices as $d
+            | ($d | to_entries | map(select(.key | contains("iOS-18")) | .value[])) as $ios18
+            | (if ($ios18 | length) > 0 then $ios18 else [$d[][]] end)
+            | map(select(.name | startswith("iPhone")))
             | (map(select(.name | test("SE|e$"))) + .)[0]
             | "\(.udid)\t\(.name)"
           ')
@@ -472,67 +466,104 @@ jobs:
       - name: Run tests (iOS)
         if: matrix.platform == 'ios'
         run: |
-          mkdir -p test_driver
-          cat > test_driver/integration_test.dart <<'DART'
-          import 'package:integration_test/integration_test_driver.dart';
-
-          Future<void> main() => integrationDriver();
-          DART
-
           python3 - <<'EOF'
-          import glob, os, signal, subprocess, sys
+          import os, queue, signal, subprocess, sys, threading, time
 
-          udid = os.environ["IOS_DEVICE"]
-          test_files = sorted(glob.glob("integration_test/*_test.dart"))
-          if not test_files:
-              print("::error::No integration test files found.", flush=True)
-              sys.exit(1)
+          cmd = [
+              "flutter",
+              "test",
+              "integration_test",
+              "-d",
+              os.environ["IOS_DEVICE"],
+              "--no-pub",
+              "--no-uninstall",
+          ]
+          build_timeout = 420
+          post_build_timeout = 180
 
-          def run_once(cmd, timeout=180):
-              proc = subprocess.Popen(cmd, start_new_session=True)
+          def kill_proc(proc):
               try:
-                  return proc.wait(timeout=timeout)
+                  os.killpg(proc.pid, signal.SIGTERM)
+              except ProcessLookupError:
+                  pass
+              try:
+                  proc.wait(timeout=10)
               except subprocess.TimeoutExpired:
                   try:
-                      os.killpg(proc.pid, signal.SIGTERM)
+                      os.killpg(proc.pid, signal.SIGKILL)
                   except ProcessLookupError:
                       pass
-                  try:
-                      proc.wait(timeout=10)
-                  except subprocess.TimeoutExpired:
-                      try:
-                          os.killpg(proc.pid, signal.SIGKILL)
-                      except ProcessLookupError:
-                          pass
-                      proc.wait()
-                  return 124
+                  proc.wait()
 
-          for idx, test_file in enumerate(test_files):
-              name = os.path.splitext(os.path.basename(test_file))[0]
-              cmd = [
-                  "flutter",
-                  "drive",
-                  "--no-pub",
-                  "--driver=test_driver/integration_test.dart",
-                  f"--target={test_file}",
-                  f"--use-application-binary=build/ios/prebuilt/{name}.app",
-                  "-d",
-                  udid,
-              ]
-              if idx == len(test_files) - 1:
-                  cmd.append("--keep-app-running")
-              rc = run_once(cmd)
-              if rc == 124:
-                  print(
-                      f"::warning::iOS integration test {test_file} timed out; rebooting simulator and retrying once.",
-                      flush=True,
-                  )
-                  subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False)
-                  subprocess.run(["xcrun", "simctl", "boot", udid], check=False)
-                  subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True)
-                  rc = run_once(cmd)
-              if rc != 0:
-                  sys.exit(rc)
+          def run_once():
+              proc = subprocess.Popen(
+                  cmd,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT,
+                  text=True,
+                  errors="replace",
+                  bufsize=1,
+                  start_new_session=True,
+              )
+              q = queue.Queue()
+
+              def reader():
+                  try:
+                      for line in proc.stdout:
+                          q.put(line)
+                  finally:
+                      q.put(None)
+
+              t = threading.Thread(target=reader, daemon=True)
+              t.start()
+
+              build_done = False
+              phase_start = time.monotonic()
+              try:
+                  while True:
+                      limit = post_build_timeout if build_done else build_timeout
+                      remaining = limit - (time.monotonic() - phase_start)
+                      if remaining <= 0:
+                          kill_proc(proc)
+                          return 124
+                      try:
+                          line = q.get(timeout=min(remaining, 1.0))
+                      except queue.Empty:
+                          if proc.poll() is not None:
+                              t.join(timeout=5)
+                              while not q.empty():
+                                  item = q.get_nowait()
+                                  if item is None:
+                                      break
+                                  sys.stdout.write(item)
+                              sys.stdout.flush()
+                              return proc.wait()
+                          continue
+                      if line is None:
+                          break
+                      sys.stdout.write(line)
+                      sys.stdout.flush()
+                      if not build_done and "Xcode build done." in line:
+                          build_done = True
+                          phase_start = time.monotonic()
+                  return proc.wait()
+              finally:
+                  if proc.stdout is not None:
+                      try:
+                          proc.stdout.close()
+                      except OSError:
+                          pass
+                  t.join(timeout=2)
+
+          rc = run_once()
+          if rc == 124:
+              print("::warning::iOS integration test timed out; rebooting simulator and retrying once.", flush=True)
+              udid = os.environ["IOS_DEVICE"]
+              subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False)
+              subprocess.run(["xcrun", "simctl", "boot", udid], check=False)
+              subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True)
+              rc = run_once()
+          sys.exit(rc)
           EOF
       - name: Run tests (Android)
         if: matrix.platform == 'android'
