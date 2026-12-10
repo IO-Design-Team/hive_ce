@@ -1,186 +1,200 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="660" viewBox="0 0 860 660">
-  <rect x="0.5" y="0.5" width="859" height="659" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="704" viewBox="0 0 860 704">
+  <rect x="0.5" y="0.5" width="859" height="703" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
   <text x="20" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#0f172a">Standard Speed Benchmarks</text>
-  <text x="20" y="56" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748b">1,000 objects (10 int fields) · 3-run average · lower is better</text>
-  <rect x="644" y="28" width="10" height="10" rx="2" fill="#0284c7"/>
-  <text x="659" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#334155">Hive CE</text>
-  <rect x="730" y="28" width="10" height="10" rx="2" fill="#94a3b8"/>
-  <text x="745" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#334155">Other databases</text>
-  <text x="20" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Individual writes</text>
+  <text x="20" y="56" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748b">10,000 structured objects (random reads &amp; individual writes: 1,000) · 3-run average · lower is better</text>
+  <rect x="602" y="28" width="10" height="10" rx="2" fill="#16a34a"/>
+  <text x="617" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#334155">Best</text>
+  <rect x="658" y="28" width="10" height="10" rx="2" fill="#0284c7"/>
+  <text x="673" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#334155">Hive CE</text>
+  <rect x="734" y="28" width="10" height="10" rx="2" fill="#94a3b8"/>
+  <text x="749" y="37" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#334155">Other databases</text>
+  <text x="20" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Batch write (10,000)</text>
   <text x="142" y="115" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE</text>
-  <rect x="152" y="104.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="104.5" width="14.8" height="13" rx="3" fill="#0284c7"/>
-  <text x="348" y="115" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">25.1 ms</text>
+  <rect x="152" y="104.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="104.5" width="15.0" height="13" rx="3" fill="#0284c7"/>
+  <text x="342" y="115" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">21.4 ms</text>
   <text x="142" y="137" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE (lazy)</text>
-  <rect x="152" y="126.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="126.5" width="14.7" height="13" rx="3" fill="#0284c7"/>
-  <text x="348" y="137" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">25.0 ms</text>
+  <rect x="152" y="126.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="126.5" width="14.1" height="13" rx="3" fill="#16a34a"/>
+  <text x="342" y="137" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d">20.1 ms</text>
   <text x="142" y="159" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive</text>
-  <rect x="152" y="148.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="148.5" width="13.7" height="13" rx="3" fill="#0284c7"/>
-  <text x="348" y="159" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">23.3 ms</text>
+  <rect x="152" y="148.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="148.5" width="15.3" height="13" rx="3" fill="#0284c7"/>
+  <text x="342" y="159" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">21.9 ms</text>
   <text x="142" y="181" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive (lazy)</text>
-  <rect x="152" y="170.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="170.5" width="13.2" height="13" rx="3" fill="#0369a1"/>
-  <text x="348" y="181" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#0f172a">22.4 ms</text>
+  <rect x="152" y="170.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="170.5" width="14.7" height="13" rx="3" fill="#0284c7"/>
+  <text x="342" y="181" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">21.0 ms</text>
   <line x1="20" y1="193" x2="416" y2="193" stroke="#e2e8f0" stroke-width="1"/>
   <text x="142" y="213" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2</text>
-  <rect x="152" y="202.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="202.5" width="14.8" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="213" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">25.1 ms</text>
-  <text x="142" y="235" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v4</text>
-  <rect x="152" y="224.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="224.5" width="71.2" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="235" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">120.9 ms</text>
-  <text x="142" y="257" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sqflite</text>
-  <rect x="152" y="246.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="246.5" width="163.0" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="257" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">276.6 ms</text>
-  <text x="142" y="279" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">drift</text>
-  <rect x="152" y="268.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="268.5" width="163.5" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="279" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">277.5 ms</text>
-  <text x="142" y="301" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sembast</text>
-  <rect x="152" y="290.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="290.5" width="43.1" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="301" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">73.1 ms</text>
-  <text x="142" y="323" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">ObjectBox</text>
-  <rect x="152" y="312.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="312.5" width="188" height="13" rx="3" fill="#94a3b8"/>
-  <line x1="325" y1="326.5" x2="329" y2="311.5" stroke="#ffffff" stroke-width="2.2"/>
-  <line x1="330" y1="326.5" x2="334" y2="311.5" stroke="#ffffff" stroke-width="2.2"/>
-  <text x="348" y="323" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">4.32 s</text>
-  <text x="444" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Batch writes</text>
+  <rect x="152" y="202.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="202.5" width="22.0" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="213" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">31.4 ms</text>
+  <text x="142" y="235" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2 (lazy)</text>
+  <rect x="152" y="224.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="224.5" width="22.0" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="235" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">31.4 ms</text>
+  <text x="142" y="257" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v4</text>
+  <rect x="152" y="246.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="246.5" width="28.9" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="257" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">41.3 ms</text>
+  <text x="142" y="279" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sqflite</text>
+  <rect x="152" y="268.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="268.5" width="53.9" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="279" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">76.9 ms</text>
+  <text x="142" y="301" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">drift</text>
+  <rect x="152" y="290.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="290.5" width="81.4" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="301" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">116.2 ms</text>
+  <text x="142" y="323" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sembast</text>
+  <rect x="152" y="312.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="312.5" width="182" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="323" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">259.9 ms</text>
+  <text x="142" y="345" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">ObjectBox</text>
+  <rect x="152" y="334.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="334.5" width="20.2" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="345" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">28.8 ms</text>
+  <text x="444" y="90" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Open and read (10,000)</text>
   <text x="566" y="115" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE</text>
-  <rect x="576" y="104.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="104.5" width="11.0" height="13" rx="3" fill="#0369a1"/>
-  <text x="772" y="115" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#0f172a">400 µs</text>
+  <rect x="576" y="104.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="104.5" width="55.3" height="13" rx="3" fill="#0284c7"/>
+  <text x="766" y="115" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">18.7 ms</text>
   <text x="566" y="137" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE (lazy)</text>
-  <rect x="576" y="126.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="126.5" width="11.6" height="13" rx="3" fill="#0284c7"/>
-  <text x="772" y="137" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">422 µs</text>
+  <rect x="576" y="126.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="126.5" width="23.5" height="13" rx="3" fill="#0284c7"/>
+  <text x="766" y="137" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">7.98 ms</text>
   <text x="566" y="159" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive</text>
-  <rect x="576" y="148.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="148.5" width="13.7" height="13" rx="3" fill="#0284c7"/>
-  <text x="772" y="159" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">500 µs</text>
+  <rect x="576" y="148.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="148.5" width="53.4" height="13" rx="3" fill="#0284c7"/>
+  <text x="766" y="159" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">18.1 ms</text>
   <text x="566" y="181" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive (lazy)</text>
-  <rect x="576" y="170.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="170.5" width="11.7" height="13" rx="3" fill="#0284c7"/>
-  <text x="772" y="181" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">425 µs</text>
+  <rect x="576" y="170.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="170.5" width="21.9" height="13" rx="3" fill="#16a34a"/>
+  <text x="766" y="181" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d">7.42 ms</text>
   <line x1="444" y1="193" x2="840" y2="193" stroke="#e2e8f0" stroke-width="1"/>
   <text x="566" y="213" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2</text>
-  <rect x="576" y="202.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="202.5" width="25.3" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="213" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">922 µs</text>
-  <text x="566" y="235" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v4</text>
-  <rect x="576" y="224.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="224.5" width="69.0" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="235" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">2.51 ms</text>
-  <text x="566" y="257" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sqflite</text>
-  <rect x="576" y="246.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="246.5" width="152.4" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="257" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">5.54 ms</text>
-  <text x="566" y="279" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">drift</text>
-  <rect x="576" y="268.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="268.5" width="123.1" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="279" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">4.48 ms</text>
-  <text x="566" y="301" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sembast</text>
-  <rect x="576" y="290.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="290.5" width="188" height="13" rx="3" fill="#94a3b8"/>
-  <line x1="749" y1="304.5" x2="753" y2="289.5" stroke="#ffffff" stroke-width="2.2"/>
-  <line x1="754" y1="304.5" x2="758" y2="289.5" stroke="#ffffff" stroke-width="2.2"/>
-  <text x="772" y="301" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">22.2 ms</text>
-  <text x="566" y="323" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">ObjectBox</text>
-  <rect x="576" y="312.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="312.5" width="163.5" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="323" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">5.95 ms</text>
-  <text x="20" y="374" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Open and read</text>
-  <text x="142" y="399" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE</text>
-  <rect x="152" y="388.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="388.5" width="45.9" height="13" rx="3" fill="#0284c7"/>
-  <text x="348" y="399" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">606 µs</text>
-  <text x="142" y="421" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE (lazy)</text>
-  <rect x="152" y="410.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="410.5" width="40.9" height="13" rx="3" fill="#0284c7"/>
-  <text x="348" y="421" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">540 µs</text>
-  <text x="142" y="443" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive</text>
-  <rect x="152" y="432.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="432.5" width="56.6" height="13" rx="3" fill="#0284c7"/>
-  <text x="348" y="443" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">747 µs</text>
-  <text x="142" y="465" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive (lazy)</text>
-  <rect x="152" y="454.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="454.5" width="34.2" height="13" rx="3" fill="#0369a1"/>
-  <text x="348" y="465" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#0f172a">451 µs</text>
-  <line x1="20" y1="477" x2="416" y2="477" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="142" y="497" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2</text>
-  <rect x="152" y="486.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="486.5" width="93.2" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="497" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">1.23 ms</text>
-  <text x="142" y="519" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v4</text>
-  <rect x="152" y="508.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="508.5" width="117.4" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="519" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">1.55 ms</text>
-  <text x="142" y="541" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sqflite</text>
-  <rect x="152" y="530.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="530.5" width="65.5" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="541" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">865 µs</text>
-  <text x="142" y="563" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">drift</text>
-  <rect x="152" y="552.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="552.5" width="117.5" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="563" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">1.55 ms</text>
-  <text x="142" y="585" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sembast</text>
-  <rect x="152" y="574.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="574.5" width="188" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="585" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">2.48 ms</text>
-  <text x="142" y="607" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">ObjectBox</text>
-  <rect x="152" y="596.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="152" y="596.5" width="89.9" height="13" rx="3" fill="#94a3b8"/>
-  <text x="348" y="607" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">1.19 ms</text>
-  <text x="444" y="374" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Query</text>
-  <text x="566" y="399" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE</text>
-  <rect x="576" y="388.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="388.5" width="3" height="13" rx="3" fill="#0369a1"/>
-  <text x="772" y="399" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#0f172a">13 µs</text>
-  <text x="566" y="421" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE (lazy)</text>
-  <rect x="576" y="410.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="410.5" width="188" height="13" rx="3" fill="#0284c7"/>
-  <line x1="749" y1="424.5" x2="753" y2="409.5" stroke="#ffffff" stroke-width="2.2"/>
-  <line x1="754" y1="424.5" x2="758" y2="409.5" stroke="#ffffff" stroke-width="2.2"/>
-  <text x="772" y="421" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">46.0 ms</text>
-  <text x="566" y="443" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive</text>
-  <rect x="576" y="432.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="432.5" width="22.7" height="13" rx="3" fill="#0284c7"/>
-  <text x="772" y="443" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">163 µs</text>
-  <text x="566" y="465" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive (lazy)</text>
-  <rect x="576" y="454.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="454.5" width="188" height="13" rx="3" fill="#0284c7"/>
-  <line x1="749" y1="468.5" x2="753" y2="453.5" stroke="#ffffff" stroke-width="2.2"/>
-  <line x1="754" y1="468.5" x2="758" y2="453.5" stroke="#ffffff" stroke-width="2.2"/>
-  <text x="772" y="465" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">22.1 ms</text>
-  <line x1="444" y1="477" x2="840" y2="477" stroke="#e2e8f0" stroke-width="1"/>
-  <text x="566" y="497" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2</text>
-  <rect x="576" y="486.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="486.5" width="3" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="497" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">19 µs</text>
-  <text x="566" y="519" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v4</text>
-  <rect x="576" y="508.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="508.5" width="163.5" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="519" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">1.18 ms</text>
-  <text x="566" y="541" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sqflite</text>
-  <rect x="576" y="530.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="530.5" width="17.0" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="541" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">122 µs</text>
-  <text x="566" y="563" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">drift</text>
-  <rect x="576" y="552.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="552.5" width="26.7" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="563" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">192 µs</text>
-  <text x="566" y="585" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sembast</text>
-  <rect x="576" y="574.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="574.5" width="31.6" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="585" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">227 µs</text>
-  <text x="566" y="607" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">ObjectBox</text>
-  <rect x="576" y="596.5" width="188" height="13" rx="3" fill="#f1f5f9"/>
-  <rect x="576" y="596.5" width="34.1" height="13" rx="3" fill="#94a3b8"/>
-  <text x="772" y="607" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">245 µs</text>
-  <text x="20" y="648" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">// Bar truncated to keep smaller results readable; label shows exact value.</text>
+  <rect x="576" y="202.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="202.5" width="100.0" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="213" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">33.9 ms</text>
+  <text x="566" y="235" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2 (lazy)</text>
+  <rect x="576" y="224.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="224.5" width="55.9" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="235" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">19.0 ms</text>
+  <text x="566" y="257" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v4</text>
+  <rect x="576" y="246.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="246.5" width="115.8" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="257" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">39.3 ms</text>
+  <text x="566" y="279" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sqflite</text>
+  <rect x="576" y="268.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="268.5" width="67.0" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="279" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">22.7 ms</text>
+  <text x="566" y="301" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">drift</text>
+  <rect x="576" y="290.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="290.5" width="76.6" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="301" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">26.0 ms</text>
+  <text x="566" y="323" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sembast</text>
+  <rect x="576" y="312.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="312.5" width="182" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="323" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">61.7 ms</text>
+  <text x="566" y="345" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">ObjectBox</text>
+  <rect x="576" y="334.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="334.5" width="37.1" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="345" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">12.6 ms</text>
+  <text x="20" y="396" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Random reads (1,000)</text>
+  <text x="142" y="421" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE</text>
+  <rect x="152" y="410.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="410.5" width="6.2" height="13" rx="3" fill="#0284c7"/>
+  <text x="342" y="421" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">1.83 ms</text>
+  <text x="142" y="443" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE (lazy)</text>
+  <rect x="152" y="432.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="432.5" width="122.3" height="13" rx="3" fill="#0284c7"/>
+  <text x="342" y="443" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">35.8 ms</text>
+  <text x="142" y="465" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive</text>
+  <rect x="152" y="454.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="454.5" width="68.5" height="13" rx="3" fill="#0284c7"/>
+  <text x="342" y="465" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">20.1 ms</text>
+  <text x="142" y="487" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive (lazy)</text>
+  <rect x="152" y="476.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="476.5" width="77.7" height="13" rx="3" fill="#0284c7"/>
+  <text x="342" y="487" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">22.7 ms</text>
+  <line x1="20" y1="499" x2="416" y2="499" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="142" y="519" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2</text>
+  <rect x="152" y="508.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="508.5" width="3" height="13" rx="3" fill="#16a34a"/>
+  <text x="342" y="519" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d">850 µs</text>
+  <text x="142" y="541" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2 (lazy)</text>
+  <rect x="152" y="530.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="530.5" width="124.7" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="541" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">36.5 ms</text>
+  <text x="142" y="563" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v4</text>
+  <rect x="152" y="552.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="552.5" width="182" height="13" rx="3" fill="#94a3b8"/>
+  <line x1="319" y1="566.5" x2="323" y2="551.5" stroke="#ffffff" stroke-width="2.2"/>
+  <line x1="324" y1="566.5" x2="328" y2="551.5" stroke="#ffffff" stroke-width="2.2"/>
+  <text x="342" y="563" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">146.1 ms</text>
+  <text x="142" y="585" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sqflite</text>
+  <rect x="152" y="574.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="574.5" width="130.5" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="585" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">38.2 ms</text>
+  <text x="142" y="607" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">drift</text>
+  <rect x="152" y="596.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="596.5" width="158.3" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="607" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">46.3 ms</text>
+  <text x="142" y="629" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sembast</text>
+  <rect x="152" y="618.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="618.5" width="10.8" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="629" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">3.16 ms</text>
+  <text x="142" y="651" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">ObjectBox</text>
+  <rect x="152" y="640.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="152" y="640.5" width="13.9" height="13" rx="3" fill="#94a3b8"/>
+  <text x="342" y="651" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">4.07 ms</text>
+  <text x="444" y="396" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#0f172a">Individual writes (1,000)</text>
+  <text x="566" y="421" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE</text>
+  <rect x="576" y="410.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="410.5" width="12.5" height="13" rx="3" fill="#0284c7"/>
+  <text x="766" y="421" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">27.7 ms</text>
+  <text x="566" y="443" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">Hive CE (lazy)</text>
+  <rect x="576" y="432.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="432.5" width="9.3" height="13" rx="3" fill="#16a34a"/>
+  <text x="766" y="443" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#15803d">20.6 ms</text>
+  <text x="566" y="465" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive</text>
+  <rect x="576" y="454.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="454.5" width="10.4" height="13" rx="3" fill="#0284c7"/>
+  <text x="766" y="465" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">22.9 ms</text>
+  <text x="566" y="487" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">IsolatedHive (lazy)</text>
+  <rect x="576" y="476.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="476.5" width="9.3" height="13" rx="3" fill="#0284c7"/>
+  <text x="766" y="487" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">20.6 ms</text>
+  <line x1="444" y1="499" x2="840" y2="499" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="566" y="519" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2</text>
+  <rect x="576" y="508.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="508.5" width="11.4" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="519" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">25.3 ms</text>
+  <text x="566" y="541" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v2 (lazy)</text>
+  <rect x="576" y="530.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="530.5" width="10.6" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="541" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">23.5 ms</text>
+  <text x="566" y="563" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">Hive v4</text>
+  <rect x="576" y="552.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="552.5" width="51.9" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="563" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">114.7 ms</text>
+  <text x="566" y="585" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sqflite</text>
+  <rect x="576" y="574.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="574.5" width="130.9" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="585" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">289.5 ms</text>
+  <text x="566" y="607" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">drift</text>
+  <rect x="576" y="596.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="596.5" width="158.3" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="607" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">349.9 ms</text>
+  <text x="566" y="629" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">sembast</text>
+  <rect x="576" y="618.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="618.5" width="34.0" height="13" rx="3" fill="#94a3b8"/>
+  <text x="766" y="629" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">75.1 ms</text>
+  <text x="566" y="651" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#475569">ObjectBox</text>
+  <rect x="576" y="640.5" width="182" height="13" rx="3" fill="#f1f5f9"/>
+  <rect x="576" y="640.5" width="182" height="13" rx="3" fill="#94a3b8"/>
+  <line x1="743" y1="654.5" x2="747" y2="639.5" stroke="#ffffff" stroke-width="2.2"/>
+  <line x1="748" y1="654.5" x2="752" y2="639.5" stroke="#ffffff" stroke-width="2.2"/>
+  <text x="766" y="651" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#475569">4.58 s</text>
+  <text x="20" y="692" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748b">// Bar truncated to keep smaller results readable; label shows exact value.</text>
 </svg>

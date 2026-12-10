@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:storage_benchmark/compaction_benchmark.dart';
+import 'package:storage_benchmark/encrypted_benchmark.dart';
 import 'package:storage_benchmark/large_values.dart';
 import 'package:storage_benchmark/memory_benchmark.dart';
 import 'package:storage_benchmark/report.dart';
@@ -31,6 +33,8 @@ Future<void> _run(List<Target> targets) async {
 
   final results = [
     ...await runSpeedBenchmarks(targets),
+    ...await runEncryptedBenchmarks(targets),
+    ...await runCompactionBenchmarks(targets),
     ...await runMemoryBenchmarks(targets),
     ...await runLargeValueBenchmarks(targets),
   ];

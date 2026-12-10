@@ -9,121 +9,113 @@ class $TestModelsTable extends TestModels
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $TestModelsTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _testModelFieldZeroMeta =
-      const VerificationMeta('testModelFieldZero');
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
-  late final GeneratedColumn<int> testModelFieldZero = GeneratedColumn<int>(
-    'test_model_field_zero',
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sequenceMeta = const VerificationMeta(
+    'sequence',
+  );
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+    'sequence',
     aliasedName,
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _testModelFieldOneMeta = const VerificationMeta(
-    'testModelFieldOne',
-  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
-  late final GeneratedColumn<int> testModelFieldOne = GeneratedColumn<int>(
-    'test_model_field_one',
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _testModelFieldTwoMeta = const VerificationMeta(
-    'testModelFieldTwo',
-  );
+  static const VerificationMeta _emailMeta = const VerificationMeta('email');
   @override
-  late final GeneratedColumn<int> testModelFieldTwo = GeneratedColumn<int>(
-    'test_model_field_two',
+  late final GeneratedColumn<String> email = GeneratedColumn<String>(
+    'email',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _testModelFieldThreeMeta =
-      const VerificationMeta('testModelFieldThree');
+  static const VerificationMeta _bioMeta = const VerificationMeta('bio');
   @override
-  late final GeneratedColumn<int> testModelFieldThree = GeneratedColumn<int>(
-    'test_model_field_three',
+  late final GeneratedColumn<String> bio = GeneratedColumn<String>(
+    'bio',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _testModelFieldFourMeta =
-      const VerificationMeta('testModelFieldFour');
+  static const VerificationMeta _scoreMeta = const VerificationMeta('score');
   @override
-  late final GeneratedColumn<int> testModelFieldFour = GeneratedColumn<int>(
-    'test_model_field_four',
+  late final GeneratedColumn<double> score = GeneratedColumn<double>(
+    'score',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _testModelFieldFiveMeta =
-      const VerificationMeta('testModelFieldFive');
+  static const VerificationMeta _activeMeta = const VerificationMeta('active');
   @override
-  late final GeneratedColumn<int> testModelFieldFive = GeneratedColumn<int>(
-    'test_model_field_five',
+  late final GeneratedColumn<bool> active = GeneratedColumn<bool>(
+    'active',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.bool,
     requiredDuringInsert: true,
-  );
-  static const VerificationMeta _testModelFieldSixMeta = const VerificationMeta(
-    'testModelFieldSix',
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("active" IN (0, 1))',
+    ),
   );
   @override
-  late final GeneratedColumn<int> testModelFieldSix = GeneratedColumn<int>(
-    'test_model_field_six',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _testModelFieldSevenMeta =
-      const VerificationMeta('testModelFieldSeven');
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($TestModelsTable.$convertercreatedAt);
   @override
-  late final GeneratedColumn<int> testModelFieldSeven = GeneratedColumn<int>(
-    'test_model_field_seven',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _testModelFieldEightMeta =
-      const VerificationMeta('testModelFieldEight');
+  late final GeneratedColumnWithTypeConverter<List<String>, String> tags =
+      GeneratedColumn<String>(
+        'tags',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<List<String>>($TestModelsTable.$convertertags);
   @override
-  late final GeneratedColumn<int> testModelFieldEight = GeneratedColumn<int>(
-    'test_model_field_eight',
+  late final GeneratedColumnWithTypeConverter<Map<String, String>, String>
+  metadata = GeneratedColumn<String>(
+    'metadata',
     aliasedName,
     false,
-    type: DriftSqlType.int,
+    type: DriftSqlType.string,
     requiredDuringInsert: true,
-  );
-  static const VerificationMeta _testModelFieldNineMeta =
-      const VerificationMeta('testModelFieldNine');
-  @override
-  late final GeneratedColumn<int> testModelFieldNine = GeneratedColumn<int>(
-    'test_model_field_nine',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
+  ).withConverter<Map<String, String>>($TestModelsTable.$convertermetadata);
   @override
   List<GeneratedColumn> get $columns => [
-    testModelFieldZero,
-    testModelFieldOne,
-    testModelFieldTwo,
-    testModelFieldThree,
-    testModelFieldFour,
-    testModelFieldFive,
-    testModelFieldSix,
-    testModelFieldSeven,
-    testModelFieldEight,
-    testModelFieldNine,
+    id,
+    sequence,
+    name,
+    email,
+    bio,
+    score,
+    active,
+    createdAt,
+    tags,
+    metadata,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -137,165 +129,114 @@ class $TestModelsTable extends TestModels
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('test_model_field_zero')) {
-      context.handle(
-        _testModelFieldZeroMeta,
-        testModelFieldZero.isAcceptableOrUnknown(
-          data['test_model_field_zero']!,
-          _testModelFieldZeroMeta,
-        ),
-      );
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
-      context.missing(_testModelFieldZeroMeta);
+      context.missing(_idMeta);
     }
-    if (data.containsKey('test_model_field_one')) {
+    if (data.containsKey('sequence')) {
       context.handle(
-        _testModelFieldOneMeta,
-        testModelFieldOne.isAcceptableOrUnknown(
-          data['test_model_field_one']!,
-          _testModelFieldOneMeta,
-        ),
+        _sequenceMeta,
+        sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta),
       );
     } else if (isInserting) {
-      context.missing(_testModelFieldOneMeta);
+      context.missing(_sequenceMeta);
     }
-    if (data.containsKey('test_model_field_two')) {
+    if (data.containsKey('name')) {
       context.handle(
-        _testModelFieldTwoMeta,
-        testModelFieldTwo.isAcceptableOrUnknown(
-          data['test_model_field_two']!,
-          _testModelFieldTwoMeta,
-        ),
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
       );
     } else if (isInserting) {
-      context.missing(_testModelFieldTwoMeta);
+      context.missing(_nameMeta);
     }
-    if (data.containsKey('test_model_field_three')) {
+    if (data.containsKey('email')) {
       context.handle(
-        _testModelFieldThreeMeta,
-        testModelFieldThree.isAcceptableOrUnknown(
-          data['test_model_field_three']!,
-          _testModelFieldThreeMeta,
-        ),
+        _emailMeta,
+        email.isAcceptableOrUnknown(data['email']!, _emailMeta),
       );
     } else if (isInserting) {
-      context.missing(_testModelFieldThreeMeta);
+      context.missing(_emailMeta);
     }
-    if (data.containsKey('test_model_field_four')) {
+    if (data.containsKey('bio')) {
       context.handle(
-        _testModelFieldFourMeta,
-        testModelFieldFour.isAcceptableOrUnknown(
-          data['test_model_field_four']!,
-          _testModelFieldFourMeta,
-        ),
+        _bioMeta,
+        bio.isAcceptableOrUnknown(data['bio']!, _bioMeta),
       );
     } else if (isInserting) {
-      context.missing(_testModelFieldFourMeta);
+      context.missing(_bioMeta);
     }
-    if (data.containsKey('test_model_field_five')) {
+    if (data.containsKey('score')) {
       context.handle(
-        _testModelFieldFiveMeta,
-        testModelFieldFive.isAcceptableOrUnknown(
-          data['test_model_field_five']!,
-          _testModelFieldFiveMeta,
-        ),
+        _scoreMeta,
+        score.isAcceptableOrUnknown(data['score']!, _scoreMeta),
       );
     } else if (isInserting) {
-      context.missing(_testModelFieldFiveMeta);
+      context.missing(_scoreMeta);
     }
-    if (data.containsKey('test_model_field_six')) {
+    if (data.containsKey('active')) {
       context.handle(
-        _testModelFieldSixMeta,
-        testModelFieldSix.isAcceptableOrUnknown(
-          data['test_model_field_six']!,
-          _testModelFieldSixMeta,
-        ),
+        _activeMeta,
+        active.isAcceptableOrUnknown(data['active']!, _activeMeta),
       );
     } else if (isInserting) {
-      context.missing(_testModelFieldSixMeta);
-    }
-    if (data.containsKey('test_model_field_seven')) {
-      context.handle(
-        _testModelFieldSevenMeta,
-        testModelFieldSeven.isAcceptableOrUnknown(
-          data['test_model_field_seven']!,
-          _testModelFieldSevenMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_testModelFieldSevenMeta);
-    }
-    if (data.containsKey('test_model_field_eight')) {
-      context.handle(
-        _testModelFieldEightMeta,
-        testModelFieldEight.isAcceptableOrUnknown(
-          data['test_model_field_eight']!,
-          _testModelFieldEightMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_testModelFieldEightMeta);
-    }
-    if (data.containsKey('test_model_field_nine')) {
-      context.handle(
-        _testModelFieldNineMeta,
-        testModelFieldNine.isAcceptableOrUnknown(
-          data['test_model_field_nine']!,
-          _testModelFieldNineMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_testModelFieldNineMeta);
+      context.missing(_activeMeta);
     }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => const {};
+  Set<GeneratedColumn> get $primaryKey => {id};
   @override
   TestModel map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return TestModel(
-      testModelFieldZero: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_zero'],
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
       )!,
-      testModelFieldOne: attachedDatabase.typeMapping.read(
+      sequence: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_one'],
+        data['${effectivePrefix}sequence'],
       )!,
-      testModelFieldTwo: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_two'],
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
       )!,
-      testModelFieldThree: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_three'],
+      email: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}email'],
       )!,
-      testModelFieldFour: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_four'],
+      bio: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bio'],
       )!,
-      testModelFieldFive: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_five'],
+      score: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}score'],
       )!,
-      testModelFieldSix: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_six'],
+      active: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}active'],
       )!,
-      testModelFieldSeven: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_seven'],
-      )!,
-      testModelFieldEight: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_eight'],
-      )!,
-      testModelFieldNine: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}test_model_field_nine'],
-      )!,
+      createdAt: $TestModelsTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+      tags: $TestModelsTable.$convertertags.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}tags'],
+        )!,
+      ),
+      metadata: $TestModelsTable.$convertermetadata.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}metadata'],
+        )!,
+      ),
     );
   }
 
@@ -303,114 +244,114 @@ class $TestModelsTable extends TestModels
   $TestModelsTable createAlias(String alias) {
     return $TestModelsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const _UtcDateTimeConverter();
+  static TypeConverter<List<String>, String> $convertertags =
+      const _StringListConverter();
+  static TypeConverter<Map<String, String>, String> $convertermetadata =
+      const _StringMapConverter();
 }
 
 class TestModelsCompanion extends UpdateCompanion<TestModel> {
-  final Value<int> testModelFieldZero;
-  final Value<int> testModelFieldOne;
-  final Value<int> testModelFieldTwo;
-  final Value<int> testModelFieldThree;
-  final Value<int> testModelFieldFour;
-  final Value<int> testModelFieldFive;
-  final Value<int> testModelFieldSix;
-  final Value<int> testModelFieldSeven;
-  final Value<int> testModelFieldEight;
-  final Value<int> testModelFieldNine;
+  final Value<String> id;
+  final Value<int> sequence;
+  final Value<String> name;
+  final Value<String> email;
+  final Value<String> bio;
+  final Value<double> score;
+  final Value<bool> active;
+  final Value<DateTime> createdAt;
+  final Value<List<String>> tags;
+  final Value<Map<String, String>> metadata;
   final Value<int> rowid;
   const TestModelsCompanion({
-    this.testModelFieldZero = const Value.absent(),
-    this.testModelFieldOne = const Value.absent(),
-    this.testModelFieldTwo = const Value.absent(),
-    this.testModelFieldThree = const Value.absent(),
-    this.testModelFieldFour = const Value.absent(),
-    this.testModelFieldFive = const Value.absent(),
-    this.testModelFieldSix = const Value.absent(),
-    this.testModelFieldSeven = const Value.absent(),
-    this.testModelFieldEight = const Value.absent(),
-    this.testModelFieldNine = const Value.absent(),
+    this.id = const Value.absent(),
+    this.sequence = const Value.absent(),
+    this.name = const Value.absent(),
+    this.email = const Value.absent(),
+    this.bio = const Value.absent(),
+    this.score = const Value.absent(),
+    this.active = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.tags = const Value.absent(),
+    this.metadata = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TestModelsCompanion.insert({
-    required int testModelFieldZero,
-    required int testModelFieldOne,
-    required int testModelFieldTwo,
-    required int testModelFieldThree,
-    required int testModelFieldFour,
-    required int testModelFieldFive,
-    required int testModelFieldSix,
-    required int testModelFieldSeven,
-    required int testModelFieldEight,
-    required int testModelFieldNine,
+    required String id,
+    required int sequence,
+    required String name,
+    required String email,
+    required String bio,
+    required double score,
+    required bool active,
+    required DateTime createdAt,
+    required List<String> tags,
+    required Map<String, String> metadata,
     this.rowid = const Value.absent(),
-  }) : testModelFieldZero = Value(testModelFieldZero),
-       testModelFieldOne = Value(testModelFieldOne),
-       testModelFieldTwo = Value(testModelFieldTwo),
-       testModelFieldThree = Value(testModelFieldThree),
-       testModelFieldFour = Value(testModelFieldFour),
-       testModelFieldFive = Value(testModelFieldFive),
-       testModelFieldSix = Value(testModelFieldSix),
-       testModelFieldSeven = Value(testModelFieldSeven),
-       testModelFieldEight = Value(testModelFieldEight),
-       testModelFieldNine = Value(testModelFieldNine);
+  }) : id = Value(id),
+       sequence = Value(sequence),
+       name = Value(name),
+       email = Value(email),
+       bio = Value(bio),
+       score = Value(score),
+       active = Value(active),
+       createdAt = Value(createdAt),
+       tags = Value(tags),
+       metadata = Value(metadata);
   static Insertable<TestModel> custom({
-    Expression<int>? testModelFieldZero,
-    Expression<int>? testModelFieldOne,
-    Expression<int>? testModelFieldTwo,
-    Expression<int>? testModelFieldThree,
-    Expression<int>? testModelFieldFour,
-    Expression<int>? testModelFieldFive,
-    Expression<int>? testModelFieldSix,
-    Expression<int>? testModelFieldSeven,
-    Expression<int>? testModelFieldEight,
-    Expression<int>? testModelFieldNine,
+    Expression<String>? id,
+    Expression<int>? sequence,
+    Expression<String>? name,
+    Expression<String>? email,
+    Expression<String>? bio,
+    Expression<double>? score,
+    Expression<bool>? active,
+    Expression<int>? createdAt,
+    Expression<String>? tags,
+    Expression<String>? metadata,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (testModelFieldZero != null)
-        'test_model_field_zero': testModelFieldZero,
-      if (testModelFieldOne != null) 'test_model_field_one': testModelFieldOne,
-      if (testModelFieldTwo != null) 'test_model_field_two': testModelFieldTwo,
-      if (testModelFieldThree != null)
-        'test_model_field_three': testModelFieldThree,
-      if (testModelFieldFour != null)
-        'test_model_field_four': testModelFieldFour,
-      if (testModelFieldFive != null)
-        'test_model_field_five': testModelFieldFive,
-      if (testModelFieldSix != null) 'test_model_field_six': testModelFieldSix,
-      if (testModelFieldSeven != null)
-        'test_model_field_seven': testModelFieldSeven,
-      if (testModelFieldEight != null)
-        'test_model_field_eight': testModelFieldEight,
-      if (testModelFieldNine != null)
-        'test_model_field_nine': testModelFieldNine,
+      if (id != null) 'id': id,
+      if (sequence != null) 'sequence': sequence,
+      if (name != null) 'name': name,
+      if (email != null) 'email': email,
+      if (bio != null) 'bio': bio,
+      if (score != null) 'score': score,
+      if (active != null) 'active': active,
+      if (createdAt != null) 'created_at': createdAt,
+      if (tags != null) 'tags': tags,
+      if (metadata != null) 'metadata': metadata,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   TestModelsCompanion copyWith({
-    Value<int>? testModelFieldZero,
-    Value<int>? testModelFieldOne,
-    Value<int>? testModelFieldTwo,
-    Value<int>? testModelFieldThree,
-    Value<int>? testModelFieldFour,
-    Value<int>? testModelFieldFive,
-    Value<int>? testModelFieldSix,
-    Value<int>? testModelFieldSeven,
-    Value<int>? testModelFieldEight,
-    Value<int>? testModelFieldNine,
+    Value<String>? id,
+    Value<int>? sequence,
+    Value<String>? name,
+    Value<String>? email,
+    Value<String>? bio,
+    Value<double>? score,
+    Value<bool>? active,
+    Value<DateTime>? createdAt,
+    Value<List<String>>? tags,
+    Value<Map<String, String>>? metadata,
     Value<int>? rowid,
   }) {
     return TestModelsCompanion(
-      testModelFieldZero: testModelFieldZero ?? this.testModelFieldZero,
-      testModelFieldOne: testModelFieldOne ?? this.testModelFieldOne,
-      testModelFieldTwo: testModelFieldTwo ?? this.testModelFieldTwo,
-      testModelFieldThree: testModelFieldThree ?? this.testModelFieldThree,
-      testModelFieldFour: testModelFieldFour ?? this.testModelFieldFour,
-      testModelFieldFive: testModelFieldFive ?? this.testModelFieldFive,
-      testModelFieldSix: testModelFieldSix ?? this.testModelFieldSix,
-      testModelFieldSeven: testModelFieldSeven ?? this.testModelFieldSeven,
-      testModelFieldEight: testModelFieldEight ?? this.testModelFieldEight,
-      testModelFieldNine: testModelFieldNine ?? this.testModelFieldNine,
+      id: id ?? this.id,
+      sequence: sequence ?? this.sequence,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      bio: bio ?? this.bio,
+      score: score ?? this.score,
+      active: active ?? this.active,
+      createdAt: createdAt ?? this.createdAt,
+      tags: tags ?? this.tags,
+      metadata: metadata ?? this.metadata,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -418,35 +359,41 @@ class TestModelsCompanion extends UpdateCompanion<TestModel> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (testModelFieldZero.present) {
-      map['test_model_field_zero'] = Variable<int>(testModelFieldZero.value);
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
     }
-    if (testModelFieldOne.present) {
-      map['test_model_field_one'] = Variable<int>(testModelFieldOne.value);
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
     }
-    if (testModelFieldTwo.present) {
-      map['test_model_field_two'] = Variable<int>(testModelFieldTwo.value);
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
     }
-    if (testModelFieldThree.present) {
-      map['test_model_field_three'] = Variable<int>(testModelFieldThree.value);
+    if (email.present) {
+      map['email'] = Variable<String>(email.value);
     }
-    if (testModelFieldFour.present) {
-      map['test_model_field_four'] = Variable<int>(testModelFieldFour.value);
+    if (bio.present) {
+      map['bio'] = Variable<String>(bio.value);
     }
-    if (testModelFieldFive.present) {
-      map['test_model_field_five'] = Variable<int>(testModelFieldFive.value);
+    if (score.present) {
+      map['score'] = Variable<double>(score.value);
     }
-    if (testModelFieldSix.present) {
-      map['test_model_field_six'] = Variable<int>(testModelFieldSix.value);
+    if (active.present) {
+      map['active'] = Variable<bool>(active.value);
     }
-    if (testModelFieldSeven.present) {
-      map['test_model_field_seven'] = Variable<int>(testModelFieldSeven.value);
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+        $TestModelsTable.$convertercreatedAt.toSql(createdAt.value),
+      );
     }
-    if (testModelFieldEight.present) {
-      map['test_model_field_eight'] = Variable<int>(testModelFieldEight.value);
+    if (tags.present) {
+      map['tags'] = Variable<String>(
+        $TestModelsTable.$convertertags.toSql(tags.value),
+      );
     }
-    if (testModelFieldNine.present) {
-      map['test_model_field_nine'] = Variable<int>(testModelFieldNine.value);
+    if (metadata.present) {
+      map['metadata'] = Variable<String>(
+        $TestModelsTable.$convertermetadata.toSql(metadata.value),
+      );
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -457,16 +404,16 @@ class TestModelsCompanion extends UpdateCompanion<TestModel> {
   @override
   String toString() {
     return (StringBuffer('TestModelsCompanion(')
-          ..write('testModelFieldZero: $testModelFieldZero, ')
-          ..write('testModelFieldOne: $testModelFieldOne, ')
-          ..write('testModelFieldTwo: $testModelFieldTwo, ')
-          ..write('testModelFieldThree: $testModelFieldThree, ')
-          ..write('testModelFieldFour: $testModelFieldFour, ')
-          ..write('testModelFieldFive: $testModelFieldFive, ')
-          ..write('testModelFieldSix: $testModelFieldSix, ')
-          ..write('testModelFieldSeven: $testModelFieldSeven, ')
-          ..write('testModelFieldEight: $testModelFieldEight, ')
-          ..write('testModelFieldNine: $testModelFieldNine, ')
+          ..write('id: $id, ')
+          ..write('sequence: $sequence, ')
+          ..write('name: $name, ')
+          ..write('email: $email, ')
+          ..write('bio: $bio, ')
+          ..write('score: $score, ')
+          ..write('active: $active, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('tags: $tags, ')
+          ..write('metadata: $metadata, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -479,16 +426,16 @@ class _$TestModelInsertable implements Insertable<TestModel> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     return TestModelsCompanion(
-      testModelFieldZero: Value(_object.testModelFieldZero),
-      testModelFieldOne: Value(_object.testModelFieldOne),
-      testModelFieldTwo: Value(_object.testModelFieldTwo),
-      testModelFieldThree: Value(_object.testModelFieldThree),
-      testModelFieldFour: Value(_object.testModelFieldFour),
-      testModelFieldFive: Value(_object.testModelFieldFive),
-      testModelFieldSix: Value(_object.testModelFieldSix),
-      testModelFieldSeven: Value(_object.testModelFieldSeven),
-      testModelFieldEight: Value(_object.testModelFieldEight),
-      testModelFieldNine: Value(_object.testModelFieldNine),
+      id: Value(_object.id),
+      sequence: Value(_object.sequence),
+      name: Value(_object.name),
+      email: Value(_object.email),
+      bio: Value(_object.bio),
+      score: Value(_object.score),
+      active: Value(_object.active),
+      createdAt: Value(_object.createdAt),
+      tags: Value(_object.tags),
+      metadata: Value(_object.metadata),
     ).toColumns(false);
   }
 }
@@ -503,46 +450,39 @@ abstract class _$TestDatabase extends GeneratedDatabase {
   _$TestDatabase(QueryExecutor e) : super(e);
   $TestDatabaseManager get managers => $TestDatabaseManager(this);
   late final $TestModelsTable testModels = $TestModelsTable(this);
-  late final Index testModelFieldZero = Index(
-    'test_model_field_zero',
-    'CREATE INDEX test_model_field_zero ON test_models (test_model_field_zero)',
-  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [
-    testModels,
-    testModelFieldZero,
-  ];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [testModels];
 }
 
 typedef $$TestModelsTableCreateCompanionBuilder =
     TestModelsCompanion Function({
-      required int testModelFieldZero,
-      required int testModelFieldOne,
-      required int testModelFieldTwo,
-      required int testModelFieldThree,
-      required int testModelFieldFour,
-      required int testModelFieldFive,
-      required int testModelFieldSix,
-      required int testModelFieldSeven,
-      required int testModelFieldEight,
-      required int testModelFieldNine,
+      required String id,
+      required int sequence,
+      required String name,
+      required String email,
+      required String bio,
+      required double score,
+      required bool active,
+      required DateTime createdAt,
+      required List<String> tags,
+      required Map<String, String> metadata,
       Value<int> rowid,
     });
 typedef $$TestModelsTableUpdateCompanionBuilder =
     TestModelsCompanion Function({
-      Value<int> testModelFieldZero,
-      Value<int> testModelFieldOne,
-      Value<int> testModelFieldTwo,
-      Value<int> testModelFieldThree,
-      Value<int> testModelFieldFour,
-      Value<int> testModelFieldFive,
-      Value<int> testModelFieldSix,
-      Value<int> testModelFieldSeven,
-      Value<int> testModelFieldEight,
-      Value<int> testModelFieldNine,
+      Value<String> id,
+      Value<int> sequence,
+      Value<String> name,
+      Value<String> email,
+      Value<String> bio,
+      Value<double> score,
+      Value<bool> active,
+      Value<DateTime> createdAt,
+      Value<List<String>> tags,
+      Value<Map<String, String>> metadata,
       Value<int> rowid,
     });
 
@@ -555,54 +495,61 @@ class $$TestModelsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<int> get testModelFieldZero => $composableBuilder(
-    column: $table.testModelFieldZero,
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get testModelFieldOne => $composableBuilder(
-    column: $table.testModelFieldOne,
+  ColumnFilters<int> get sequence => $composableBuilder(
+    column: $table.sequence,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get testModelFieldTwo => $composableBuilder(
-    column: $table.testModelFieldTwo,
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get testModelFieldThree => $composableBuilder(
-    column: $table.testModelFieldThree,
+  ColumnFilters<String> get email => $composableBuilder(
+    column: $table.email,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get testModelFieldFour => $composableBuilder(
-    column: $table.testModelFieldFour,
+  ColumnFilters<String> get bio => $composableBuilder(
+    column: $table.bio,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get testModelFieldFive => $composableBuilder(
-    column: $table.testModelFieldFive,
+  ColumnFilters<double> get score => $composableBuilder(
+    column: $table.score,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get testModelFieldSix => $composableBuilder(
-    column: $table.testModelFieldSix,
+  ColumnFilters<bool> get active => $composableBuilder(
+    column: $table.active,
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get testModelFieldSeven => $composableBuilder(
-    column: $table.testModelFieldSeven,
-    builder: (column) => ColumnFilters(column),
-  );
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
-  ColumnFilters<int> get testModelFieldEight => $composableBuilder(
-    column: $table.testModelFieldEight,
-    builder: (column) => ColumnFilters(column),
-  );
+  ColumnWithTypeConverterFilters<List<String>, List<String>, String> get tags =>
+      $composableBuilder(
+        column: $table.tags,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
-  ColumnFilters<int> get testModelFieldNine => $composableBuilder(
-    column: $table.testModelFieldNine,
-    builder: (column) => ColumnFilters(column),
+  ColumnWithTypeConverterFilters<
+    Map<String, String>,
+    Map<String, String>,
+    String
+  >
+  get metadata => $composableBuilder(
+    column: $table.metadata,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 }
 
@@ -615,53 +562,53 @@ class $$TestModelsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<int> get testModelFieldZero => $composableBuilder(
-    column: $table.testModelFieldZero,
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldOne => $composableBuilder(
-    column: $table.testModelFieldOne,
+  ColumnOrderings<int> get sequence => $composableBuilder(
+    column: $table.sequence,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldTwo => $composableBuilder(
-    column: $table.testModelFieldTwo,
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldThree => $composableBuilder(
-    column: $table.testModelFieldThree,
+  ColumnOrderings<String> get email => $composableBuilder(
+    column: $table.email,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldFour => $composableBuilder(
-    column: $table.testModelFieldFour,
+  ColumnOrderings<String> get bio => $composableBuilder(
+    column: $table.bio,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldFive => $composableBuilder(
-    column: $table.testModelFieldFive,
+  ColumnOrderings<double> get score => $composableBuilder(
+    column: $table.score,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldSix => $composableBuilder(
-    column: $table.testModelFieldSix,
+  ColumnOrderings<bool> get active => $composableBuilder(
+    column: $table.active,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldSeven => $composableBuilder(
-    column: $table.testModelFieldSeven,
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldEight => $composableBuilder(
-    column: $table.testModelFieldEight,
+  ColumnOrderings<String> get tags => $composableBuilder(
+    column: $table.tags,
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get testModelFieldNine => $composableBuilder(
-    column: $table.testModelFieldNine,
+  ColumnOrderings<String> get metadata => $composableBuilder(
+    column: $table.metadata,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -675,55 +622,35 @@ class $$TestModelsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<int> get testModelFieldZero => $composableBuilder(
-    column: $table.testModelFieldZero,
-    builder: (column) => column,
-  );
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldOne => $composableBuilder(
-    column: $table.testModelFieldOne,
-    builder: (column) => column,
-  );
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldTwo => $composableBuilder(
-    column: $table.testModelFieldTwo,
-    builder: (column) => column,
-  );
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldThree => $composableBuilder(
-    column: $table.testModelFieldThree,
-    builder: (column) => column,
-  );
+  GeneratedColumn<String> get email =>
+      $composableBuilder(column: $table.email, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldFour => $composableBuilder(
-    column: $table.testModelFieldFour,
-    builder: (column) => column,
-  );
+  GeneratedColumn<String> get bio =>
+      $composableBuilder(column: $table.bio, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldFive => $composableBuilder(
-    column: $table.testModelFieldFive,
-    builder: (column) => column,
-  );
+  GeneratedColumn<double> get score =>
+      $composableBuilder(column: $table.score, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldSix => $composableBuilder(
-    column: $table.testModelFieldSix,
-    builder: (column) => column,
-  );
+  GeneratedColumn<bool> get active =>
+      $composableBuilder(column: $table.active, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldSeven => $composableBuilder(
-    column: $table.testModelFieldSeven,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldEight => $composableBuilder(
-    column: $table.testModelFieldEight,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<List<String>, String> get tags =>
+      $composableBuilder(column: $table.tags, builder: (column) => column);
 
-  GeneratedColumn<int> get testModelFieldNine => $composableBuilder(
-    column: $table.testModelFieldNine,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<Map<String, String>, String> get metadata =>
+      $composableBuilder(column: $table.metadata, builder: (column) => column);
 }
 
 class $$TestModelsTableTableManager
@@ -757,54 +684,54 @@ class $$TestModelsTableTableManager
               $$TestModelsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<int> testModelFieldZero = const Value.absent(),
-                Value<int> testModelFieldOne = const Value.absent(),
-                Value<int> testModelFieldTwo = const Value.absent(),
-                Value<int> testModelFieldThree = const Value.absent(),
-                Value<int> testModelFieldFour = const Value.absent(),
-                Value<int> testModelFieldFive = const Value.absent(),
-                Value<int> testModelFieldSix = const Value.absent(),
-                Value<int> testModelFieldSeven = const Value.absent(),
-                Value<int> testModelFieldEight = const Value.absent(),
-                Value<int> testModelFieldNine = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<int> sequence = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> email = const Value.absent(),
+                Value<String> bio = const Value.absent(),
+                Value<double> score = const Value.absent(),
+                Value<bool> active = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<List<String>> tags = const Value.absent(),
+                Value<Map<String, String>> metadata = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TestModelsCompanion(
-                testModelFieldZero: testModelFieldZero,
-                testModelFieldOne: testModelFieldOne,
-                testModelFieldTwo: testModelFieldTwo,
-                testModelFieldThree: testModelFieldThree,
-                testModelFieldFour: testModelFieldFour,
-                testModelFieldFive: testModelFieldFive,
-                testModelFieldSix: testModelFieldSix,
-                testModelFieldSeven: testModelFieldSeven,
-                testModelFieldEight: testModelFieldEight,
-                testModelFieldNine: testModelFieldNine,
+                id: id,
+                sequence: sequence,
+                name: name,
+                email: email,
+                bio: bio,
+                score: score,
+                active: active,
+                createdAt: createdAt,
+                tags: tags,
+                metadata: metadata,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                required int testModelFieldZero,
-                required int testModelFieldOne,
-                required int testModelFieldTwo,
-                required int testModelFieldThree,
-                required int testModelFieldFour,
-                required int testModelFieldFive,
-                required int testModelFieldSix,
-                required int testModelFieldSeven,
-                required int testModelFieldEight,
-                required int testModelFieldNine,
+                required String id,
+                required int sequence,
+                required String name,
+                required String email,
+                required String bio,
+                required double score,
+                required bool active,
+                required DateTime createdAt,
+                required List<String> tags,
+                required Map<String, String> metadata,
                 Value<int> rowid = const Value.absent(),
               }) => TestModelsCompanion.insert(
-                testModelFieldZero: testModelFieldZero,
-                testModelFieldOne: testModelFieldOne,
-                testModelFieldTwo: testModelFieldTwo,
-                testModelFieldThree: testModelFieldThree,
-                testModelFieldFour: testModelFieldFour,
-                testModelFieldFive: testModelFieldFive,
-                testModelFieldSix: testModelFieldSix,
-                testModelFieldSeven: testModelFieldSeven,
-                testModelFieldEight: testModelFieldEight,
-                testModelFieldNine: testModelFieldNine,
+                id: id,
+                sequence: sequence,
+                name: name,
+                email: email,
+                bio: bio,
+                score: score,
+                active: active,
+                createdAt: createdAt,
+                tags: tags,
+                metadata: metadata,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

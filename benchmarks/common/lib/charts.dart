@@ -10,6 +10,7 @@ const _databaseOrder = [
   'IsolatedHive',
   'IsolatedHive (lazy)',
   'Hive v2',
+  'Hive v2 (lazy)',
   'Hive v4',
   'sqflite',
   'drift',
@@ -28,7 +29,7 @@ const _footerHeight = 20.0;
 const _panelWidth = (_svgWidth - _outerPad * 2 - _colGap) / 2;
 const _labelWidth = 122.0;
 const _labelGap = 10.0;
-const _valueWidth = 68.0;
+const _valueWidth = 74.0;
 const _valueGap = 8.0;
 const _trackWidth =
     _panelWidth - _labelWidth - _labelGap - _valueGap - _valueWidth;
@@ -44,14 +45,39 @@ void writeCharts(List<BenchmarkResult> results, {String directory = 'charts'}) {
     _renderGrid(
       title: 'Standard Speed Benchmarks',
       subtitle:
-          '${_formatCount(recordCount)} objects (10 int fields) · $benchmarkRuns-run average · lower is better',
+          '${_formatCount(recordCount)} structured objects (random reads & individual writes: ${_formatCount(randomReadCount)}) · $benchmarkRuns-run average · lower is better',
       results: results,
       scenarios: const [
-        Scenario.individualWrite,
         Scenario.batchWrite,
         Scenario.openAndRead,
-        Scenario.query,
+        Scenario.randomRead,
+        Scenario.individualWrite,
       ],
+      clipOutliers: true,
+    ),
+  );
+
+  File.fromUri(dir.uri.resolve('encrypted.svg')).writeAsStringSync(
+    _renderGrid(
+      title: 'Encrypted Storage (AES-256)',
+      subtitle:
+          '${_formatCount(recordCount)} structured objects · $benchmarkRuns-run average · lower is better',
+      results: results,
+      scenarios: const [
+        Scenario.encryptedBatchWrite,
+        Scenario.encryptedOpenAndRead,
+      ],
+      clipOutliers: true,
+    ),
+  );
+
+  File.fromUri(dir.uri.resolve('compaction.svg')).writeAsStringSync(
+    _renderGrid(
+      title: 'Database Compaction',
+      subtitle:
+          '${_formatCount(compactionRecordCount)} objects written, 90% deleted (${_formatCount(compactionLiveCount)} live) · $benchmarkRuns-run average · lower is better',
+      results: results,
+      scenarios: const [Scenario.compactionTime, Scenario.compactionPeak],
       clipOutliers: true,
     ),
   );
@@ -70,7 +96,7 @@ void writeCharts(List<BenchmarkResult> results, {String directory = 'charts'}) {
     _renderGrid(
       title: 'Memory and Database Size',
       subtitle:
-          '${_formatCount(recordCount)} objects · peak RSS delta in fresh processes · lower is better',
+          '${_formatCount(recordCount)} structured objects · peak RSS delta in fresh processes · lower is better',
       results: results,
       scenarios: const [
         Scenario.writePeak,
@@ -89,7 +115,7 @@ String _renderGrid({
   required List<Scenario> scenarios,
   bool clipOutliers = false,
 }) {
-  final databases = _orderedDatabases(results);
+  final databases = _orderedDatabases(results, scenarios);
   final hiveCount = databases.where(_isHiveCe).length;
   final hasDivider = hiveCount > 0 && hiveCount < databases.length;
   final panelHeight =
@@ -151,23 +177,32 @@ String _renderGrid({
 
   // Legend top-right
   const legendY = _outerPad + 8;
-  const legendX1 = _svgWidth - _outerPad - 196;
-  const legendX2 = _svgWidth - _outerPad - 110;
+  const legendX1 = _svgWidth - _outerPad - 238;
+  const legendX2 = _svgWidth - _outerPad - 182;
+  const legendX3 = _svgWidth - _outerPad - 106;
   svg
     ..writeln(
       '  <rect x="${_fmt(legendX1)}" y="${_fmt(legendY)}" '
-      'width="10" height="10" rx="2" fill="#0284c7"/>',
+      'width="10" height="10" rx="2" fill="#16a34a"/>',
     )
     ..writeln(
       '  <text x="${_fmt(legendX1 + 15)}" y="${_fmt(legendY + 9)}" '
-      'font-family="$_font" font-size="11" fill="#334155">Hive CE</text>',
+      'font-family="$_font" font-size="11" fill="#334155">Best</text>',
     )
     ..writeln(
       '  <rect x="${_fmt(legendX2)}" y="${_fmt(legendY)}" '
-      'width="10" height="10" rx="2" fill="#94a3b8"/>',
+      'width="10" height="10" rx="2" fill="#0284c7"/>',
     )
     ..writeln(
       '  <text x="${_fmt(legendX2 + 15)}" y="${_fmt(legendY + 9)}" '
+      'font-family="$_font" font-size="11" fill="#334155">Hive CE</text>',
+    )
+    ..writeln(
+      '  <rect x="${_fmt(legendX3)}" y="${_fmt(legendY)}" '
+      'width="10" height="10" rx="2" fill="#94a3b8"/>',
+    )
+    ..writeln(
+      '  <text x="${_fmt(legendX3 + 15)}" y="${_fmt(legendY + 9)}" '
       'font-family="$_font" font-size="11" fill="#334155">Other databases</text>',
     )
     ..write(panels);
@@ -255,9 +290,7 @@ bool _renderPanel(
       final barWidth = clipped
           ? _trackWidth
           : math.max<double>(3, (value / scaleMax) * _trackWidth);
-      final fill = isHive
-          ? (isBest ? '#0369a1' : '#0284c7')
-          : (isBest ? '#475569' : '#94a3b8');
+      final fill = isBest ? '#16a34a' : (isHive ? '#0284c7' : '#94a3b8');
 
       out.writeln(
         '  <rect x="${_fmt(trackX)}" y="${_fmt(barY)}" '
@@ -286,7 +319,7 @@ bool _renderPanel(
       '  <text x="${_fmt(valueX)}" y="${_fmt(textY)}" '
       'font-family="$_font" font-size="11" '
       'font-weight="${isBest ? '700' : '400'}" '
-      'fill="${isBest ? '#0f172a' : '#475569'}">${_escape(label)}</text>',
+      'fill="${isBest ? '#15803d' : '#475569'}">${_escape(label)}</text>',
     );
   }
 
@@ -313,8 +346,15 @@ String _formatCount(int value) => value.toString().replaceAllMapped(
   (match) => '${match[1]},',
 );
 
-List<String> _orderedDatabases(List<BenchmarkResult> results) {
-  final present = {for (final result in results) result.database};
+List<String> _orderedDatabases(
+  List<BenchmarkResult> results,
+  List<Scenario> scenarios,
+) {
+  final scenarioSet = scenarios.toSet();
+  final present = {
+    for (final result in results)
+      if (scenarioSet.contains(result.scenario)) result.database,
+  };
   return [
     for (final db in _databaseOrder)
       if (present.contains(db)) db,

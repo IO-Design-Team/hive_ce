@@ -44,6 +44,7 @@ final _targets = [
     close: IsolatedHive.close,
   ),
   hive_v2_bench.hive,
+  hive_v2_bench.hiveLazy,
   sqlite.sqflite,
   drift_db.drift,
   sembast_db.sembast,
