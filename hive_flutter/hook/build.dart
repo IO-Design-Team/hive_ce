@@ -10,6 +10,9 @@ void main(List<String> args) async {
 
     final targetOS = input.config.code.targetOS;
     if (targetOS == OS.windows) {
+      // Fall back to Dart CRC32 when no C compiler is configured (e.g.
+      // `flutter test` on Windows without Visual Studio installed).
+      if (input.config.code.cCompiler == null) return;
       await CBuilder.library(
         name: 'hive_ce_zlib',
         assetName: _assetName,
