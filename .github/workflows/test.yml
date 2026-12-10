@@ -698,7 +698,8 @@ jobs:
           path: |
             ~/Library/Developer/Xcode/DerivedData
             hive_flutter/example/build/ios/Debug-iphonesimulator
-          key: xcode-ios-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/ios/**', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/pubspec.yaml') }}
+            hive_flutter/example/build/ios/SourcePackages
+          key: xcode-ios-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/ios/Runner.xcodeproj/project.pbxproj', 'hive_flutter/example/ios/Runner/AppDelegate.swift', 'hive_flutter/example/ios/Runner/Info.plist', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/pubspec.yaml') }}
           restore-keys: |
             xcode-ios-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-
       - name: Configure Flutter platforms
@@ -888,8 +889,6 @@ jobs:
                  ~/Library/Developer/Xcode/DerivedData/*/Build/Intermediates.noindex/XCBuildData/*.db-shm \
                  ~/Library/Developer/Xcode/DerivedData/*/Build/Intermediates.noindex/XCBuildData/*.db-wal \
                  build/ios/Debug-iphonesimulator/*.dSYM
-          ls -la build/ios || true
-          du -sh ~/Library/Developer/Xcode/DerivedData build/ios/Debug-iphonesimulator || true
       - name: Save Xcode cache
         if: matrix.platform == 'ios' && steps.xcode-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
@@ -897,7 +896,8 @@ jobs:
           path: |
             ~/Library/Developer/Xcode/DerivedData
             hive_flutter/example/build/ios/Debug-iphonesimulator
-          key: xcode-ios-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/ios/**', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/pubspec.yaml') }}
+            hive_flutter/example/build/ios/SourcePackages
+          key: ${{ steps.xcode-cache.outputs.cache-primary-key }}
       - name: Run tests (Android)
         if: matrix.platform == 'android'
         uses: reactivecircus/android-emulator-runner@v2
