@@ -29,6 +29,11 @@ class IsolatedHiveImpl extends TypeRegistryImpl
   final _openingBoxes = <String, Future>{};
   ReusableBinaryWriter? _writer;
 
+  /// Shared reusable binary writer used by open isolated boxes to serialize
+  /// values before sending them to the Hive isolate.
+  ///
+  /// Cleared when the last open box is unregistered.
+  ///
   /// Not part of public API
   ReusableBinaryWriter get writer => _writer ??= ReusableBinaryWriter(this);
 
