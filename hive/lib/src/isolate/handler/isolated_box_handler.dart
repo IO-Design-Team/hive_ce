@@ -86,14 +86,24 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
     return TransferableTypedData.fromList(chunks);
   }
 
-  static List<Uint8List> _unpackValues(dynamic value) {
-    final reader = BinaryReaderImpl(
-      unwrapBytes(value),
-      TypeRegistryImpl.nullImpl,
-    );
+  // Non-lazy boxes retain unpacked values in memory, so copy entries with
+  // significant slack (> _maxSlackBytes or > length) to avoid pinning the
+  // batch buffer. Lazy boxes, single-entry batches, and dominant entries stay
+  // views.
+  List<Uint8List> _unpackValues(dynamic value) {
+    final bytes = unwrapBytes(value);
+    final copy = !box.lazy;
+    final bufferLength = copy ? bytes.buffer.lengthInBytes : 0;
+    final reader = BinaryReaderImpl(bytes, TypeRegistryImpl.nullImpl);
     final values = <Uint8List>[];
     while (reader.availableBytes > 0) {
-      values.add(reader.viewBytes(reader.readUint32()));
+      final length = reader.readUint32();
+      final slack = bufferLength - length;
+      values.add(
+        copy && (slack > _maxSlackBytes || slack > length)
+            ? reader.readBytes(length)
+            : reader.viewBytes(length),
+      );
     }
     return values;
   }
