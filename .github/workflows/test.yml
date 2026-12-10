@@ -151,11 +151,19 @@ jobs:
           - beta
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - id: flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.flutter-channel }}
           cache: true
-          pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          pub-cache: false
+      - uses: actions/cache@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - name: Check and test hive_flutter
         if: needs.changes.outputs.hive_flutter == 'true'
         working-directory: hive_flutter
@@ -268,11 +276,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - id: flutter
+        uses: subosito/flutter-action@v2
         if: needs.changes.outputs.hive_flutter == 'true'
         with:
           cache: true
-          pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-codegen-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          pub-cache: false
+      - uses: actions/cache@v5
+        if: needs.changes.outputs.hive_flutter == 'true'
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-codegen-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-codegen-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - uses: dart-lang/setup-dart@v1
         if: needs.changes.outputs.hive_flutter != 'true'
       - uses: actions/cache/restore@v5
@@ -341,7 +358,7 @@ jobs:
   integration-test-hive_flutter:
     needs: changes
     if: needs.changes.outputs.integration_flutter == 'true'
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -349,12 +366,15 @@ jobs:
           - platform: android
             os: ubuntu-latest
             device: emulator-5554
-          - platform: apple
+          - platform: ios
             os: macos-latest
-            device: macos
+            device: ios
           - platform: linux
             os: ubuntu-latest
             device: linux
+          - platform: macos
+            os: macos-latest
+            device: macos
           - platform: windows
             os: windows-latest
             device: windows
@@ -364,26 +384,28 @@ jobs:
         working-directory: hive_flutter/example
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - id: flutter
+        uses: subosito/flutter-action@v2
         with:
           # Work around flutter/flutter#181771 (iOS simulator VM service discovery
           # race in Flutter 3.50 stable), fixed by flutter/flutter#193142 in 3.51+.
-          channel: ${{ matrix.platform == 'apple' && 'beta' || 'stable' }}
+          # Both macos and ios use beta to share a single macOS Flutter SDK cache
+          # entry within the repository cache quota.
+          channel: ${{ (matrix.platform == 'ios' || matrix.platform == 'macos') && 'beta' || 'stable' }}
           cache: true
-          pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-integration-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-      - name: Start iOS simulator
-        if: matrix.platform == 'apple'
-        run: |
-          xcrun simctl shutdown all || true
-          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          test -n "$udid" && test "$udid" != "null"
-          xcrun simctl boot "$udid" || true
-          echo "IOS_DEVICE=$udid" >> "$GITHUB_ENV"
+          pub-cache: false
+      - uses: actions/cache@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-integration-${{ hashFiles('hive/pubspec.yaml', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_generator/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-integration-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - name: Install dependencies
         run: flutter pub get
-      - name: Precache iOS artifacts
-        if: matrix.platform == 'apple'
-        run: flutter precache --ios
+      - name: Precache Apple artifacts
+        if: (matrix.platform == 'ios' || matrix.platform == 'macos') && steps.flutter.outputs.CACHE-HIT != 'true'
+        run: flutter precache --ios --macos
       - name: Set up Linux
         if: matrix.platform == 'linux'
         run: |
@@ -418,105 +440,99 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
-      - name: Run tests (${{ matrix.device }})
-        if: matrix.platform != 'android'
-        run: flutter test integration_test -d ${{ matrix.device }}
-      - name: Wait for iOS simulator
-        if: matrix.platform == 'apple'
-        run: xcrun simctl bootstatus "$IOS_DEVICE" -b
-      - name: Run tests (iOS)
-        if: matrix.platform == 'apple'
+      - name: Build tests (iOS)
+        if: matrix.platform == 'ios'
         run: |
+          mkdir -p build/ios/prebuilt
+          for test_file in integration_test/*_test.dart; do
+            name=$(basename "$test_file" .dart)
+            flutter build ios --simulator --debug --no-pub -t "$test_file"
+            rm -rf "build/ios/prebuilt/$name.app"
+            ditto build/ios/iphonesimulator/Runner.app "build/ios/prebuilt/$name.app"
+          done
+      - name: Boot iOS simulator
+        if: matrix.platform == 'ios'
+        run: |
+          xcrun simctl shutdown all || true
+          selected=$(xcrun simctl list devices available -j | jq -r '
+            [.devices[][] | select(.name | startswith("iPhone"))]
+            | (map(select(.name | test("SE|e$"))) + .)[0]
+            | "\(.udid)\t\(.name)"
+          ')
+          udid=${selected%%$'\t'*}
+          name=${selected#*$'\t'}
+          test -n "$udid" && test "$udid" != "null"
+          echo "Booting iOS simulator: $name ($udid)"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          echo "IOS_DEVICE=$udid" >> "$GITHUB_ENV"
+      - name: Run tests (${{ matrix.device }})
+        if: matrix.platform != 'android' && matrix.platform != 'ios'
+        run: flutter test integration_test -d ${{ matrix.device }} --no-pub --no-uninstall
+      - name: Run tests (iOS)
+        if: matrix.platform == 'ios'
+        run: |
+          mkdir -p test_driver
+          cat > test_driver/integration_test.dart <<'DART'
+          import 'package:integration_test/integration_test_driver.dart';
+
+          Future<void> main() => integrationDriver();
+          DART
+
           python3 - <<'EOF'
-          import os, queue, signal, subprocess, sys, threading, time
+          import glob, os, signal, subprocess, sys
 
-          cmd = ["flutter", "test", "integration_test", "-d", os.environ["IOS_DEVICE"]]
-          build_timeout = 600
-          post_build_timeout = 180
+          udid = os.environ["IOS_DEVICE"]
+          test_files = sorted(glob.glob("integration_test/*_test.dart"))
+          if not test_files:
+              print("::error::No integration test files found.", flush=True)
+              sys.exit(1)
 
-          def kill_proc(proc):
+          def run_once(cmd, timeout=180):
+              proc = subprocess.Popen(cmd, start_new_session=True)
               try:
-                  os.killpg(proc.pid, signal.SIGTERM)
-              except ProcessLookupError:
-                  pass
-              try:
-                  proc.wait(timeout=10)
+                  return proc.wait(timeout=timeout)
               except subprocess.TimeoutExpired:
                   try:
-                      os.killpg(proc.pid, signal.SIGKILL)
+                      os.killpg(proc.pid, signal.SIGTERM)
                   except ProcessLookupError:
                       pass
-                  proc.wait()
-
-          def run_once():
-              proc = subprocess.Popen(
-                  cmd,
-                  stdout=subprocess.PIPE,
-                  stderr=subprocess.STDOUT,
-                  text=True,
-                  errors="replace",
-                  bufsize=1,
-                  start_new_session=True,
-              )
-              q = queue.Queue()
-
-              def reader():
                   try:
-                      for line in proc.stdout:
-                          q.put(line)
-                  finally:
-                      q.put(None)
-
-              t = threading.Thread(target=reader, daemon=True)
-              t.start()
-
-              build_done = False
-              phase_start = time.monotonic()
-              try:
-                  while True:
-                      limit = post_build_timeout if build_done else build_timeout
-                      remaining = limit - (time.monotonic() - phase_start)
-                      if remaining <= 0:
-                          kill_proc(proc)
-                          return 124
+                      proc.wait(timeout=10)
+                  except subprocess.TimeoutExpired:
                       try:
-                          line = q.get(timeout=min(remaining, 1.0))
-                      except queue.Empty:
-                          if proc.poll() is not None:
-                              t.join(timeout=5)
-                              while not q.empty():
-                                  item = q.get_nowait()
-                                  if item is None:
-                                      break
-                                  sys.stdout.write(item)
-                              sys.stdout.flush()
-                              return proc.wait()
-                          continue
-                      if line is None:
-                          break
-                      sys.stdout.write(line)
-                      sys.stdout.flush()
-                      if not build_done and "Xcode build done." in line:
-                          build_done = True
-                          phase_start = time.monotonic()
-                  return proc.wait()
-              finally:
-                  if proc.stdout is not None:
-                      try:
-                          proc.stdout.close()
-                      except OSError:
+                          os.killpg(proc.pid, signal.SIGKILL)
+                      except ProcessLookupError:
                           pass
-                  t.join(timeout=2)
+                      proc.wait()
+                  return 124
 
-          rc = run_once()
-          if rc == 124:
-              print("::warning::iOS integration test timed out; rebooting simulator and retrying once.", flush=True)
-              udid = os.environ["IOS_DEVICE"]
-              subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False)
-              subprocess.run(["xcrun", "simctl", "boot", udid], check=False)
-              subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True)
-              rc = run_once()
-          sys.exit(rc)
+          for idx, test_file in enumerate(test_files):
+              name = os.path.splitext(os.path.basename(test_file))[0]
+              cmd = [
+                  "flutter",
+                  "drive",
+                  "--no-pub",
+                  "--driver=test_driver/integration_test.dart",
+                  f"--target={test_file}",
+                  f"--use-application-binary=build/ios/prebuilt/{name}.app",
+                  "-d",
+                  udid,
+              ]
+              if idx == len(test_files) - 1:
+                  cmd.append("--keep-app-running")
+              rc = run_once(cmd)
+              if rc == 124:
+                  print(
+                      f"::warning::iOS integration test {test_file} timed out; rebooting simulator and retrying once.",
+                      flush=True,
+                  )
+                  subprocess.run(["xcrun", "simctl", "shutdown", udid], check=False)
+                  subprocess.run(["xcrun", "simctl", "boot", udid], check=False)
+                  subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True)
+                  rc = run_once(cmd)
+              if rc != 0:
+                  sys.exit(rc)
           EOF
       - name: Run tests (Android)
         if: matrix.platform == 'android'
@@ -528,7 +544,7 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           working-directory: hive_flutter/example
-          script: flutter test integration_test -d ${{ matrix.device }}
+          script: flutter test integration_test -d ${{ matrix.device }} --no-pub --no-uninstall
 
   ci:
     name: CI
