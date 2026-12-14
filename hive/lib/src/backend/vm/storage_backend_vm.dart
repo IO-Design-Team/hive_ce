@@ -264,6 +264,9 @@ class StorageBackendVm extends StorageBackend {
           await writer.write(reader.viewBytes(length));
         }
         await writer.flush();
+        // Flush to the storage device before the file replaces the box file,
+        // otherwise the box can be empty after a power loss
+        await compactRaf.flush();
       } finally {
         await compactRaf.close();
       }
