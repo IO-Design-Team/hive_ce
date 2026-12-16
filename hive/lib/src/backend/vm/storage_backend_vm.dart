@@ -61,6 +61,10 @@ class StorageBackendVm extends StorageBackend {
 
   var _compactionScheduled = false;
 
+  /// False while another process may hold the lock. Deleting the lock file then
+  /// would let a later open bypass that lock.
+  var _ownsLockFile = true;
+
   /// Blocking IO is fine in the Hive isolate and avoids async IO overhead
   var _isolated = false;
 
@@ -120,10 +124,12 @@ class StorageBackendVm extends StorageBackend {
       }
     }
 
+    _ownsLockFile = false;
     lockRaf = await _lockFile.open(mode: FileMode.write);
     lockRaf.writeStringSync(jsonEncode(LockProps(isolated: isolated)));
     lockRaf.flushSync();
     await lockRaf.lock();
+    _ownsLockFile = true;
 
     int recoveryOffset;
     if (!lazy) {
@@ -305,7 +311,7 @@ class StorageBackendVm extends StorageBackend {
     await writeRaf.close();
 
     await lockRaf.close();
-    await _lockFile.delete();
+    if (_ownsLockFile) await _lockFile.delete();
   }
 
   @override
