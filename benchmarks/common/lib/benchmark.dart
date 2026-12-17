@@ -1,18 +1,80 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:storage_benchmark/target.dart';
-import 'package:storage_benchmark/test_model.dart';
 
-/// The number of values used in each benchmark
-const operations = [1000, 10000, 100000, 1000000];
+const recordCount = 10000;
+const individualWriteCount = 1000;
+const randomReadCount = 1000;
+const compactionRecordCount = 25000;
+const compactionDeletedCount = 22500;
+const compactionLiveCount = compactionRecordCount - compactionDeletedCount;
+const largeValueCount = 32;
+const largeValueBytes = 1024 * 1024;
+const benchmarkRuns = 3;
 
-/// Writes [values] to a new database and closes it
-Future<void> createDatabase(Target target, List<TestModel> values) async {
-  deleteDatabase(target.path);
-  final db = await target.open();
-  await target.addAll(db, values);
-  await target.flush?.call(db);
-  await target.close(db);
+const timeLimit = Duration(minutes: 1);
+
+const encryptionKeyBytes = [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31,
+  32,
+];
+const encryptionKeyHex =
+    '0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20';
+const encryptionKeyString = '0102030405060708090a0b0c0d0e0f10';
+
+/// Measures sequentially so samples never compete for resources.
+Future<List<T>> collectSamples<T>(Future<T> Function() measure) async => [
+  for (var run = 0; run < benchmarkRuns; run++) await measure(),
+];
+
+int averageSamples(Iterable<int> samples) =>
+    (samples.reduce((sum, sample) => sum + sample) / samples.length).round();
+
+/// Thrown by workloads that can stop partway through a timed operation.
+class TimeLimitExceeded implements Exception {}
+
+/// Keeps teardown outside the timed operations and closes a database on failure.
+Future<T> withDatabase<D extends BenchmarkDatabase<Object?, Object?>, T>(
+  Future<D> Function() open,
+  FutureOr<T> Function(D database) action,
+) async {
+  final db = await open();
+  try {
+    return await action(db);
+  } finally {
+    await db.close();
+  }
 }
 
 void deleteDatabase(String path) {
@@ -24,14 +86,29 @@ void deleteDatabase(String path) {
   }
 }
 
-/// Bytes on disk for a database file, or every file in a database directory
+/// Recursively copies [source] into [destination].
+void copyDirectory(Directory source, Directory destination) {
+  destination.createSync(recursive: true);
+  for (final entity in source.listSync(followLinks: false)) {
+    final name = entity.uri.pathSegments
+        .where((segment) => segment.isNotEmpty)
+        .last;
+    final targetPath = '${destination.path}${Platform.pathSeparator}$name';
+    if (entity is Directory) {
+      copyDirectory(entity, Directory(targetPath));
+    } else if (entity is File) {
+      entity.copySync(targetPath);
+    }
+  }
+}
+
+/// Bytes on disk for a database file, or every file in a database directory.
 int databaseSize(String path) {
   if (FileSystemEntity.isDirectorySync(path)) {
-    var size = 0;
-    for (final entity in Directory(path).listSync(recursive: true)) {
-      if (entity is File) size += entity.lengthSync();
-    }
-    return size;
+    return Directory(path)
+        .listSync(recursive: true)
+        .whereType<File>()
+        .fold(0, (size, file) => size + file.lengthSync());
   }
   return File(path).lengthSync();
 }
@@ -41,61 +118,3 @@ void checkCount(List<Object?> values, int count) {
     throw StateError('Read ${values.length} values, expected $count');
   }
 }
-
-/// Writes markdown [sections] of `title: table` to [file]
-void writeResults(String file, Map<String, String> sections) {
-  final markdown = [
-    for (final MapEntry(:key, :value) in sections.entries) '### $key\n\n$value',
-  ].join('\n\n');
-  File(file).writeAsStringSync('$markdown\n');
-}
-
-/// Formats a markdown table with a row for each target and a column for each
-/// value count
-String formatTable<T>(
-  List<Target> targets,
-  List<List<T>> results,
-  String Function(T result) format,
-) {
-  final headers = [
-    'Database',
-    for (var i = 0; i < results.length; i++) _formatCount(operations[i]),
-  ];
-  final rows = [
-    for (var j = 0; j < targets.length; j++)
-      [targets[j].name, for (final result in results) format(result[j])],
-  ];
-  final widths = [
-    for (var i = 0; i < headers.length; i++)
-      [
-        headers[i],
-        for (final row in rows) row[i],
-      ].map((cell) => cell.length).reduce((a, b) => a > b ? a : b),
-  ];
-
-  String formatRow(List<String> cells) {
-    final padded = [
-      for (var i = 0; i < cells.length; i++)
-        i == 0 ? cells[i].padRight(widths[i]) : cells[i].padLeft(widths[i]),
-    ];
-    return '| ${padded.join(' | ')} |';
-  }
-
-  final divider = [
-    for (var i = 0; i < widths.length; i++)
-      i == 0 ? '-' * widths[i] : '${'-' * (widths[i] - 1)}:',
-  ];
-  return [
-    formatRow(headers),
-    '| ${divider.join(' | ')} |',
-    ...rows.map(formatRow),
-  ].join('\n');
-}
-
-String formatMegabytes(int bytes, {int digits = 2}) =>
-    '${(bytes / 1024 / 1024).toStringAsFixed(digits)} MB';
-
-String _formatCount(int count) => count.toString().replaceAllMapped(
-  RegExp(r'\B(?=(\d{3})+(?!\d))'),
-  (_) => ',',
-);

@@ -679,5 +679,119 @@ void main() {
         }
       }
     });
+
+    test('.writeLengthPrefixed()', () {
+      final bw = getWriter();
+      final large = Uint8List(5000);
+      bw.writeLengthPrefixed('hi');
+      bw.writeLengthPrefixed(large);
+      bw.writeLengthPrefixed('secret', cipher: testCipher);
+
+      final reader = fromBytes(bw.toBytes());
+      expect(fromBytes(reader.readByteList()).read(), 'hi');
+      expect(fromBytes(reader.readByteList()).read(), large);
+      expect(
+        fromBytes(reader.readByteList()).readEncrypted(testCipher),
+        'secret',
+      );
+      expect(reader.availableBytes, 0);
+    });
+  });
+
+  group('ReusableBinaryWriter', () {
+    ReusableBinaryWriter getReusableWriter() =>
+        ReusableBinaryWriter(TypeRegistryImpl());
+
+    test('reuses writer and resets offset across sequential acquire/release',
+        () {
+      final reusable = getReusableWriter();
+
+      final first = reusable.acquire();
+      first.writeByteList([1, 2, 3], writeLength: false);
+      expect(first.toBytes(), [1, 2, 3]);
+      reusable.release(first);
+
+      final second = reusable.acquire();
+      expect(identical(second, first), isTrue);
+      expect(second.toBytes(), isEmpty);
+
+      second.writeByteList([4, 5], writeLength: false);
+      expect(second.toBytes(), [4, 5]);
+      reusable.release(second);
+    });
+
+    test('retains buffers up to 65536 bytes', () {
+      final reusable = getReusableWriter();
+      final boundary = reusable.acquire();
+      boundary.writeDouble(1.23);
+      boundary.writeByteList(Uint8List(20000));
+      boundary.writeDouble(4.56);
+      expect(boundary.toBytes().buffer.lengthInBytes, 65536);
+      reusable.release(boundary);
+
+      final boundaryAgain = reusable.acquire();
+      expect(identical(boundaryAgain, boundary), isTrue);
+      expect(boundaryAgain.toBytes(), isEmpty);
+      expect(boundaryAgain.toBytes().buffer.lengthInBytes, 65536);
+      boundaryAgain.writeDouble(9.87);
+      expect(fromBytes(boundaryAgain.toBytes()).readDouble(), 9.87);
+      reusable.release(boundaryAgain);
+    });
+
+    test('drops writers larger than 65536 bytes', () {
+      final reusable = getReusableWriter();
+
+      final large = reusable.acquire();
+      large.writeDouble(1.23);
+      large.writeByteList(Uint8List(40000));
+      large.writeDouble(4.56);
+      expect(large.toBytes().buffer.lengthInBytes, 131072);
+      reusable.release(large);
+
+      final afterLarge = reusable.acquire();
+      expect(identical(afterLarge, large), isFalse);
+      expect(afterLarge.toBytes(), isEmpty);
+      expect(afterLarge.toBytes().buffer.lengthInBytes, 4096);
+      afterLarge.writeDouble(9.87);
+      expect(fromBytes(afterLarge.toBytes()).readDouble(), 9.87);
+      reusable.release(afterLarge);
+    });
+
+    test('handles re-entrant acquire and release safely', () {
+      final reusable = getReusableWriter();
+      final outer = reusable.acquire();
+      outer.writeByteList([1, 2], writeLength: false);
+
+      final inner = reusable.acquire();
+      expect(identical(inner, outer), isFalse);
+      inner.writeByteList([3, 4], writeLength: false);
+
+      expect(outer.toBytes(), [1, 2]);
+      expect(inner.toBytes(), [3, 4]);
+
+      reusable.release(inner);
+      reusable.release(outer);
+
+      final next = reusable.acquire();
+      expect(identical(next, inner), isTrue);
+      expect(next.toBytes(), isEmpty);
+      reusable.release(next);
+
+      final reusable2 = getReusableWriter();
+      final outer2 = reusable2.acquire();
+      outer2.writeByteList([5, 6], writeLength: false);
+
+      final inner2 = reusable2.acquire();
+      inner2.writeByteList(Uint8List(40000));
+      expect(inner2.toBytes().buffer.lengthInBytes, 131072);
+
+      reusable2.release(inner2);
+      reusable2.release(outer2);
+
+      final next2 = reusable2.acquire();
+      expect(identical(next2, outer2), isTrue);
+      expect(next2.toBytes(), isEmpty);
+      reusable2.release(next2);
+    });
   });
 }

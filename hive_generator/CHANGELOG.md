@@ -1,3 +1,8 @@
+## 1.12.2
+
+- Speeds up generated `TypeAdapter.read` methods by decoding fields with a `switch` instead of a `Map`
+- Fixes generated `TypeAdapter.read` methods leaving serialized fields unread for classes with no readable fields
+
 ## 1.12.1
 
 - Upgrades `build` to `5.0.0`

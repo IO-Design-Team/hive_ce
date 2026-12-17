@@ -183,6 +183,37 @@ void main() {
       });
     });
 
+    group('deleting during iteration', () {
+      const count = 1000;
+      final expected = List.generate(count, (i) => i);
+
+      void expectDeletesAll(Iterable<dynamic> Function(Keystore<int>) items) {
+        final keystore = Keystore<int>.debug(
+          frames: [for (var i = 0; i < count; i++) Frame(i, i)],
+        );
+        final visited = <dynamic>[];
+        for (final item in items(keystore)) {
+          visited.add(item);
+          keystore.insert(Frame.deleted(item));
+        }
+
+        expect(visited, expected);
+        expect(keystore.length, 0);
+      }
+
+      test('.getKeys()', () {
+        expectDeletesAll((k) => k.getKeys());
+      });
+
+      test('.getValues()', () {
+        expectDeletesAll((k) => k.getValues());
+      });
+
+      test('.getValuesBetween()', () {
+        expectDeletesAll((k) => k.getValuesBetween(0));
+      });
+    });
+
     group('.insert()', () {
       group('add', () {
         test('updates auto increment', () {

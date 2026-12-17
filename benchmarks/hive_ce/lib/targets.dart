@@ -1,90 +1,178 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
-import 'package:hive_ce_storage_benchmark/test_model_adapter.dart';
+import 'package:storage_benchmark/benchmark.dart';
 import 'package:storage_benchmark/target.dart';
 import 'package:storage_benchmark/test_model.dart';
 
 const _name = 'test_box';
-const _path = '$_name.hive';
 
-void initHive() => Hive
-  ..init('.')
-  ..registerAdapter(TestModelAdapter());
-
-Future<void> initIsolatedHive() async {
-  await IsolatedHive.init('.');
-  IsolatedHive.registerAdapter(TestModelAdapter());
-}
-
-/// Hive has no query API, so queries filter the values in memory
-final hive = _target(
+final hive = _boxTarget(
   'Hive CE',
-  () => Hive.openBox<TestModel>(_name),
-  readAll: (box) => box.values.toList(),
-  query: (box, min, max) => box.values
-      .where(
-        (value) =>
-            value.testModelFieldZero >= min && value.testModelFieldZero < max,
-      )
-      .toList(),
-);
-
-final hiveEncrypted = _target(
-  'Hive CE (encrypted)',
-  () => Hive.openBox<TestModel>(
+  open: (directory, {disableAutoCompaction = false}) => disableAutoCompaction
+      ? Hive.openBox<TestModel>(
+          _name,
+          path: directory,
+          compactionStrategy: (_, _) => false,
+        )
+      : Hive.openBox<TestModel>(_name, path: directory),
+  openEncrypted: (directory) => Hive.openBox<TestModel>(
     _name,
-    encryptionCipher: HiveAesCipher(List.generate(32, (i) => i)),
+    path: directory,
+    encryptionCipher: HiveAesCipher(encryptionKeyBytes),
   ),
+  openLarge: _largeBox(
+    (path) => Hive.openBox<Uint8List>(_name, path: path),
+    (box) => box.values.toList(),
+  ),
+  get: (box, key) => box.get(key),
   readAll: (box) => box.values.toList(),
 );
 
-/// Opening a lazy box only loads its keys
-final hiveLazy = _target(
+final hiveLazy = _boxTarget(
   'Hive CE (lazy)',
-  () => Hive.openLazyBox<TestModel>(_name),
-  readAll: (box) => box.keys.toList(),
+  open: (directory, {disableAutoCompaction = false}) => disableAutoCompaction
+      ? Hive.openLazyBox<TestModel>(
+          _name,
+          path: directory,
+          compactionStrategy: (_, _) => false,
+        )
+      : Hive.openLazyBox<TestModel>(_name, path: directory),
+  openEncrypted: (directory) => Hive.openLazyBox<TestModel>(
+    _name,
+    path: directory,
+    encryptionCipher: HiveAesCipher(encryptionKeyBytes),
+  ),
+  openLarge: _largeBox(
+    (path) => Hive.openLazyBox<Uint8List>(_name, path: path),
+    (box) => _readLazy(box.keys, box.get),
+  ),
+  get: (box, key) => box.get(key),
+  readKeys: (box) => box.keys.toList(),
+  readAll: (box) => _readLazy(box.keys, box.get),
 );
 
-/// Reads every value of a lazy box with `getAt`
-final hiveLazyValues = _target(
-  'Hive CE (lazy)',
-  () => Hive.openLazyBox<TestModel>(_name),
-  readAll: (box) async => [
-    for (var i = 0; i < box.length; i++) await box.getAt(i),
-  ],
-);
-
-final isolatedHive = Target.create(
-  name: 'IsolatedHive',
-  path: _path,
-  open: () => IsolatedHive.openBox<TestModel>(_name),
-  add: (box, value) => box.add(value),
-  addAll: (box, values) => box.addAll(values),
-  flush: (box) => box.flush(),
+final isolatedHive = _isolatedBoxTarget(
+  'IsolatedHive',
+  open: (directory, {disableAutoCompaction = false}) =>
+      IsolatedHive.openBox<TestModel>(
+        _name,
+        path: directory,
+        compactionStrategy: disableAutoCompaction
+            ? const IsolatedCompactionStrategy.never()
+            : null,
+      ),
+  openEncrypted: (directory) => IsolatedHive.openBox<TestModel>(
+    _name,
+    path: directory,
+    encryptionCipher: HiveAesCipher(encryptionKeyBytes),
+  ),
+  openLarge: _isolatedLargeBox(
+    (path) => IsolatedHive.openBox<Uint8List>(_name, path: path),
+    (box) async => (await box.values).toList(),
+  ),
+  get: (box, key) => box.get(key),
   readAll: (box) async => (await box.values).toList(),
-  query: (box, min, max) async => (await box.values)
-      .where(
-        (value) =>
-            value.testModelFieldZero >= min && value.testModelFieldZero < max,
-      )
-      .toList(),
+);
+
+final isolatedHiveLazy = _isolatedBoxTarget(
+  'IsolatedHive (lazy)',
+  open: (directory, {disableAutoCompaction = false}) =>
+      IsolatedHive.openLazyBox<TestModel>(
+        _name,
+        path: directory,
+        compactionStrategy: disableAutoCompaction
+            ? const IsolatedCompactionStrategy.never()
+            : null,
+      ),
+  openEncrypted: (directory) => IsolatedHive.openLazyBox<TestModel>(
+    _name,
+    path: directory,
+    encryptionCipher: HiveAesCipher(encryptionKeyBytes),
+  ),
+  openLarge: _isolatedLargeBox(
+    (path) => IsolatedHive.openLazyBox<Uint8List>(_name, path: path),
+    (box) => _readLazy(box.keys, box.get),
+  ),
+  get: (box, key) => box.get(key),
+  readKeys: (box) async => (await box.keys).toList(),
+  readAll: (box) => _readLazy(box.keys, box.get),
+);
+
+Future<List<T>> _readLazy<T>(
+  FutureOr<Iterable<dynamic>> keys,
+  Future<T?> Function(dynamic key) get,
+) async => [for (final key in await keys) ?await get(key)];
+
+Target _boxTarget<T extends BoxBase<TestModel>>(
+  String name, {
+  required Future<T> Function(String directory, {bool disableAutoCompaction})
+  open,
+  required Future<T> Function(String directory) openEncrypted,
+  required OpenLargeDatabase openLarge,
+  required FutureOr<TestModel?> Function(T box, String key) get,
+  required FutureOr<List<Object?>> Function(T box) readAll,
+  FutureOr<List<Object?>> Function(T box)? readKeys,
+}) => Target.create(
+  name: name,
+  openLarge: openLarge,
+  open: open,
+  openEncrypted: openEncrypted,
+  put: (box, value) => box.put(value.id, value),
+  putAll: (box, values) => box.putAll(testModelMap(values)),
+  flush: (box) => box.flush(),
+  get: get,
+  readAll: readAll,
+  readKeys: readKeys,
+  deleteAll: (box, keys) => box.deleteAll(keys),
+  compact: (box) => box.compact(),
   close: (box) => box.close(),
 );
 
-Target _target<T extends BoxBase<TestModel>>(
-  String name,
-  Future<T> Function() open, {
-  required FutureOr<List<Object?>> Function(T box) readAll,
-  FutureOr<List<Object?>> Function(T box, int min, int max)? query,
+Target _isolatedBoxTarget<T extends IsolatedBoxBase<TestModel>>(
+  String name, {
+  required Future<T> Function(String directory, {bool disableAutoCompaction})
+  open,
+  required Future<T> Function(String directory) openEncrypted,
+  required OpenLargeDatabase openLarge,
+  required Future<TestModel?> Function(T box, String key) get,
+  required Future<List<Object?>> Function(T box) readAll,
+  Future<List<Object?>> Function(T box)? readKeys,
 }) => Target.create(
   name: name,
-  path: _path,
+  openLarge: openLarge,
   open: open,
-  add: (box, value) => box.add(value),
+  openEncrypted: openEncrypted,
+  put: (box, value) => box.put(value.id, value),
+  putAll: (box, values) => box.putAll(testModelMap(values)),
+  flush: (box) => box.flush(),
+  get: get,
+  readAll: readAll,
+  readKeys: readKeys,
+  deleteAll: (box, keys) => box.deleteAll(keys),
+  compact: (box) => box.compact(),
+  close: (box) => box.close(),
+);
+
+OpenLargeDatabase _largeBox<T extends BoxBase<Uint8List>>(
+  Future<T> Function(String path) open,
+  FutureOr<List<Uint8List>> Function(T box) readAll,
+) => largeDatabase(
+  open: open,
   addAll: (box, values) => box.addAll(values),
   flush: (box) => box.flush(),
   readAll: readAll,
-  query: query,
+  close: (box) => box.close(),
+);
+
+OpenLargeDatabase _isolatedLargeBox<T extends IsolatedBoxBase<Uint8List>>(
+  Future<T> Function(String path) open,
+  Future<List<Uint8List>> Function(T box) readAll,
+) => largeDatabase(
+  open: open,
+  addAll: (box, values) => box.addAll(values),
+  flush: (box) => box.flush(),
+  readAll: readAll,
   close: (box) => box.close(),
 );

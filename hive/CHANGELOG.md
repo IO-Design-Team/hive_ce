@@ -1,3 +1,16 @@
+## 2.25.0
+
+- Speeds up binary serialization, UTF-8 decoding, type adapter lookups, and encrypted writes
+- Speeds up `IsolatedHive` reads, writes, and watch events while reducing memory usage
+- Speeds up box compaction while reducing memory usage
+- Speeds up web batch writes, deletes, and `CollectionBox` (`getAllValues` and `deleteAll`)
+- Fixes `IsolatedHive.openBox` failing when initialized from non-empty `bytes`
+- Updates `isolate_channel` to `0.6.3`
+
+## 2.24.0
+
+- Adds support for CRC32 acceleration
+
 ## 2.23.3
 
 - Adds query benchmarks, indexes the queried field in sqflite, drift, and ObjectBox, and refreshes the benchmark results
