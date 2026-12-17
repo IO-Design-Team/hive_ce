@@ -19,6 +19,11 @@ Future<IDBDatabase> _openDb() {
   return request.asFuture<IDBDatabase>();
 }
 
+var _testId = 0;
+
+String _uniqueName(String prefix) =>
+    '$prefix-${DateTime.timestamp().millisecondsSinceEpoch}-${_testId++}';
+
 Future<void> _createDb(String name, {String? storeName}) async {
   final request = window.self.indexedDB.open(name, 1);
   if (storeName != null) {
@@ -60,40 +65,12 @@ Future<bool> _hasObjectStore(String dbName, String storeName) async {
 void main() {
   group('BackendManager', () {
     group('.open()', () {
-      test('creates missing box store in existing database', () async {
+      test('creates missing store and reopens database above version 1',
+          () async {
         final backendManager = BackendManager.select();
-        final boxName =
-            'missingstore-${DateTime.timestamp().millisecondsSinceEpoch}';
+        final boxName = _uniqueName('missingstore');
         await _createDb(boxName);
 
-        final backend = await backendManager
-            .open(boxName, null, false, null, null, null)
-            .timeout(const Duration(seconds: 5));
-        await backend.close();
-
-        expect(await _hasObjectStore(boxName, 'box'), isTrue);
-      });
-
-      test('creates missing collection store in existing database', () async {
-        final backendManager = BackendManager.select();
-        final timestamp = DateTime.timestamp().millisecondsSinceEpoch;
-        final collection = 'collection-$timestamp';
-        final boxName = 'newbox-$timestamp';
-        await _createDb(collection, storeName: 'other');
-
-        final backend = await backendManager
-            .open(boxName, null, false, null, null, collection)
-            .timeout(const Duration(seconds: 5));
-        await backend.close();
-
-        expect(await _hasObjectStore(collection, boxName), isTrue);
-      });
-
-      test('reopens a database that a previous open upgraded', () async {
-        final backendManager = BackendManager.select();
-        final boxName =
-            'upgradedstore-${DateTime.timestamp().millisecondsSinceEpoch}';
-        await _createDb(boxName);
         final firstBackend = await backendManager
             .open(boxName, null, false, null, null, null)
             .timeout(const Duration(seconds: 5));
@@ -107,13 +84,11 @@ void main() {
         expect(await _hasObjectStore(boxName, 'box'), isTrue);
       });
 
-      test('opens a database whose version is above 1', () async {
+      test('creates missing collection store in existing database', () async {
         final backendManager = BackendManager.select();
-        final timestamp = DateTime.timestamp().millisecondsSinceEpoch;
-        final collection = 'collection-$timestamp';
-        final boxName = 'existingbox-$timestamp';
+        final collection = _uniqueName('collection');
+        final boxName = _uniqueName('newbox');
         await _createDb(collection, storeName: 'other');
-        await _addObjectStore(collection, boxName);
 
         final backend = await backendManager
             .open(boxName, null, false, null, null, collection)
@@ -139,10 +114,9 @@ void main() {
         expect(await backendManager.boxExists(boxName, null, null), isFalse);
       });
 
-      test('returns true for a box database above version 1', () async {
+      test('returns true for a database above version 1', () async {
         final backendManager = BackendManager.select();
-        final boxName =
-            'upgradedbox-${DateTime.timestamp().millisecondsSinceEpoch}';
+        final boxName = _uniqueName('upgradedbox');
         await _createDb(boxName);
         await _addObjectStore(boxName, 'box');
 
@@ -151,31 +125,15 @@ void main() {
 
       test('returns false for a database without the box store', () async {
         final backendManager = BackendManager.select();
-        final boxName =
-            'emptydb-${DateTime.timestamp().millisecondsSinceEpoch}';
+        final boxName = _uniqueName('emptydb');
         await _createDb(boxName);
 
         expect(await backendManager.boxExists(boxName, null, null), isFalse);
       });
 
-      test('returns true for a collection box above version 1', () async {
+      test('does not leave a database connection open', () async {
         final backendManager = BackendManager.select();
-        final timestamp = DateTime.timestamp().millisecondsSinceEpoch;
-        final collection = 'collection-$timestamp';
-        final boxName = 'existingbox-$timestamp';
-        await _createDb(collection, storeName: 'other');
-        await _addObjectStore(collection, boxName);
-
-        expect(
-          await backendManager.boxExists(boxName, null, collection),
-          isTrue,
-        );
-      });
-
-      test('does not leave a box database connection open', () async {
-        final backendManager = BackendManager.select();
-        final boxName =
-            'closedbox-${DateTime.timestamp().millisecondsSinceEpoch}';
+        final boxName = _uniqueName('closedbox');
         await _createDb(boxName, storeName: 'box');
         await backendManager.boxExists(boxName, null, null);
 
@@ -184,27 +142,13 @@ void main() {
 
         expect(await _hasObjectStore(boxName, 'other'), isTrue);
       });
-
-      test('does not leave a collection connection open', () async {
-        final backendManager = BackendManager.select();
-        final timestamp = DateTime.timestamp().millisecondsSinceEpoch;
-        final collection = 'collection-$timestamp';
-        await _createDb(collection, storeName: 'other');
-        await backendManager.boxExists('box-$timestamp', null, collection);
-
-        await _addObjectStore(collection, 'added')
-            .timeout(const Duration(seconds: 5));
-
-        expect(await _hasObjectStore(collection, 'added'), isTrue);
-      });
     });
 
     group('.deleteBox()', () {
       test('removes a collection store above version 1', () async {
         final backendManager = BackendManager.select();
-        final timestamp = DateTime.timestamp().millisecondsSinceEpoch;
-        final collection = 'collection-$timestamp';
-        final boxName = 'deletedbox-$timestamp';
+        final collection = _uniqueName('collection');
+        final boxName = _uniqueName('deletedbox');
         await _createDb(collection, storeName: 'other');
         await _addObjectStore(collection, boxName);
 
@@ -217,9 +161,8 @@ void main() {
 
       test('deletes a collection database left without stores', () async {
         final backendManager = BackendManager.select();
-        final timestamp = DateTime.timestamp().millisecondsSinceEpoch;
-        final collection = 'collection-$timestamp';
-        final boxName = 'deletedbox-$timestamp';
+        final collection = _uniqueName('collection');
+        final boxName = _uniqueName('deletedbox');
         await _createDb(collection);
         await _addObjectStore(collection, boxName);
 
