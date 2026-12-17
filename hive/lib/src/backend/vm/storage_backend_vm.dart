@@ -49,7 +49,7 @@ class StorageBackendVm extends StorageBackend {
 
   /// Not part of public API
   @visibleForTesting
-  late RandomAccessFile lockRaf;
+  RandomAccessFile? lockRaf;
 
   /// Not part of public API
   @visibleForTesting
@@ -60,10 +60,6 @@ class StorageBackendVm extends StorageBackend {
   late final TypeRegistry registry;
 
   var _compactionScheduled = false;
-
-  /// False while another process may hold the lock. Deleting the lock file then
-  /// would let a later open bypass that lock.
-  var _ownsLockFile = true;
 
   /// Blocking IO is fine in the Hive isolate and avoids async IO overhead
   var _isolated = false;
@@ -124,12 +120,16 @@ class StorageBackendVm extends StorageBackend {
       }
     }
 
-    _ownsLockFile = false;
-    lockRaf = await _lockFile.open(mode: FileMode.write);
-    lockRaf.writeStringSync(jsonEncode(LockProps(isolated: isolated)));
-    lockRaf.flushSync();
-    await lockRaf.lock();
-    _ownsLockFile = true;
+    final raf = await _lockFile.open(mode: FileMode.write);
+    try {
+      raf.writeStringSync(jsonEncode(LockProps(isolated: isolated)));
+      raf.flushSync();
+      await raf.lock();
+    } catch (_) {
+      await raf.close();
+      rethrow;
+    }
+    lockRaf = raf;
 
     int recoveryOffset;
     if (!lazy) {
@@ -310,8 +310,11 @@ class StorageBackendVm extends StorageBackend {
     await readRaf.close();
     await writeRaf.close();
 
-    await lockRaf.close();
-    if (_ownsLockFile) await _lockFile.delete();
+    final lockRaf = this.lockRaf;
+    if (lockRaf != null) {
+      await lockRaf.close();
+      await _lockFile.delete();
+    }
   }
 
   @override
