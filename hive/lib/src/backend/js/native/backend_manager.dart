@@ -69,20 +69,15 @@ class BackendManager implements BackendManagerInterface {
     if (collection == null) {
       await indexedDB.deleteDatabase(databaseName).asFuture();
     } else {
-      var db = await indexedDB.open(databaseName).asFuture<IDBDatabase>();
-      if (db.objectStoreNames.contains(objectStoreName)) {
-        final nextVersion = db.version + 1;
-        db.close();
-        final request = indexedDB.open(databaseName, nextVersion);
-        request.onupgradeneeded = (IDBVersionChangeEvent e) {
-          final db = (e.target as IDBOpenDBRequest).result as IDBDatabase;
+      final request = indexedDB.open(databaseName, 1);
+      request.onupgradeneeded = (IDBVersionChangeEvent e) {
+        final db = (e.target as IDBOpenDBRequest).result as IDBDatabase;
+        if (db.objectStoreNames.contains(objectStoreName)) {
           db.deleteObjectStore(objectStoreName);
-        }.toJS;
-        db = await request.asFuture<IDBDatabase>();
-      }
-      final isEmpty = db.objectStoreNames.length == 0;
-      db.close();
-      if (isEmpty) {
+        }
+      }.toJS;
+      final db = await request.asFuture<IDBDatabase>();
+      if (db.objectStoreNames.length == 0) {
         await indexedDB.deleteDatabase(databaseName).asFuture();
       }
     }

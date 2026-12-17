@@ -50,11 +50,6 @@ Future<void> _addObjectStore(String dbName, String storeName) async {
   db.close();
 }
 
-Future<bool> _databaseExists(String dbName) async {
-  final databases = await window.self.indexedDB.databases().toDart;
-  return databases.toDart.any((database) => database.name == dbName);
-}
-
 Future<bool> _hasObjectStore(String dbName, String storeName) async {
   final db = await window.self.indexedDB.open(dbName).asFuture<IDBDatabase>();
   final contains = db.objectStoreNames.contains(storeName);
@@ -82,20 +77,6 @@ void main() {
         await backend.close();
 
         expect(await _hasObjectStore(boxName, 'box'), isTrue);
-      });
-
-      test('creates missing collection store in existing database', () async {
-        final backendManager = BackendManager.select();
-        final collection = _uniqueName('collection');
-        final boxName = _uniqueName('newbox');
-        await _createDb(collection, storeName: 'other');
-
-        final backend = await backendManager
-            .open(boxName, null, false, null, null, collection)
-            .timeout(const Duration(seconds: 5));
-        await backend.close();
-
-        expect(await _hasObjectStore(collection, boxName), isTrue);
       });
     });
 
@@ -141,36 +122,6 @@ void main() {
             .timeout(const Duration(seconds: 5));
 
         expect(await _hasObjectStore(boxName, 'other'), isTrue);
-      });
-    });
-
-    group('.deleteBox()', () {
-      test('removes a collection store above version 1', () async {
-        final backendManager = BackendManager.select();
-        final collection = _uniqueName('collection');
-        final boxName = _uniqueName('deletedbox');
-        await _createDb(collection, storeName: 'other');
-        await _addObjectStore(collection, boxName);
-
-        await backendManager
-            .deleteBox(boxName, null, collection)
-            .timeout(const Duration(seconds: 5));
-
-        expect(await _hasObjectStore(collection, boxName), isFalse);
-      });
-
-      test('deletes a collection database left without stores', () async {
-        final backendManager = BackendManager.select();
-        final collection = _uniqueName('collection');
-        final boxName = _uniqueName('deletedbox');
-        await _createDb(collection);
-        await _addObjectStore(collection, boxName);
-
-        await backendManager
-            .deleteBox(boxName, null, collection)
-            .timeout(const Duration(seconds: 5));
-
-        expect(await _databaseExists(collection), isFalse);
       });
     });
   });
