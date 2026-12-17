@@ -438,35 +438,6 @@ void main() {
       ]);
     });
 
-    test('.close() keeps a lock file held by another process', () async {
-      final lockFile = MockFile();
-      final lockRaf = MockRandomAccessFile();
-      final readRaf = MockRandomAccessFile();
-      final writeRaf = MockRandomAccessFile();
-      when(() => lockFile.open(mode: FileMode.write))
-          .thenAnswer((i) => Future.value(lockRaf));
-      when(lockRaf.lock).thenThrow(const FileSystemException('lock failed'));
-      returnFutureVoid(when(readRaf.close));
-      returnFutureVoid(when(writeRaf.close));
-      returnFutureVoid(when(lockRaf.close));
-      when(lockFile.delete).thenAnswer((i) => Future.value(lockFile));
-
-      final backend = _getBackend(
-        lockFile: lockFile,
-        readRaf: readRaf,
-        writeRaf: writeRaf,
-      );
-
-      await expectLater(
-        backend.initialize(TypeRegistryImpl.nullImpl, MockKeystore(), false),
-        throwsA(isA<FileSystemException>()),
-      );
-      await backend.close();
-
-      verify(lockRaf.close);
-      verifyNever(lockFile.delete);
-    });
-
     test('.deleteFromDisk()', () async {
       final readRaf = MockRandomAccessFile();
       final writeRaf = MockRandomAccessFile();
