@@ -254,12 +254,11 @@ class Keystore<E> {
         }
       }
       if (!isOverride) {
-        final deletedFrame = _store.delete(key);
-        final deletedValue = deletedFrame?.value;
+        final deletedValue = _store.delete(key)?.value;
         if (deletedValue is HiveObjectMixin) {
           deletedValue.dispose();
         }
-        _notifier.notify(Frame.deleted(key), deletedValue: deletedFrame?.value);
+        _notifier.notify(Frame.deleted(key), deletedValue: deletedValue);
       }
     }
   }
