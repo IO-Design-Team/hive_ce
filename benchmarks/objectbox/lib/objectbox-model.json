@@ -4,93 +4,93 @@
   "_note3": "If you have VCS merge conflicts, you must resolve them according to ObjectBox docs.",
   "entities": [
     {
-      "id": "1:1002478578580183925",
-      "lastPropertyId": "11:7681206406248680218",
-      "name": "TestEntity",
-      "properties": [
-        {
-          "id": "1:678069796096602493",
-          "name": "id",
-          "type": 6,
-          "flags": 1
-        },
-        {
-          "id": "2:5608744950144232934",
-          "name": "testModelFieldZero",
-          "indexId": "1:3911818206991584819",
-          "type": 6,
-          "flags": 8
-        },
-        {
-          "id": "3:7953678736919425945",
-          "name": "testModelFieldOne",
-          "type": 6
-        },
-        {
-          "id": "4:3383247942538653199",
-          "name": "testModelFieldTwo",
-          "type": 6
-        },
-        {
-          "id": "5:7472714534778496263",
-          "name": "testModelFieldThree",
-          "type": 6
-        },
-        {
-          "id": "6:6692606104108330655",
-          "name": "testModelFieldFour",
-          "type": 6
-        },
-        {
-          "id": "7:3623808009601538474",
-          "name": "testModelFieldFive",
-          "type": 6
-        },
-        {
-          "id": "8:2386521320007171043",
-          "name": "testModelFieldSix",
-          "type": 6
-        },
-        {
-          "id": "9:653954168985968489",
-          "name": "testModelFieldSeven",
-          "type": 6
-        },
-        {
-          "id": "10:1281407540041048178",
-          "name": "testModelFieldEight",
-          "type": 6
-        },
-        {
-          "id": "11:7681206406248680218",
-          "name": "testModelFieldNine",
-          "type": 6
-        }
-      ],
-      "relations": []
-    },
-    {
-      "id": "2:3805560724566669225",
-      "lastPropertyId": "2:7428336438789601103",
+      "id": "1:3051505239015618221",
+      "lastPropertyId": "2:5746502873098100636",
       "name": "LargeValueEntity",
       "properties": [
         {
-          "id": "1:4404693597446585202",
+          "id": "1:340081327231194483",
           "name": "id",
           "type": 6,
           "flags": 1
         },
         {
-          "id": "2:7428336438789601103",
+          "id": "2:5746502873098100636",
           "name": "value",
           "type": 23
         }
       ],
       "relations": []
+    },
+    {
+      "id": "2:5499719242815965776",
+      "lastPropertyId": "11:5300050015162539684",
+      "name": "TestEntity",
+      "properties": [
+        {
+          "id": "1:329736882236027924",
+          "name": "obxId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:2930937579072342080",
+          "name": "key",
+          "indexId": "1:355945647611793407",
+          "type": 9,
+          "flags": 34848
+        },
+        {
+          "id": "3:2483313986952718675",
+          "name": "sequence",
+          "type": 6
+        },
+        {
+          "id": "4:7256464135019843331",
+          "name": "name",
+          "type": 9
+        },
+        {
+          "id": "5:3715920885234679386",
+          "name": "email",
+          "type": 9
+        },
+        {
+          "id": "6:6563507751090060638",
+          "name": "bio",
+          "type": 9
+        },
+        {
+          "id": "7:2901490787049976159",
+          "name": "score",
+          "type": 8
+        },
+        {
+          "id": "8:587730450056585748",
+          "name": "active",
+          "type": 1
+        },
+        {
+          "id": "9:2143267541438210549",
+          "name": "createdAt",
+          "type": 10
+        },
+        {
+          "id": "10:7827409608687895591",
+          "name": "tags",
+          "type": 30
+        },
+        {
+          "id": "11:5300050015162539684",
+          "name": "metadataJson",
+          "type": 9
+        }
+      ],
+      "relations": []
     }
   ],
-  "lastEntityId": "2:3805560724566669225",
-  "lastIndexId": "1:3911818206991584819",
+  "lastEntityId": "2:5499719242815965776",
+  "lastIndexId": "1:355945647611793407",
   "lastRelationId": "0:0",
   "lastSequenceId": "0:0",
   "modelVersion": 5,

@@ -83,8 +83,18 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
     returnCode.writeln(';');
 
+    // Even with no fields to assign, serialized data may still contain legacy
+    // fields (e.g. from removed or ignored fields). Drain them so subsequent
+    // reads in the same stream are not corrupted.
     if (fieldIndices.isEmpty) {
-      return 'reader.readByte();\n$returnCode';
+      return '''
+    final numOfFields = reader.readByte();
+    for (var i = 0; i < numOfFields; i++) {
+      reader
+        ..readByte()
+        ..read();
+    }
+    $returnCode''';
     }
 
     final sorted = fieldIndices.toList()..sort();

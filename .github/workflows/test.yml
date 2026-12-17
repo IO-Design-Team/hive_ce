@@ -151,11 +151,19 @@ jobs:
           - beta
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - id: flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.flutter-channel }}
           cache: true
-          pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          pub-cache: false
+      - uses: actions/cache@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - name: Check and test hive_flutter
         if: needs.changes.outputs.hive_flutter == 'true'
         working-directory: hive_flutter
@@ -268,11 +276,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - id: flutter
+        uses: subosito/flutter-action@v2
         if: needs.changes.outputs.hive_flutter == 'true'
         with:
           cache: true
-          pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-codegen-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          pub-cache: false
+      - uses: actions/cache@v5
+        if: needs.changes.outputs.hive_flutter == 'true'
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-codegen-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-codegen-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - uses: dart-lang/setup-dart@v1
         if: needs.changes.outputs.hive_flutter != 'true'
       - uses: actions/cache/restore@v5
@@ -341,7 +358,7 @@ jobs:
   integration-test-hive_flutter:
     needs: changes
     if: needs.changes.outputs.integration_flutter == 'true'
-    timeout-minutes: 25
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -349,12 +366,16 @@ jobs:
           - platform: android
             os: ubuntu-latest
             device: emulator-5554
-          - platform: apple
-            os: macos-latest
-            device: macos
+          - platform: ios
+            # Avoid iOS 26 simulator boot regression (CoreLocationMigrator ~4m) on macos-26-arm64.
+            os: macos-15
+            device: ios
           - platform: linux
             os: ubuntu-latest
             device: linux
+          - platform: macos
+            os: macos-latest
+            device: macos
           - platform: windows
             os: windows-latest
             device: windows
@@ -364,26 +385,336 @@ jobs:
         working-directory: hive_flutter/example
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
+      - name: Start iOS simulator
+        if: matrix.platform == 'ios'
+        run: |
+          cat <<'EOF' > /tmp/boot_ios_sim.py
+          import json
+          import os
+          import plistlib
+          import subprocess
+          import sys
+          import tempfile
+          import time
+          import traceback
+
+          START = time.monotonic()
+
+          def log(msg):
+              print(f"[{time.monotonic() - START:6.2f}s] {msg}", flush=True)
+
+          DISABLED_LABELS = [
+              "com.apple.ClipServices.clipserviced",
+              "com.apple.FamilyControlsAgent",
+              "com.apple.GameController.gamecontrollerd",
+              "com.apple.MapKit.SnapshotService",
+              "com.apple.Maps.geocorrectiond",
+              "com.apple.Maps.mapspushd",
+              "com.apple.Maps.mapssyncd",
+              "com.apple.PosterBoard",
+              "com.apple.RemoteManagementAgent",
+              "com.apple.Safari.History",
+              "com.apple.Safari.SafeBrowsing.Service",
+              "com.apple.Safari.passwordbreachd",
+              "com.apple.SafariBookmarksSyncAgent",
+              "com.apple.ScreenTimeAgent",
+              "com.apple.ScreenTimeSettingsAgent",
+              "com.apple.SecureBackupDaemon",
+              "com.apple.StatusKitAgent",
+              "com.apple.TrustedPeersHelper",
+              "com.apple.UsageTrackingAgent",
+              "com.apple.WebBookmarks.webbookmarksd",
+              "com.apple.accessibility.axassetsd",
+              "com.apple.activityawardsd",
+              "com.apple.activitysharingd",
+              "com.apple.akd",
+              "com.apple.amsaccountsd",
+              "com.apple.amsengagementd",
+              "com.apple.amsondevicestoraged",
+              "com.apple.announced",
+              "com.apple.ap.adprivacyd",
+              "com.apple.ap.promotedcontentd",
+              "com.apple.appleaccountd",
+              "com.apple.appleaccounttransparencyd",
+              "com.apple.appleidsetupd",
+              "com.apple.appstorecomponentsd",
+              "com.apple.appstored",
+              "com.apple.apsd",
+              "com.apple.askpermissiond",
+              "com.apple.asktod",
+              "com.apple.assetsd",
+              "com.apple.assetsd.nebulad",
+              "com.apple.assetsubscriptiond",
+              "com.apple.assistant_cdmd",
+              "com.apple.assistant_service",
+              "com.apple.avatarsd",
+              "com.apple.bird",
+              "com.apple.businessservicesd",
+              "com.apple.calaccessd",
+              "com.apple.carkitd",
+              "com.apple.cdpd",
+              "com.apple.chronod",
+              "com.apple.ckdiscretionaryd",
+              "com.apple.cloudd",
+              "com.apple.cloudphotod",
+              "com.apple.cloudsettingssyncagent",
+              "com.apple.communicationtrustd",
+              "com.apple.companiond",
+              "com.apple.contacts.postersyncd",
+              "com.apple.contactsd",
+              "com.apple.coreidvd",
+              "com.apple.corespeechd",
+              "com.apple.corespotlightservice",
+              "com.apple.countryd",
+              "com.apple.dataaccess.dataaccessd",
+              "com.apple.deviceaccessd",
+              "com.apple.devicecheckd",
+              "com.apple.diagnosticextensionsd",
+              "com.apple.email.maild",
+              "com.apple.exchangesyncd",
+              "com.apple.facetimemessagestored",
+              "com.apple.familycircled",
+              "com.apple.familynotification",
+              "com.apple.feedbackd",
+              "com.apple.financed",
+              "com.apple.findmy.findmylocated",
+              "com.apple.finhealthd",
+              "com.apple.fitcore",
+              "com.apple.fitcore.session",
+              "com.apple.fitnesscoachingd",
+              "com.apple.fitnessintelligenced",
+              "com.apple.followupd",
+              "com.apple.gamesaved",
+              "com.apple.generativeexperiencesd",
+              "com.apple.geoanalyticsd",
+              "com.apple.healthappd",
+              "com.apple.healthcontentd",
+              "com.apple.healthd",
+              "com.apple.healtheventsd",
+              "com.apple.healthrecordsd",
+              "com.apple.homed",
+              "com.apple.homeeventsd",
+              "com.apple.icloudmailagent",
+              "com.apple.icloudsubscriptionoptimizerd",
+              "com.apple.identityservicesd",
+              "com.apple.ids_simd",
+              "com.apple.imautomatichistorydeletionagent",
+              "com.apple.imcore.imtransferagent",
+              "com.apple.imdpersistence.IMDPersistenceAgent",
+              "com.apple.ind",
+              "com.apple.intelligencecontextd",
+              "com.apple.intelligenceflowd",
+              "com.apple.intelligenceplatformd",
+              "com.apple.intelligencetasksd",
+              "com.apple.itunescloudd",
+              "com.apple.itunesstored",
+              "com.apple.jetpackassetd",
+              "com.apple.knowledgeconstructiond",
+              "com.apple.linkd",
+              "com.apple.liveactivitiesd",
+              "com.apple.managedassetsd",
+              "com.apple.managedconfiguration.passcodenagd",
+              "com.apple.maps.destinationd",
+              "com.apple.mediaanalysisd",
+              "com.apple.mediaanalysisd.service",
+              "com.apple.medialibraryd",
+              "com.apple.mediastream.mstreamd",
+              "com.apple.merchantd",
+              "com.apple.mlhostd",
+              "com.apple.mlruntimed",
+              "com.apple.mobileassetd",
+              "com.apple.modelcatalogd",
+              "com.apple.modelmanagerd",
+              "com.apple.musicd",
+              "com.apple.naturallanguaged",
+              "com.apple.navd",
+              "com.apple.newsd",
+              "com.apple.parsec-fbf",
+              "com.apple.parsecd",
+              "com.apple.passd",
+              "com.apple.peopled",
+              "com.apple.photoanalysisd",
+              "com.apple.photosface",
+              "com.apple.proactiveeventtrackerd",
+              "com.apple.protectedcloudstorage.protectedcloudkeysyncing",
+              "com.apple.purplebuddy.budd",
+              "com.apple.rapportd",
+              "com.apple.remindd",
+              "com.apple.remotemanagementd",
+              "com.apple.replicatord",
+              "com.apple.rtcreportingd",
+              "com.apple.safarifetcherd",
+              "com.apple.searchd",
+              "com.apple.searchtoold",
+              "com.apple.securityuploadd",
+              "com.apple.siri.acousticsignature",
+              "com.apple.siri.context.service",
+              "com.apple.siriactionsd",
+              "com.apple.siriinferenced",
+              "com.apple.siriknowledged",
+              "com.apple.sirittsd",
+              "com.apple.sociallayerd",
+              "com.apple.sosd",
+              "com.apple.speechmodeltrainingd",
+              "com.apple.spotlightknowledged",
+              "com.apple.spotlightknowledged.updater",
+              "com.apple.stickersd",
+              "com.apple.storagedatad",
+              "com.apple.storekitd",
+              "com.apple.suggestd",
+              "com.apple.swcd",
+              "com.apple.syncdefaultsd",
+              "com.apple.telephonyutilities.callservicesd",
+              "com.apple.textunderstandingd",
+              "com.apple.tipsd",
+              "com.apple.triald",
+              "com.apple.tvremoted",
+              "com.apple.videosubscriptionsd",
+              "com.apple.voicebankingd",
+              "com.apple.voiced",
+              "com.apple.wcd",
+              "com.apple.weatherd",
+              "com.apple.webkit.adattributiond",
+              "com.apple.webkit.webpushd",
+              "com.apple.webprivacyd",
+          ]
+
+          def atomic_write_text(path, content):
+              parent = os.path.dirname(path) or "."
+              fd, tmp_path = tempfile.mkstemp(dir=parent)
+              try:
+                  with os.fdopen(fd, "w", encoding="utf-8") as f:
+                      f.write(content)
+                  os.replace(tmp_path, path)
+              finally:
+                  if os.path.exists(tmp_path):
+                      os.unlink(tmp_path)
+
+          def write_disabled_plist(udid):
+              disabled_dir = f"/private/var/tmp/com.apple.CoreSimulator.SimDevice.{udid}"
+              disabled_path = os.path.join(disabled_dir, "disabled.plist")
+              os.makedirs(disabled_dir, mode=0o700, exist_ok=True)
+              os.chmod(disabled_dir, 0o700)
+              entries = {}
+              if os.path.exists(disabled_path):
+                  with open(disabled_path, "rb") as f:
+                      entries = plistlib.load(f)
+              for label in DISABLED_LABELS:
+                  entries[label] = True
+              fd, tmp_path = tempfile.mkstemp(prefix="disabled.plist.", dir=disabled_dir)
+              try:
+                  with os.fdopen(fd, "wb") as f:
+                      plistlib.dump(entries, f, fmt=plistlib.FMT_XML, sort_keys=True)
+                  os.chmod(tmp_path, 0o644)
+                  os.replace(tmp_path, disabled_path)
+              finally:
+                  if os.path.exists(tmp_path):
+                      os.unlink(tmp_path)
+
+          status = 1
+          try:
+              log("Listing available simulators...")
+              res = subprocess.run(
+                  ["xcrun", "simctl", "list", "devices", "available", "-j"],
+                  capture_output=True,
+                  text=True,
+                  check=True,
+              )
+              data = json.loads(res.stdout)
+              devices_by_runtime = data.get("devices", {})
+              ios18 = [
+                  dev
+                  for key, devs in devices_by_runtime.items()
+                  if "iOS-18" in key
+                  for dev in devs
+              ]
+              pool = ios18 if ios18 else [dev for devs in devices_by_runtime.values() for dev in devs]
+              iphones = [dev for dev in pool if dev.get("name", "").startswith("iPhone")]
+              preferred = [
+                  dev
+                  for dev in iphones
+                  if "SE" in dev["name"] or dev["name"].endswith("e")
+              ]
+              candidates = preferred + iphones
+              if not candidates:
+                  raise RuntimeError("No available iPhone simulator found")
+              target = candidates[0]
+              udid = target["udid"]
+              name = target["name"]
+              log(f"Selected iOS simulator: {name} ({udid})")
+
+              write_disabled_plist(udid)
+              log(f"Wrote {len(DISABLED_LABELS)} disabled launchd overrides")
+
+              log(f"Booting {name} ({udid})...")
+              subprocess.run(["xcrun", "simctl", "boot", udid], check=False)
+              subprocess.run(["xcrun", "simctl", "bootstatus", udid, "-b"], check=True)
+              log("Simulator bootstatus completed")
+
+              disabled_out = subprocess.run(
+                  ["xcrun", "simctl", "spawn", udid, "launchctl", "print-disabled", "system"],
+                  capture_output=True,
+                  text=True,
+                  check=False,
+              )
+              disabled_count = sum(
+                  1 for line in disabled_out.stdout.splitlines() if "=> disabled" in line
+              )
+              log(f"Active launchd disabled entries in simulator: {disabled_count}")
+
+              atomic_write_text("/tmp/sim-boot.udid", udid)
+              status = 0
+          except Exception:
+              traceback.print_exc()
+              status = 1
+          finally:
+              atomic_write_text("/tmp/sim-boot.status", str(status))
+          EOF
+          nohup python3 /tmp/boot_ios_sim.py </dev/null >/tmp/sim-boot.log 2>&1 &
+          echo $! > /tmp/sim-boot.pid
+          echo "Started background iOS simulator boot (PID $(cat /tmp/sim-boot.pid))"
+      - id: flutter
+        uses: subosito/flutter-action@v2
         with:
           # Work around flutter/flutter#181771 (iOS simulator VM service discovery
           # race in Flutter 3.50 stable), fixed by flutter/flutter#193142 in 3.51+.
-          channel: ${{ matrix.platform == 'apple' && 'beta' || 'stable' }}
+          # Both macos and ios use beta to share a single macOS Flutter SDK cache
+          # entry within the repository cache quota.
+          channel: ${{ (matrix.platform == 'ios' || matrix.platform == 'macos') && 'beta' || 'stable' }}
           cache: true
-          pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-integration-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-      - name: Start iOS simulator
-        if: matrix.platform == 'apple'
+          pub-cache: false
+      - uses: actions/cache@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-integration-${{ hashFiles('hive/pubspec.yaml', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_generator/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-integration-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+      - name: Restore Xcode cache
+        id: xcode-cache
+        if: matrix.platform == 'ios'
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            hive_flutter/example/build/ios/Debug-iphonesimulator
+            hive_flutter/example/build/ios/SourcePackages
+          key: xcode-ios-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/ios/Runner.xcodeproj/project.pbxproj', 'hive_flutter/example/ios/Runner/AppDelegate.swift', 'hive_flutter/example/ios/Runner/Info.plist', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/pubspec.yaml') }}
+          restore-keys: |
+            xcode-ios-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-
+      - name: Configure Flutter platforms
+        if: matrix.platform == 'ios' || matrix.platform == 'macos'
         run: |
-          xcrun simctl shutdown all || true
-          udid=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          test -n "$udid" && test "$udid" != "null"
-          xcrun simctl boot "$udid" || true
-          echo "IOS_DEVICE=$udid" >> "$GITHUB_ENV"
+          if [[ "${{ matrix.platform }}" == "ios" ]]; then
+            flutter config --no-enable-android --no-enable-web --no-enable-macos-desktop --no-enable-linux-desktop --no-enable-windows-desktop
+          else
+            flutter config --no-enable-android --no-enable-web --no-enable-ios --no-enable-linux-desktop --no-enable-windows-desktop
+          fi
       - name: Install dependencies
         run: flutter pub get
-      - name: Precache iOS artifacts
-        if: matrix.platform == 'apple'
-        run: flutter precache --ios
+      - name: Precache Apple artifacts
+        if: (matrix.platform == 'ios' || matrix.platform == 'macos') && steps.flutter.outputs.CACHE-HIT != 'true'
+        run: flutter precache --ios --macos
       - name: Set up Linux
         if: matrix.platform == 'linux'
         run: |
@@ -418,20 +749,52 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
-      - name: Run tests (${{ matrix.device }})
-        if: matrix.platform != 'android'
-        run: flutter test integration_test -d ${{ matrix.device }}
       - name: Wait for iOS simulator
-        if: matrix.platform == 'apple'
-        run: xcrun simctl bootstatus "$IOS_DEVICE" -b
+        if: matrix.platform == 'ios'
+        run: |
+          pid=$(cat /tmp/sim-boot.pid)
+          deadline=$((SECONDS + 360))
+          while kill -0 "$pid" 2>/dev/null; do
+            if (( SECONDS >= deadline )); then
+              echo "::error::Timed out waiting for iOS simulator boot after 360s"
+              kill "$pid" 2>/dev/null || true
+              cat /tmp/sim-boot.log || true
+              exit 1
+            fi
+            sleep 0.5
+          done
+          cat /tmp/sim-boot.log || true
+          test -f /tmp/sim-boot.status
+          status=$(cat /tmp/sim-boot.status)
+          test "$status" = "0"
+          udid=$(cat /tmp/sim-boot.udid)
+          test -n "$udid"
+          echo "IOS_DEVICE=$udid" >> "$GITHUB_ENV"
+      - name: Run tests (${{ matrix.device }})
+        if: matrix.platform != 'android' && matrix.platform != 'ios'
+        env:
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
+        run: flutter test integration_test -d ${{ matrix.device }} --no-pub --no-uninstall
       - name: Run tests (iOS)
-        if: matrix.platform == 'apple'
+        if: matrix.platform == 'ios'
+        env:
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
         run: |
           python3 - <<'EOF'
           import os, queue, signal, subprocess, sys, threading, time
 
-          cmd = ["flutter", "test", "integration_test", "-d", os.environ["IOS_DEVICE"]]
-          build_timeout = 600
+          cmd = [
+              "flutter",
+              "test",
+              "integration_test",
+              "-d",
+              os.environ["IOS_DEVICE"],
+              "--no-pub",
+              "--no-uninstall",
+          ]
+          build_timeout = 420
           post_build_timeout = 180
 
           def kill_proc(proc):
@@ -518,6 +881,23 @@ jobs:
               rc = run_once()
           sys.exit(rc)
           EOF
+      - name: Prune Xcode cache
+        if: matrix.platform == 'ios' && steps.xcode-cache.outputs.cache-hit != 'true'
+        run: |
+          rm -rf ~/Library/Developer/Xcode/DerivedData/*/Index.noindex \
+                 ~/Library/Developer/Xcode/DerivedData/*/Logs \
+                 ~/Library/Developer/Xcode/DerivedData/*/Build/Intermediates.noindex/XCBuildData/*.db-shm \
+                 ~/Library/Developer/Xcode/DerivedData/*/Build/Intermediates.noindex/XCBuildData/*.db-wal \
+                 build/ios/Debug-iphonesimulator/*.dSYM
+      - name: Save Xcode cache
+        if: matrix.platform == 'ios' && steps.xcode-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData
+            hive_flutter/example/build/ios/Debug-iphonesimulator
+            hive_flutter/example/build/ios/SourcePackages
+          key: ${{ steps.xcode-cache.outputs.cache-primary-key }}
       - name: Run tests (Android)
         if: matrix.platform == 'android'
         uses: reactivecircus/android-emulator-runner@v2
@@ -528,7 +908,7 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           working-directory: hive_flutter/example
-          script: flutter test integration_test -d ${{ matrix.device }}
+          script: flutter test integration_test -d ${{ matrix.device }} --no-pub --no-uninstall
 
   ci:
     name: CI

@@ -29,22 +29,26 @@ class BenchmarkDatabase<Value, Row> {
 }
 
 @immutable
-class StandardDatabase extends BenchmarkDatabase<TestModel, Object?> {
-  final FutureOr<void> Function(TestModel value) add;
+class RecordDatabase extends BenchmarkDatabase<TestModel, Object?> {
+  final FutureOr<void> Function(TestModel value) put;
+  final FutureOr<TestModel?> Function(String key) get;
 
   /// Reads keys for lazy boxes and values for other databases.
   final FutureOr<List<Object?>> Function() readAfterOpen;
-  final FutureOr<List<Object?>> Function(int min, int max) query;
+  final FutureOr<void> Function(List<String> keys)? deleteAll;
+  final FutureOr<void> Function()? compact;
 
-  const StandardDatabase({
-    required this.add,
+  const RecordDatabase({
+    required this.put,
+    required this.get,
     required this.readAfterOpen,
-    required this.query,
-    required super.addAll,
+    this.deleteAll,
+    this.compact,
+    required FutureOr<void> Function(List<TestModel> values) putAll,
     super.flush,
     required super.readAll,
     required super.close,
-  });
+  }) : super(addAll: putAll);
 }
 
 typedef OpenLargeDatabase =
@@ -70,19 +74,22 @@ OpenLargeDatabase largeDatabase<Handle>({
 @immutable
 class Target {
   final String name;
-
-  /// File or directory for the standard fixture and its on-disk size.
-  final String path;
-
   final FutureOr<void> Function()? initialize;
   final FutureOr<void> Function()? close;
-  final Future<StandardDatabase> Function() open;
+  final Future<RecordDatabase> Function(
+    String directory, {
+    bool disableAutoCompaction,
+  })
+  open;
+  final Future<RecordDatabase> Function(String directory)? openEncrypted;
+  final bool supportsCompaction;
   final OpenLargeDatabase openLarge;
 
   const Target._(
     this.name,
-    this.path,
     this.open,
+    this.openEncrypted,
+    this.supportsCompaction,
     this.openLarge, {
     this.initialize,
     this.close,
@@ -93,8 +100,9 @@ class Target {
     FutureOr<void> Function()? close,
   }) => Target._(
     name,
-    path,
     open,
+    openEncrypted,
+    supportsCompaction,
     openLarge,
     initialize: initialize ?? this.initialize,
     close: close ?? this.close,
@@ -102,36 +110,49 @@ class Target {
 
   static Target create<Handle>({
     required String name,
-    required String path,
     required OpenLargeDatabase openLarge,
     FutureOr<void> Function()? initialize,
     FutureOr<void> Function()? closeEngine,
-    required FutureOr<Handle> Function() open,
-    required FutureOr<void> Function(Handle db, TestModel value) add,
-    required FutureOr<void> Function(Handle db, List<TestModel> values) addAll,
+    required FutureOr<Handle> Function(
+      String directory, {
+      bool disableAutoCompaction,
+    })
+    open,
+    FutureOr<Handle> Function(String directory)? openEncrypted,
+    required FutureOr<void> Function(Handle db, TestModel value) put,
+    required FutureOr<void> Function(Handle db, List<TestModel> values) putAll,
     FutureOr<void> Function(Handle db)? flush,
+    required FutureOr<TestModel?> Function(Handle db, String key) get,
     required FutureOr<List<Object?>> Function(Handle db) readAll,
     FutureOr<List<Object?>> Function(Handle db)? readKeys,
-    required FutureOr<List<Object?>> Function(Handle db, int min, int max)
-    query,
+    FutureOr<void> Function(Handle db, List<String> keys)? deleteAll,
+    FutureOr<void> Function(Handle db)? compact,
     required FutureOr<void> Function(Handle db) close,
-  }) => Target._(
-    name,
-    path,
-    () async {
-      final db = await open();
-      return StandardDatabase(
-        add: (value) => add(db, value),
-        addAll: (values) => addAll(db, values),
-        flush: flush == null ? null : () => flush(db),
-        readAll: () => readAll(db),
-        readAfterOpen: () => (readKeys ?? readAll)(db),
-        query: (min, max) => query(db, min, max),
-        close: () => close(db),
-      );
-    },
-    openLarge,
-    initialize: initialize,
-    close: closeEngine,
-  );
+  }) {
+    RecordDatabase wrap(Handle db) => RecordDatabase(
+      put: (value) => put(db, value),
+      putAll: (values) => putAll(db, values),
+      flush: flush == null ? null : () => flush(db),
+      get: (key) => get(db, key),
+      readAll: () => readAll(db),
+      readAfterOpen: () => (readKeys ?? readAll)(db),
+      deleteAll: deleteAll == null ? null : (keys) => deleteAll(db, keys),
+      compact: compact == null ? null : () => compact(db),
+      close: () => close(db),
+    );
+
+    return Target._(
+      name,
+      (directory, {disableAutoCompaction = false}) async => wrap(
+        await open(directory, disableAutoCompaction: disableAutoCompaction),
+      ),
+      openEncrypted == null
+          ? null
+          : (directory) async => wrap(await openEncrypted(directory)),
+      compact != null && deleteAll != null,
+      openLarge,
+      initialize: initialize,
+      close: closeEngine,
+    );
+  }
 }

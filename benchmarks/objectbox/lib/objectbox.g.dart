@@ -19,76 +19,21 @@ export 'package:objectbox/objectbox.dart'; // so that callers only have to impor
 
 final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
-    id: const obx_int.IdUid(1, 1002478578580183925),
-    name: 'TestEntity',
-    lastPropertyId: const obx_int.IdUid(11, 7681206406248680218),
+    id: const obx_int.IdUid(1, 3051505239015618221),
+    name: 'LargeValueEntity',
+    lastPropertyId: const obx_int.IdUid(2, 5746502873098100636),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
-        id: const obx_int.IdUid(1, 678069796096602493),
+        id: const obx_int.IdUid(1, 340081327231194483),
         name: 'id',
         type: 6,
         flags: 1,
       ),
       obx_int.ModelProperty(
-        id: const obx_int.IdUid(2, 5608744950144232934),
-        name: 'testModelFieldZero',
-        type: 6,
-        flags: 8,
-        indexId: const obx_int.IdUid(1, 3911818206991584819),
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(3, 7953678736919425945),
-        name: 'testModelFieldOne',
-        type: 6,
-        flags: 0,
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(4, 3383247942538653199),
-        name: 'testModelFieldTwo',
-        type: 6,
-        flags: 0,
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(5, 7472714534778496263),
-        name: 'testModelFieldThree',
-        type: 6,
-        flags: 0,
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(6, 6692606104108330655),
-        name: 'testModelFieldFour',
-        type: 6,
-        flags: 0,
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(7, 3623808009601538474),
-        name: 'testModelFieldFive',
-        type: 6,
-        flags: 0,
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(8, 2386521320007171043),
-        name: 'testModelFieldSix',
-        type: 6,
-        flags: 0,
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(9, 653954168985968489),
-        name: 'testModelFieldSeven',
-        type: 6,
-        flags: 0,
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(10, 1281407540041048178),
-        name: 'testModelFieldEight',
-        type: 6,
-        flags: 0,
-      ),
-      obx_int.ModelProperty(
-        id: const obx_int.IdUid(11, 7681206406248680218),
-        name: 'testModelFieldNine',
-        type: 6,
+        id: const obx_int.IdUid(2, 5746502873098100636),
+        name: 'value',
+        type: 23,
         flags: 0,
       ),
     ],
@@ -96,21 +41,76 @@ final _entities = <obx_int.ModelEntity>[
     backlinks: <obx_int.ModelBacklink>[],
   ),
   obx_int.ModelEntity(
-    id: const obx_int.IdUid(2, 3805560724566669225),
-    name: 'LargeValueEntity',
-    lastPropertyId: const obx_int.IdUid(2, 7428336438789601103),
+    id: const obx_int.IdUid(2, 5499719242815965776),
+    name: 'TestEntity',
+    lastPropertyId: const obx_int.IdUid(11, 5300050015162539684),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
-        id: const obx_int.IdUid(1, 4404693597446585202),
-        name: 'id',
+        id: const obx_int.IdUid(1, 329736882236027924),
+        name: 'obxId',
         type: 6,
         flags: 1,
       ),
       obx_int.ModelProperty(
-        id: const obx_int.IdUid(2, 7428336438789601103),
-        name: 'value',
-        type: 23,
+        id: const obx_int.IdUid(2, 2930937579072342080),
+        name: 'key',
+        type: 9,
+        flags: 34848,
+        indexId: const obx_int.IdUid(1, 355945647611793407),
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(3, 2483313986952718675),
+        name: 'sequence',
+        type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(4, 7256464135019843331),
+        name: 'name',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 3715920885234679386),
+        name: 'email',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(6, 6563507751090060638),
+        name: 'bio',
+        type: 9,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(7, 2901490787049976159),
+        name: 'score',
+        type: 8,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(8, 587730450056585748),
+        name: 'active',
+        type: 1,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(9, 2143267541438210549),
+        name: 'createdAt',
+        type: 10,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(10, 7827409608687895591),
+        name: 'tags',
+        type: 30,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(11, 5300050015162539684),
+        name: 'metadataJson',
+        type: 9,
         flags: 0,
       ),
     ],
@@ -161,8 +161,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
     // Typically, this is done with `dart run build_runner build`.
     generatorVersion: obx_int.GeneratorVersion.v2025_12_16,
     entities: _entities,
-    lastEntityId: const obx_int.IdUid(2, 3805560724566669225),
-    lastIndexId: const obx_int.IdUid(1, 3911818206991584819),
+    lastEntityId: const obx_int.IdUid(2, 5499719242815965776),
+    lastIndexId: const obx_int.IdUid(1, 355945647611793407),
     lastRelationId: const obx_int.IdUid(0, 0),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [],
@@ -175,111 +175,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
   );
 
   final bindings = <Type, obx_int.EntityDefinition>{
-    TestEntity: obx_int.EntityDefinition<TestEntity>(
-      model: _entities[0],
-      toOneRelations: (TestEntity object) => [],
-      toManyRelations: (TestEntity object) => {},
-      getId: (TestEntity object) => object.id,
-      setId: (TestEntity object, int id) {
-        object.id = id;
-      },
-      objectToFB: (TestEntity object, fb.Builder fbb) {
-        fbb.startTable(12);
-        fbb.addInt64(0, object.id);
-        fbb.addInt64(1, object.testModelFieldZero);
-        fbb.addInt64(2, object.testModelFieldOne);
-        fbb.addInt64(3, object.testModelFieldTwo);
-        fbb.addInt64(4, object.testModelFieldThree);
-        fbb.addInt64(5, object.testModelFieldFour);
-        fbb.addInt64(6, object.testModelFieldFive);
-        fbb.addInt64(7, object.testModelFieldSix);
-        fbb.addInt64(8, object.testModelFieldSeven);
-        fbb.addInt64(9, object.testModelFieldEight);
-        fbb.addInt64(10, object.testModelFieldNine);
-        fbb.finish(fbb.endTable());
-        return object.id;
-      },
-      objectFromFB: (obx.Store store, ByteData fbData) {
-        final buffer = fb.BufferContext(fbData);
-        final rootOffset = buffer.derefObject(0);
-        final testModelFieldZeroParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          6,
-          0,
-        );
-        final testModelFieldOneParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          8,
-          0,
-        );
-        final testModelFieldTwoParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          10,
-          0,
-        );
-        final testModelFieldThreeParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          12,
-          0,
-        );
-        final testModelFieldFourParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          14,
-          0,
-        );
-        final testModelFieldFiveParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          16,
-          0,
-        );
-        final testModelFieldSixParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          18,
-          0,
-        );
-        final testModelFieldSevenParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          20,
-          0,
-        );
-        final testModelFieldEightParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          22,
-          0,
-        );
-        final testModelFieldNineParam = const fb.Int64Reader().vTableGet(
-          buffer,
-          rootOffset,
-          24,
-          0,
-        );
-        final object = TestEntity(
-          testModelFieldZero: testModelFieldZeroParam,
-          testModelFieldOne: testModelFieldOneParam,
-          testModelFieldTwo: testModelFieldTwoParam,
-          testModelFieldThree: testModelFieldThreeParam,
-          testModelFieldFour: testModelFieldFourParam,
-          testModelFieldFive: testModelFieldFiveParam,
-          testModelFieldSix: testModelFieldSixParam,
-          testModelFieldSeven: testModelFieldSevenParam,
-          testModelFieldEight: testModelFieldEightParam,
-          testModelFieldNine: testModelFieldNineParam,
-        )..id = const fb.Int64Reader().vTableGet(buffer, rootOffset, 4, 0);
-
-        return object;
-      },
-    ),
     LargeValueEntity: obx_int.EntityDefinition<LargeValueEntity>(
-      model: _entities[1],
+      model: _entities[0],
       toOneRelations: (LargeValueEntity object) => [],
       toManyRelations: (LargeValueEntity object) => {},
       getId: (LargeValueEntity object) => object.id,
@@ -308,78 +205,169 @@ obx_int.ModelDefinition getObjectBoxModel() {
         return object;
       },
     ),
+    TestEntity: obx_int.EntityDefinition<TestEntity>(
+      model: _entities[1],
+      toOneRelations: (TestEntity object) => [],
+      toManyRelations: (TestEntity object) => {},
+      getId: (TestEntity object) => object.obxId,
+      setId: (TestEntity object, int id) {
+        object.obxId = id;
+      },
+      objectToFB: (TestEntity object, fb.Builder fbb) {
+        final keyOffset = fbb.writeString(object.key);
+        final nameOffset = fbb.writeString(object.name);
+        final emailOffset = fbb.writeString(object.email);
+        final bioOffset = fbb.writeString(object.bio);
+        final tagsOffset = fbb.writeList(
+          object.tags.map(fbb.writeString).toList(growable: false),
+        );
+        final metadataJsonOffset = fbb.writeString(object.metadataJson);
+        fbb.startTable(12);
+        fbb.addInt64(0, object.obxId);
+        fbb.addOffset(1, keyOffset);
+        fbb.addInt64(2, object.sequence);
+        fbb.addOffset(3, nameOffset);
+        fbb.addOffset(4, emailOffset);
+        fbb.addOffset(5, bioOffset);
+        fbb.addFloat64(6, object.score);
+        fbb.addBool(7, object.active);
+        fbb.addInt64(8, object.createdAt.millisecondsSinceEpoch);
+        fbb.addOffset(9, tagsOffset);
+        fbb.addOffset(10, metadataJsonOffset);
+        fbb.finish(fbb.endTable());
+        return object.obxId;
+      },
+      objectFromFB: (obx.Store store, ByteData fbData) {
+        final buffer = fb.BufferContext(fbData);
+        final rootOffset = buffer.derefObject(0);
+        final keyParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 6, '');
+        final sequenceParam = const fb.Int64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          8,
+          0,
+        );
+        final nameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 10, '');
+        final emailParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 12, '');
+        final bioParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 14, '');
+        final scoreParam = const fb.Float64Reader().vTableGet(
+          buffer,
+          rootOffset,
+          16,
+          0,
+        );
+        final activeParam = const fb.BoolReader().vTableGet(
+          buffer,
+          rootOffset,
+          18,
+          false,
+        );
+        final createdAtParam = DateTime.fromMillisecondsSinceEpoch(
+          const fb.Int64Reader().vTableGet(buffer, rootOffset, 20, 0),
+        );
+        final tagsParam = const fb.ListReader<String>(
+          fb.StringReader(asciiOptimization: true),
+          lazy: false,
+        ).vTableGet(buffer, rootOffset, 22, []);
+        final metadataJsonParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGet(buffer, rootOffset, 24, '');
+        final object = TestEntity(
+          key: keyParam,
+          sequence: sequenceParam,
+          name: nameParam,
+          email: emailParam,
+          bio: bioParam,
+          score: scoreParam,
+          active: activeParam,
+          createdAt: createdAtParam,
+          tags: tagsParam,
+          metadataJson: metadataJsonParam,
+        )..obxId = const fb.Int64Reader().vTableGet(buffer, rootOffset, 4, 0);
+
+        return object;
+      },
+    ),
   };
 
   return obx_int.ModelDefinition(model, bindings);
-}
-
-/// [TestEntity] entity fields to define ObjectBox queries.
-class TestEntity_ {
-  /// See [TestEntity.id].
-  static final id = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[0],
-  );
-
-  /// See [TestEntity.testModelFieldZero].
-  static final testModelFieldZero = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[1],
-  );
-
-  /// See [TestEntity.testModelFieldOne].
-  static final testModelFieldOne = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[2],
-  );
-
-  /// See [TestEntity.testModelFieldTwo].
-  static final testModelFieldTwo = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[3],
-  );
-
-  /// See [TestEntity.testModelFieldThree].
-  static final testModelFieldThree = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[4],
-  );
-
-  /// See [TestEntity.testModelFieldFour].
-  static final testModelFieldFour = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[5],
-  );
-
-  /// See [TestEntity.testModelFieldFive].
-  static final testModelFieldFive = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[6],
-  );
-
-  /// See [TestEntity.testModelFieldSix].
-  static final testModelFieldSix = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[7],
-  );
-
-  /// See [TestEntity.testModelFieldSeven].
-  static final testModelFieldSeven = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[8],
-  );
-
-  /// See [TestEntity.testModelFieldEight].
-  static final testModelFieldEight = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[9],
-  );
-
-  /// See [TestEntity.testModelFieldNine].
-  static final testModelFieldNine = obx.QueryIntegerProperty<TestEntity>(
-    _entities[0].properties[10],
-  );
 }
 
 /// [LargeValueEntity] entity fields to define ObjectBox queries.
 class LargeValueEntity_ {
   /// See [LargeValueEntity.id].
   static final id = obx.QueryIntegerProperty<LargeValueEntity>(
-    _entities[1].properties[0],
+    _entities[0].properties[0],
   );
 
   /// See [LargeValueEntity.value].
   static final value = obx.QueryByteVectorProperty<LargeValueEntity>(
+    _entities[0].properties[1],
+  );
+}
+
+/// [TestEntity] entity fields to define ObjectBox queries.
+class TestEntity_ {
+  /// See [TestEntity.obxId].
+  static final obxId = obx.QueryIntegerProperty<TestEntity>(
+    _entities[1].properties[0],
+  );
+
+  /// See [TestEntity.key].
+  static final key = obx.QueryStringProperty<TestEntity>(
     _entities[1].properties[1],
+  );
+
+  /// See [TestEntity.sequence].
+  static final sequence = obx.QueryIntegerProperty<TestEntity>(
+    _entities[1].properties[2],
+  );
+
+  /// See [TestEntity.name].
+  static final name = obx.QueryStringProperty<TestEntity>(
+    _entities[1].properties[3],
+  );
+
+  /// See [TestEntity.email].
+  static final email = obx.QueryStringProperty<TestEntity>(
+    _entities[1].properties[4],
+  );
+
+  /// See [TestEntity.bio].
+  static final bio = obx.QueryStringProperty<TestEntity>(
+    _entities[1].properties[5],
+  );
+
+  /// See [TestEntity.score].
+  static final score = obx.QueryDoubleProperty<TestEntity>(
+    _entities[1].properties[6],
+  );
+
+  /// See [TestEntity.active].
+  static final active = obx.QueryBooleanProperty<TestEntity>(
+    _entities[1].properties[7],
+  );
+
+  /// See [TestEntity.createdAt].
+  static final createdAt = obx.QueryDateProperty<TestEntity>(
+    _entities[1].properties[8],
+  );
+
+  /// See [TestEntity.tags].
+  static final tags = obx.QueryStringVectorProperty<TestEntity>(
+    _entities[1].properties[9],
+  );
+
+  /// See [TestEntity.metadataJson].
+  static final metadataJson = obx.QueryStringProperty<TestEntity>(
+    _entities[1].properties[10],
   );
 }

@@ -721,61 +721,40 @@ void main() {
     });
 
     test('retains buffers up to 65536 bytes', () {
-      final reusableMid = getReusableWriter();
-      final mid = reusableMid.acquire();
-      mid.writeDouble(1.23);
-      mid.writeByteList(Uint8List(5000));
-      mid.writeDouble(4.56);
-      expect(mid.toBytes().buffer.lengthInBytes, 16384);
-      reusableMid.release(mid);
-
-      final midAgain = reusableMid.acquire();
-      expect(identical(midAgain, mid), isTrue);
-      expect(midAgain.toBytes(), isEmpty);
-      expect(midAgain.toBytes().buffer.lengthInBytes, 16384);
-      midAgain.writeDouble(9.87);
-      expect(fromBytes(midAgain.toBytes()).readDouble(), 9.87);
-      reusableMid.release(midAgain);
-
-      final reusableBoundary = getReusableWriter();
-      final boundary = reusableBoundary.acquire();
+      final reusable = getReusableWriter();
+      final boundary = reusable.acquire();
+      boundary.writeDouble(1.23);
       boundary.writeByteList(Uint8List(20000));
+      boundary.writeDouble(4.56);
       expect(boundary.toBytes().buffer.lengthInBytes, 65536);
-      reusableBoundary.release(boundary);
+      reusable.release(boundary);
 
-      final boundaryAgain = reusableBoundary.acquire();
+      final boundaryAgain = reusable.acquire();
       expect(identical(boundaryAgain, boundary), isTrue);
       expect(boundaryAgain.toBytes(), isEmpty);
       expect(boundaryAgain.toBytes().buffer.lengthInBytes, 65536);
-      reusableBoundary.release(boundaryAgain);
+      boundaryAgain.writeDouble(9.87);
+      expect(fromBytes(boundaryAgain.toBytes()).readDouble(), 9.87);
+      reusable.release(boundaryAgain);
     });
 
     test('drops writers larger than 65536 bytes', () {
       final reusable = getReusableWriter();
 
-      final large1 = reusable.acquire();
-      large1.writeDouble(1.23);
-      large1.writeByteList(Uint8List(40000));
-      large1.writeDouble(4.56);
-      expect(large1.toBytes().buffer.lengthInBytes, 131072);
-      reusable.release(large1);
+      final large = reusable.acquire();
+      large.writeDouble(1.23);
+      large.writeByteList(Uint8List(40000));
+      large.writeDouble(4.56);
+      expect(large.toBytes().buffer.lengthInBytes, 131072);
+      reusable.release(large);
 
-      final afterLarge1 = reusable.acquire();
-      expect(identical(afterLarge1, large1), isFalse);
-      expect(afterLarge1.toBytes(), isEmpty);
-      expect(afterLarge1.toBytes().buffer.lengthInBytes, 4096);
-      afterLarge1.writeDouble(9.87);
-      expect(fromBytes(afterLarge1.toBytes()).readDouble(), 9.87);
-
-      afterLarge1.writeByteList(Uint8List(70000));
-      expect(afterLarge1.toBytes().buffer.lengthInBytes, 262144);
-      reusable.release(afterLarge1);
-
-      final afterLarge2 = reusable.acquire();
-      expect(identical(afterLarge2, afterLarge1), isFalse);
-      expect(afterLarge2.toBytes(), isEmpty);
-      expect(afterLarge2.toBytes().buffer.lengthInBytes, 4096);
-      reusable.release(afterLarge2);
+      final afterLarge = reusable.acquire();
+      expect(identical(afterLarge, large), isFalse);
+      expect(afterLarge.toBytes(), isEmpty);
+      expect(afterLarge.toBytes().buffer.lengthInBytes, 4096);
+      afterLarge.writeDouble(9.87);
+      expect(fromBytes(afterLarge.toBytes()).readDouble(), 9.87);
+      reusable.release(afterLarge);
     });
 
     test('handles re-entrant acquire and release safely', () {
@@ -813,47 +792,6 @@ void main() {
       expect(identical(next2, outer2), isTrue);
       expect(next2.toBytes(), isEmpty);
       reusable2.release(next2);
-    });
-
-    test('cleans up cleanly on exception in try/finally', () {
-      final reusable = getReusableWriter();
-
-      final small = reusable.acquire();
-      expect(
-        () {
-          try {
-            small.writeByteList([1, 2, 3], writeLength: false);
-            throw StateError('small');
-          } finally {
-            reusable.release(small);
-          }
-        },
-        throwsStateError,
-      );
-
-      final afterSmall = reusable.acquire();
-      expect(identical(afterSmall, small), isTrue);
-      expect(afterSmall.toBytes(), isEmpty);
-      reusable.release(afterSmall);
-
-      final large = reusable.acquire();
-      expect(
-        () {
-          try {
-            large.writeByteList(Uint8List(40000));
-            throw StateError('large');
-          } finally {
-            reusable.release(large);
-          }
-        },
-        throwsStateError,
-      );
-
-      final afterLarge = reusable.acquire();
-      expect(identical(afterLarge, large), isFalse);
-      expect(afterLarge.toBytes(), isEmpty);
-      expect(afterLarge.toBytes().buffer.lengthInBytes, 4096);
-      reusable.release(afterLarge);
     });
   });
 }

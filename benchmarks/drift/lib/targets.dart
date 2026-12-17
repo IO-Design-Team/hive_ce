@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:drift_storage_benchmark/database.dart';
+import 'package:sqlite3/sqlite3.dart' show Database;
+import 'package:storage_benchmark/benchmark.dart';
 import 'package:storage_benchmark/target.dart';
 
-const _path = 'test_box.db';
 const _largeTable = 'large_values';
 
 final drift = Target.create(
   name: 'drift',
-  path: _path,
   openLarge: largeDatabase(
     open: (path) => _open('$path/values.db', _LargeValueDatabase.new),
     addAll: (db, values) => db.batch((batch) {
@@ -27,29 +27,43 @@ final drift = Target.create(
     ],
     close: (db) => db.close(),
   ),
-  open: () => _open(_path, TestDatabase.new),
-  add: (db, value) => db.into(db.testModels).insert(value.toInsertable()),
-  addAll: (db, values) => db.batch(
-    (batch) => batch.insertAll(db.testModels, [
+  open: (directory, {disableAutoCompaction = false}) =>
+      _open('$directory/test_box.db', TestDatabase.new),
+  openEncrypted: (directory) => _open(
+    '$directory/test_box.db',
+    TestDatabase.new,
+    setup: _setupEncryption,
+  ),
+  put: (db, value) =>
+      db.into(db.testModels).insertOnConflictUpdate(value.toInsertable()),
+  putAll: (db, values) => db.batch(
+    (batch) => batch.insertAllOnConflictUpdate(db.testModels, [
       for (final value in values) value.toInsertable(),
     ]),
   ),
+  get: (db, key) => (db.select(
+    db.testModels,
+  )..where((row) => row.id.equals(key))).getSingleOrNull(),
   readAll: (db) => db.select(db.testModels).get(),
-  query: (db, min, max) =>
-      (db.select(db.testModels)..where(
-            (row) =>
-                row.testModelFieldZero.isBiggerOrEqualValue(min) &
-                row.testModelFieldZero.isSmallerThanValue(max),
-          ))
-          .get(),
+  deleteAll: (db, keys) => db.batch((batch) {
+    for (var i = 0; i < keys.length; i += 500) {
+      final end = i + 500 > keys.length ? keys.length : i + 500;
+      final chunk = keys.sublist(i, end);
+      batch.deleteWhere(db.testModels, (row) => row.id.isIn(chunk));
+    }
+  }),
+  compact: (db) => db.customStatement('VACUUM'),
   close: (db) => db.close(),
 );
 
 Future<T> _open<T extends GeneratedDatabase>(
   String path,
-  T Function(QueryExecutor executor) create,
-) async {
-  final db = create(NativeDatabase.createInBackground(File(path)));
+  T Function(QueryExecutor executor) create, {
+  DatabaseSetup? setup,
+}) async {
+  final db = create(
+    NativeDatabase.createInBackground(File(path), setup: setup),
+  );
   try {
     await db.executor.ensureOpen(db);
     return db;
@@ -57,6 +71,17 @@ Future<T> _open<T extends GeneratedDatabase>(
     await db.close();
     rethrow;
   }
+}
+
+void _setupEncryption(Database rawDb) {
+  final rows = rawDb.select('PRAGMA cipher');
+  final cipher = rows.isEmpty ? null : rows.first.values.first;
+  if (cipher is! String || cipher.isEmpty) {
+    throw StateError('SQLite3MultipleCiphers is not loaded');
+  }
+  rawDb
+    ..execute("PRAGMA cipher = 'sqlcipher'")
+    ..execute("PRAGMA key = \"x'$encryptionKeyHex'\"");
 }
 
 class _LargeValueDatabase extends GeneratedDatabase {

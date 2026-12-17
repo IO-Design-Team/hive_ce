@@ -29,3 +29,8 @@ dependencies:
 dependency_overrides:
   hive_ce:
     path: ../../hive
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
