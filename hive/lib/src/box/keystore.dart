@@ -207,47 +207,43 @@ class Keystore<E> {
     transactions.removeFirst();
   }
 
+  KeyTransaction<E>? _findPendingTransaction(dynamic key) {
+    for (final t in transactions) {
+      if (t.deleted.containsKey(key) || t.added.contains(key)) {
+        return t;
+      }
+    }
+    return null;
+  }
+
   /// Not part of public API
   void cancelTransaction() {
     final canceled = transactions.removeFirst();
 
-    deleted_loop:
     for (final entry in canceled.deleted.entries) {
       final key = entry.key;
       final deletedFrame = entry.value;
-      for (final t in transactions) {
-        if (t.deleted.containsKey(key)) {
-          t.deleted[key] = deletedFrame;
-          continue deleted_loop;
-        }
-        if (t.added.contains(key)) {
-          t.deleted[key] = deletedFrame;
-          continue deleted_loop;
-        }
+      final next = _findPendingTransaction(key);
+      if (next != null) {
+        next.deleted[key] = deletedFrame;
+        continue;
       }
 
       _store.insert(key, deletedFrame);
       _notifier.notify(deletedFrame);
     }
 
-    added_loop:
     for (final key in canceled.added) {
-      final isOverride = canceled.deleted.containsKey(key);
-      for (final t in transactions) {
-        if (t.deleted.containsKey(key)) {
-          if (!isOverride) {
-            t.deleted.remove(key);
-          }
-          continue added_loop;
-        }
-        if (t.added.contains(key)) {
-          continue added_loop;
-        }
+      if (canceled.deleted.containsKey(key)) continue;
+
+      final next = _findPendingTransaction(key);
+      if (next != null) {
+        next.deleted.remove(key);
+        continue;
       }
-      if (!isOverride) {
-        final deletedFrame = _store.delete(key);
-        _notifier.notify(Frame.deleted(key), deletedValue: deletedFrame?.value);
-      }
+
+      final deletedFrame = _store.delete(key);
+      _notifier.notify(Frame.deleted(key), deletedValue: deletedFrame?.value);
     }
   }
 
