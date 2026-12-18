@@ -1,3 +1,10 @@
+## 2.25.1
+
+- Fixes `openBox` hanging on web when an IndexedDB database exists without its object store (by [@fabio-piazza](https://github.com/fabio-piazza) in [#370](https://github.com/IO-Design-Team/hive_ce/pull/370))
+- Fixes `HiveObject` bindings after a failed transaction rollback (by [@wenyue](https://github.com/wenyue) in [#371](https://github.com/IO-Design-Team/hive_ce/pull/371))
+- Flushes compacted box files to disk before replacing the box file (by [@adhammomen](https://github.com/adhammomen) in [#445](https://github.com/IO-Design-Team/hive_ce/pull/445))
+- Keeps the `.lock` file when `openBox` fails because another process holds the lock (by [@SunnatilloShavkatov](https://github.com/SunnatilloShavkatov) in [#446](https://github.com/IO-Design-Team/hive_ce/pull/446))
+
 ## 2.25.0
 
 - Speeds up binary serialization, UTF-8 decoding, type adapter lookups, and encrypted writes
