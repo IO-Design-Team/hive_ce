@@ -396,6 +396,55 @@ void main() {
       });
     });*/
 
+    test('.compact() flushes the new file to disk before the rename', () async {
+      final file = MockFile();
+      final readRaf = MockRandomAccessFile();
+      final writeRaf = MockRandomAccessFile();
+      final compactFile = MockFile();
+      final compactRaf = MockRandomAccessFile();
+
+      when(() => file.path).thenReturn('box.hive');
+      when(file.open).thenAnswer((i) => Future.value(readRaf));
+      when(() => file.open(mode: FileMode.writeOnlyAppend))
+          .thenAnswer((i) => Future.value(writeRaf));
+      when(writeRaf.length).thenAnswer((i) => Future.value(4));
+      when(() => readRaf.setPosition(0))
+          .thenAnswer((i) => Future.value(readRaf));
+      when(() => readRaf.readInto(any(), any(), any()))
+          .thenAnswer((i) => Future.value(4));
+      returnFutureVoid(when(readRaf.close));
+      returnFutureVoid(when(writeRaf.close));
+
+      when(() => compactFile.open(mode: FileMode.write))
+          .thenAnswer((i) => Future.value(compactRaf));
+      when(() => compactRaf.writeFrom(any()))
+          .thenAnswer((i) => Future.value(compactRaf));
+      when(compactRaf.flush).thenAnswer((i) => Future.value(compactRaf));
+      returnFutureVoid(when(compactRaf.close));
+      when(() => compactFile.rename('box.hive'))
+          .thenAnswer((i) => Future.value(file));
+
+      final backend = _getBackend(
+        file: file,
+        readRaf: readRaf,
+        writeRaf: writeRaf,
+      );
+
+      await IOOverrides.runZoned(
+        () => backend.compact([Frame('key', 'value', length: 4, offset: 0)]),
+        createFile: (path) {
+          expect(path, 'box.hivec');
+          return compactFile;
+        },
+      );
+      verifyInOrder([
+        () => compactRaf.writeFrom(any()),
+        compactRaf.flush,
+        compactRaf.close,
+        () => compactFile.rename('box.hive'),
+      ]);
+    });
+
     test('.clear()', () async {
       final writeRaf = MockRandomAccessFile();
       when(() => writeRaf.truncate(0))
