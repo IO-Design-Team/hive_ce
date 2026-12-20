@@ -44,6 +44,100 @@ class Person {
       );
     });
 
+    test('nested collection casts do not shadow import prefixes', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/enums.dart': 'enum Kind { a, b } enum Status { active }',
+          'lib/catalog.dart': '''
+import 'enums.dart';
+export 'enums.dart' show Kind;
+
+class Catalog {
+  List<List<Kind>>? categories;
+  List<List<Status>>? statuses;
+}
+''',
+          'lib/hive_adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'enums.dart' as e;
+import 'catalog.dart';
+
+@GenerateAdapters([AdapterSpec<Catalog>()])
+part 'hive_adapters.g.dart';
+
+void main() {
+  Catalog()
+    ..categories = [[e.Kind.a]]
+    ..statuses = [[e.Status.active]];
+}
+''',
+        },
+        run: 'lib/hive_adapters.dart',
+      );
+    });
+
+    test('converters distinguish missing fields from stored nulls', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/converters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+
+enum Unit { seconds }
+
+class TimeConverter implements HiveConverter<Duration, int?> {
+  const TimeConverter(this.unit);
+  final Unit unit;
+  Duration fromHive(int? n) => Duration(seconds: n ?? 0);
+  int? toHive(Duration d) => d == Duration.zero ? null : d.inSeconds;
+}
+
+class Uris implements HiveConverter<Uri?, String> {
+  static const instance = Uris._();
+  const Uris._();
+  Uri? fromHive(String s) => s.isEmpty ? null : Uri.parse(s);
+  String toHive(Uri? uri) => uri?.toString() ?? '';
+}
+''',
+          'lib/hive_adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+import 'converters.dart' as c;
+
+@GenerateAdapters(
+  [AdapterSpec<Item>()],
+  converters: [c.TimeConverter(c.Unit.seconds), c.Uris.instance],
+)
+part 'hive_adapters.g.dart';
+
+class Item {
+  Item({this.delay = const Duration(seconds: 99)});
+  final Duration delay;
+  Uri? homepage;
+}
+
+void main() {
+  final adapter = ItemAdapter();
+  final empty = BinaryWriterImpl(Hive)..writeByte(0);
+  final old = adapter.read(BinaryReaderImpl(empty.toBytes(), Hive));
+  assert(old.delay.inSeconds == 99 && old.homepage == null);
+
+  final writer = BinaryWriterImpl(Hive);
+  adapter.write(writer, Item(delay: Duration.zero));
+  final stored = BinaryReaderImpl(writer.toBytes(), Hive);
+  assert(stored.readByte() == 2 && stored.readByte() == 0);
+  assert(stored.read() == null && stored.readByte() == 1 && stored.read() == '');
+  final copy = adapter.read(BinaryReaderImpl(writer.toBytes(), Hive));
+  assert(copy.delay == Duration.zero && copy.homepage == null);
+}
+''',
+        },
+        run: 'lib/hive_adapters.dart',
+      );
+    });
+
     test('round trips converted fields and nested collections', () async {
       await expectGeneration(
         input: {
@@ -130,14 +224,26 @@ void main() {
       );
     });
 
-    for (final (converters, error) in [
+    for (final (fields, converters, error) in [
       (
+        'int value = 0;',
         'Converter<int, List<String>>(), Converter<String, Map<bool, int>>()',
         'Cyclic Hive converter dependency: int -> String -> int.'
       ),
       (
+        'int value = 0;',
         'Converter<int, String>(), Converter<int, double>()',
         'Multiple Hive converters match int.'
+      ),
+      (
+        'List<int?> values = [];',
+        'Converter<int, String?>()',
+        'Cannot distinguish null from a converted int'
+      ),
+      (
+        'final Uri url; Item(String url) : url = Uri.parse(url);',
+        'Converter<Uri, String>()',
+        'Cannot pass converted field url of type Uri to a String parameter'
       ),
     ]) {
       test(error, () async {
@@ -155,7 +261,7 @@ class Converter<T, S> implements HiveConverter<T, S> {
 
 @GenerateAdapters([AdapterSpec<Item>()], converters: [$converters])
 class Item {
-  int value = 0;
+  $fields
 }
 ''',
           },
