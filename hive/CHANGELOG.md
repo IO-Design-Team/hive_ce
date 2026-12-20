@@ -1,3 +1,7 @@
+## 2.26.0
+
+- Adds `HiveConverter<T, S>` and the `converters` parameter to `@GenerateAdapters` for custom field serialization with `hive_ce_generator` 1.13.0
+
 ## 2.25.1
 
 - Fixes `openBox` hanging on web when an IndexedDB database exists without its object store (by [@fabio-piazza](https://github.com/fabio-piazza) in [#370](https://github.com/IO-Design-Team/hive_ce/pull/370))
