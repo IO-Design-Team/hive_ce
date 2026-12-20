@@ -1,8 +1,6 @@
-// TODO: Remove with Dart 3.11
-// ignore_for_file: unnecessary_ignore, experimental_member_use
-
 import 'dart:typed_data';
 
+import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
@@ -21,10 +19,17 @@ class ClassAdapterBuilder extends AdapterBuilder {
     super.cls,
     super.getters,
     super.setters,
+    this._library,
+    this._converters,
   );
+
+  final LibraryElement _library;
+  final List<DartObject> _converters;
 
   /// [TypeChecker] for [HiveList].
   final hiveListChecker =
+      // HiveList is experimental but needs its own cast.
+      // ignore: experimental_member_use
       const TypeChecker.typeNamed(HiveList, inPackage: 'hive_ce');
 
   /// [TypeChecker] for [Map].
@@ -113,7 +118,8 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
   String _value(DartType type, AdapterField field) {
     final variable = 'field${field.index}';
-    final value = _cast(type, variable);
+    final value =
+        _convert(field.type, variable, read: true) ?? _cast(type, variable);
 
     final annotationDefaultIsNull = field.annotationDefault?.isNull ?? true;
     final constructorDefaultIsNull = field.constructorDefault == null;
@@ -132,6 +138,92 @@ class ClassAdapterBuilder extends AdapterBuilder {
     return '$variable == null ? $defaultValue : $value';
   }
 
+  String _typeName(DartType type) {
+    if (type is! InterfaceType) return type.getDisplayString();
+    final element = type.element;
+    final name = element.displayName;
+    final prefix = _library.fragments
+        .expand((e) => e.libraryImports)
+        .firstWhereOrNull((e) => e.namespace.definedNames2[name] == element)
+        ?.prefix
+        ?.element
+        .displayName;
+    var result = prefix == null ? name : '$prefix.$name';
+    if (type.typeArguments.isNotEmpty) {
+      result += '<${type.typeArguments.map(_typeName).join(', ')}>';
+    }
+    return '$result${_suffixFromType(type)}';
+  }
+
+  // A null result leaves the usual cast or write unchanged.
+  String? _convert(
+    DartType type,
+    String value, {
+    required bool read,
+    Set<DartType> path = const {},
+  }) {
+    if (_converters.isEmpty) return null;
+    if (path.contains(type)) {
+      throw InvalidGenerationSourceError(
+        'Cyclic Hive converter dependency: ${[...path, type].join(' -> ')}.',
+        element: cls,
+      );
+    }
+
+    final nonNullable = _library.typeSystem.promoteToNonNull(type);
+    String? result;
+    for (final object in _converters) {
+      final converter = (object.type as InterfaceType).forField(nonNullable);
+      final [field, stored] = converter.hiveConverter.typeArguments;
+      if (field != type && field != nonNullable) continue;
+      if (result != null) {
+        throw InvalidGenerationSourceError(
+          'Multiple Hive converters match $type.',
+          element: cls,
+        );
+      }
+
+      final code = revivableToString(object, typeName: _typeName(converter));
+      final input = field == type ? value : 'v';
+      final source = read ? input : '$code.toHive($input)';
+      final mapped = _map(stored, source, read, {...path, type});
+      result = read
+          ? '$code.fromHive(${mapped ?? _cast(stored, input)})'
+          : mapped ?? source;
+      if (field != type) {
+        result = 'switch ($value) { null => null, final v => $result }';
+      }
+    }
+    return result ?? _map(type, value, read, path);
+  }
+
+  // Only map a collection when one of its elements needs conversion.
+  String? _map(DartType type, String value, bool read, Set<DartType> path) {
+    if (type is! InterfaceType) return null;
+    final args = type.typeArguments;
+    final suffix = _suffixFromType(type);
+    String? convert(DartType child, String name) =>
+        _convert(child, name, read: read, path: path);
+    String source(String kind) =>
+        read ? '($value as $kind$suffix)$suffix' : '$value$suffix';
+
+    if (type.isDartCoreMap) {
+      final key = convert(args.first, 'k');
+      final item = convert(args.last, 'v');
+      if (key == null && item == null) return null;
+      final k = key ?? (read ? _cast(args.first, 'k') : 'k');
+      final v = item ?? (read ? _cast(args.last, 'v') : 'v');
+      return '${source('Map')}.map((k, v) => MapEntry($k, $v))';
+    }
+    if (type.isDartCoreList || type.isDartCoreIterable || type.isDartCoreSet) {
+      final item = convert(args.single, 'e');
+      if (item == null) return null;
+      final kind = type.isDartCoreSet ? 'Set' : 'List';
+      return '${source(kind)}.map((e) => $item).to$kind()';
+    }
+    return null;
+  }
+
   String _cast(DartType type, String variable) {
     final suffix = _suffixFromType(type);
     if (hiveListChecker.isAssignableFromType(type)) {
@@ -148,7 +240,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
     } else if (type.isDartCoreDouble) {
       return '($variable as num$suffix)$suffix.toDouble()';
     } else {
-      return '$variable as ${type.getPrefixedDisplayString(cls.library)}';
+      return '$variable as ${_typeName(type)}';
     }
   }
 
@@ -166,7 +258,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
   String _castIterable(DartType type) {
     final paramType = type as ParameterizedType;
     final arg = paramType.typeArguments.first;
-    final suffix = _accessorSuffixFromType(type);
+    final suffix = _suffixFromType(type);
     if (isMapOrIterable(arg) && !isUint8List(arg)) {
       var cast = '';
       // Using assignable because Set? is not exactly Set
@@ -179,7 +271,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
       return '$suffix.map((e) => ${_cast(arg, 'e')})$cast';
     } else {
-      return '$suffix.cast<${arg.getPrefixedDisplayString(cls.library)}>()';
+      return '$suffix.cast<${_typeName(arg)}>()';
     }
   }
 
@@ -187,13 +279,12 @@ class ClassAdapterBuilder extends AdapterBuilder {
     final paramType = type as ParameterizedType;
     final arg1 = paramType.typeArguments[0];
     final arg2 = paramType.typeArguments[1];
-    final suffix = _accessorSuffixFromType(type);
+    final suffix = _suffixFromType(type);
     if (isMapOrIterable(arg1) || isMapOrIterable(arg2)) {
       return '$suffix.map((dynamic k, dynamic v)=>'
           'MapEntry(${_cast(arg1, 'k')},${_cast(arg2, 'v')}))';
     } else {
-      return '$suffix.cast<${arg1.getPrefixedDisplayString(cls.library)}, '
-          '${arg2.getPrefixedDisplayString(cls.library)}>()';
+      return '$suffix.cast<${_typeName(arg1)}, ${_typeName(arg2)}>()';
     }
   }
 
@@ -205,9 +296,10 @@ class ClassAdapterBuilder extends AdapterBuilder {
     if (getters.isNotEmpty) code.write('.');
     code.writeln('.writeByte(${getters.length})');
     for (final field in getters) {
+      final value = 'obj.${field.name}';
       code.writeln('''
       ..writeByte(${field.index})
-      ..write(obj.${field.name})''');
+      ..write(${_convert(field.type, value, read: false) ?? value})''');
     }
     code.writeln(';');
 
@@ -215,48 +307,37 @@ class ClassAdapterBuilder extends AdapterBuilder {
   }
 }
 
-/// Suffix to use when accessing a field in [type].
-/// $variable$suffix.field
-String _accessorSuffixFromType(DartType type) {
-  if (type.nullabilitySuffix == NullabilitySuffix.star) {
-    return '?';
+String _suffixFromType(DartType type) =>
+    type.nullabilitySuffix == NullabilitySuffix.question ? '?' : '';
+
+extension on InterfaceType {
+  InterfaceType get hiveConverter {
+    const checker = TypeChecker.typeNamed(HiveConverter, inPackage: 'hive_ce');
+    return allSupertypes.singleWhere(checker.isExactlyType);
   }
-  if (type.nullabilitySuffix == NullabilitySuffix.question) {
-    return '?';
-  }
-  return '';
-}
 
-/// Suffix to use when casting a value to [type].
-/// $variable as $type$suffix
-String _suffixFromType(DartType type) {
-  return switch (type.nullabilitySuffix) {
-    NullabilitySuffix.question => '?',
-    _ => '',
-  };
-}
-
-extension on DartType {
-  String getPrefixedDisplayString(LibraryElement currentLibrary) {
-    final element = this.element;
-    if (element == null) return getDisplayString();
-
-    final definingLibrary = element.library;
-    if (definingLibrary == currentLibrary) return getDisplayString();
-
-    final prefix = currentLibrary.fragments
-        .expand((e) => e.libraryImports)
-        .firstWhereOrNull(
-          (e) => e.namespace.definedNames2.values.contains(element),
-        )
-        ?.prefix
-        ?.element
-        .displayName;
-
-    if (prefix != null) {
-      return '$prefix.${getDisplayString()}';
+  // Supply field arguments only for a converter registered at its bounds.
+  InterfaceType forField(DartType field) {
+    if (typeArguments.isEmpty ||
+        field is! InterfaceType ||
+        typeArguments.length != field.typeArguments.length) {
+      return this;
     }
 
-    return getDisplayString();
+    final target = hiveConverter.typeArguments.first;
+    final types = element.library.typeSystem;
+    if (target.element != field.element || !types.isSubtypeOf(field, target)) {
+      return this;
+    }
+    const suffix = NullabilitySuffix.none;
+    final bounds = types.instantiateInterfaceToBounds(
+      element: element,
+      nullabilitySuffix: suffix,
+    );
+    if (this != bounds) return this;
+    return element.instantiate(
+      typeArguments: field.typeArguments,
+      nullabilitySuffix: suffix,
+    );
   }
 }

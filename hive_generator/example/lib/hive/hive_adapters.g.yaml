@@ -13,7 +13,7 @@ types:
         index: 1
   ClassSpec2:
     typeId: 51
-    nextIndex: 5
+    nextIndex: 13
     fields:
       value:
         index: 0
@@ -25,6 +25,22 @@ types:
         index: 3
       list:
         index: 4
+      names:
+        index: 5
+      numbers:
+        index: 6
+      iSet:
+        index: 7
+      iMap:
+        index: 8
+      builtList:
+        index: 9
+      builtSet:
+        index: 10
+      builtMap:
+        index: 11
+      nestedMap:
+        index: 12
   EnumSpec:
     typeId: 52
     nextIndex: 2
@@ -35,10 +51,12 @@ types:
         index: 1
   ClassSpec3:
     typeId: 53
-    nextIndex: 1
+    nextIndex: 2
     fields:
       value:
         index: 0
+      uri:
+        index: 1
   ClassSpec4:
     typeId: 54
     nextIndex: 0

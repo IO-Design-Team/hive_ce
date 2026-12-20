@@ -1,5 +1,7 @@
 name: example
 dependencies:
+  built_collection: ^6.0.0
+  fast_immutable_collections: ^12.1.0
   hive_ce: any
   meta: ^1.14.0
 dev_dependencies:

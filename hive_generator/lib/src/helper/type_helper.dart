@@ -4,9 +4,6 @@ import 'package:source_gen/source_gen.dart';
 import 'package:hive_ce_generator/src/helper/source_helper.dart';
 
 /// TODO: Document this!
-const kConstConstructors = true;
-
-/// TODO: Document this!
 String constantToString(
   DartObject? object, [
   List<String> typeInformation = const [],
@@ -15,11 +12,15 @@ String constantToString(
   final reader = ConstantReader(object);
   return reader.isLiteral
       ? literalToString(object, typeInformation)
-      : revivableToString(object, typeInformation);
+      : revivableToString(object, typeInformation: typeInformation);
 }
 
-/// TODO: Document this!
-String revivableToString(DartObject? object, List<String> typeInformation) {
+/// Recreate a constant using the specialized [typeName] when supplied.
+String revivableToString(
+  DartObject object, {
+  List<String> typeInformation = const [],
+  String? typeName,
+}) {
   final reader = ConstantReader(object);
   final revivable = reader.revive();
 
@@ -29,7 +30,6 @@ String revivableToString(DartObject? object, List<String> typeInformation) {
   } else {
     // Classes
     final nextTypeInformation = [...typeInformation, '$object'];
-    final prefix = kConstConstructors ? 'const ' : '';
     final ctor = revivable.accessor.isEmpty ? '' : '.${revivable.accessor}';
     final arguments = <String>[
       for (final arg in revivable.positionalArguments)
@@ -38,7 +38,7 @@ String revivableToString(DartObject? object, List<String> typeInformation) {
         '${kv.key}: ${constantToString(kv.value, nextTypeInformation)}',
     ];
 
-    return '$prefix${revivable.source.fragment}$ctor(${arguments.join(', ')})';
+    return 'const ${typeName ?? revivable.source.fragment}$ctor(${arguments.join(', ')})';
   }
 }
 
