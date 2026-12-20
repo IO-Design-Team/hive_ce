@@ -151,8 +151,7 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     for (final param in constr.formalParameters) {
       final freezedDefault = getFreezedDefault(param);
       if (freezedDefault != null) {
-        parameterDefaults[param.displayName] =
-            constantToString(freezedDefault, library);
+        parameterDefaults[param.displayName] = constantToString(freezedDefault);
       } else {
         parameterDefaults[param.displayName] = param.defaultValueCode;
       }

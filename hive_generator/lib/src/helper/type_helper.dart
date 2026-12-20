@@ -1,64 +1,51 @@
 import 'package:analyzer/dart/constant/value.dart';
-import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:source_gen/source_gen.dart';
 import 'package:hive_ce_generator/src/helper/source_helper.dart';
 
-/// Resolve references in the library that owns the generated part.
-extension GeneratedReferences on LibraryElement {
-  /// Qualify [reference] with the import prefix for its defining library.
-  String qualify(String reference, LibraryElement? origin) {
-    final name = reference.split('.').first;
-    if (firstFragment.scope.lookup(name).getter?.library == origin) {
-      return reference;
-    }
-    for (final prefix in firstFragment.prefixes) {
-      if (prefix.scope.lookup(name).getter?.library == origin) {
-        return '${prefix.name}.$reference';
-      }
-    }
-    return reference;
-  }
-}
-
-/// Render an annotation constant in [library].
+/// TODO: Document this!
 String constantToString(
-  DartObject? object,
-  LibraryElement library, [
+  DartObject? object, [
   List<String> typeInformation = const [],
+  String Function(InterfaceType)? prefix,
 ]) {
   if (object == null || object.isNull) return 'null';
   final reader = ConstantReader(object);
   return reader.isLiteral
-      ? literalToString(object, library, typeInformation)
-      : revivableToString(object, library, typeInformation: typeInformation);
+      ? literalToString(object, typeInformation)
+      : revivableToString(
+          object,
+          typeInformation: typeInformation,
+          prefix: prefix,
+        );
 }
 
 /// Recreate a constant using the specialized [typeName] when supplied.
 String revivableToString(
-  DartObject object,
-  LibraryElement library, {
+  DartObject object, {
   List<String> typeInformation = const [],
   String? typeName,
+  String Function(InterfaceType)? prefix,
 }) {
   final reader = ConstantReader(object);
   final revivable = reader.revive();
-  final origin = object.type?.element?.library;
+  final qualifier = prefix?.call(object.type as InterfaceType) ?? '';
 
   if (revivable.source.fragment.isEmpty) {
-    return library.qualify(revivable.accessor, origin);
+    // Enums
+    return '$qualifier${revivable.accessor}';
   } else {
     // Classes
     final nextTypeInformation = [...typeInformation, '$object'];
     final ctor = revivable.accessor.isEmpty ? '' : '.${revivable.accessor}';
     final arguments = <String>[
       for (final arg in revivable.positionalArguments)
-        constantToString(arg, library, nextTypeInformation),
+        constantToString(arg, nextTypeInformation, prefix),
       for (final kv in revivable.namedArguments.entries)
-        '${kv.key}: ${constantToString(kv.value, library, nextTypeInformation)}',
+        '${kv.key}: ${constantToString(kv.value, nextTypeInformation, prefix)}',
     ];
 
-    final name = typeName ?? library.qualify(revivable.source.fragment, origin);
+    final name = typeName ?? '$qualifier${revivable.source.fragment}';
     return 'const $name$ctor(${arguments.join(', ')})';
   }
 }
@@ -66,11 +53,7 @@ String revivableToString(
 // The code below is based on code from https://github.com/google/json_serializable.dart/blob/df60c2a95c4c0054d6ab785849937d7f5ade39fe/json_serializable/lib/src/json_key_utils.dart#L43
 
 /// TODO: Document this!
-String literalToString(
-  DartObject object,
-  LibraryElement library,
-  List<String> typeInformation,
-) {
+String literalToString(DartObject object, List<String> typeInformation) {
   final reader = ConstantReader(object);
 
   String? badType;
@@ -115,7 +98,7 @@ String literalToString(
   if (reader.isList) {
     final listTypeInformation = [...typeInformation, 'List'];
     final listItems = reader.listValue
-        .map((it) => constantToString(it, library, listTypeInformation))
+        .map((it) => constantToString(it, listTypeInformation))
         .join(', ');
     return '[$listItems]';
   }
@@ -123,7 +106,7 @@ String literalToString(
   if (reader.isSet) {
     final setTypeInformation = [...typeInformation, 'Set'];
     final setItems = reader.setValue
-        .map((it) => constantToString(it, library, setTypeInformation))
+        .map((it) => constantToString(it, setTypeInformation))
         .join(', ');
     return '{$setItems}';
   }
@@ -142,9 +125,9 @@ String literalToString(
       }
 
       buffer
-        ..write(constantToString(key, library, mapTypeInformation))
+        ..write(constantToString(key, mapTypeInformation))
         ..write(': ')
-        ..write(constantToString(value, library, mapTypeInformation));
+        ..write(constantToString(value, mapTypeInformation));
     });
 
     buffer.write('}');
