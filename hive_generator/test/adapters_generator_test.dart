@@ -70,17 +70,13 @@ class UriConverter implements HiveConverter<Uri?, String> {
   String toHive(Uri? uri) => uri?.toString() ?? '';
 }
 
-enum Offset {
-  ten(10);
-  const Offset(this.seconds);
-  final int seconds;
-}
+enum Offset { zero, ten }
 
 class DurationConverter implements HiveConverter<Duration, int> {
-  const DurationConverter.offset(this.offset);
-  final Offset offset;
-  Duration fromHive(int value) => Duration(seconds: value - offset.seconds);
-  int toHive(Duration value) => value.inSeconds + offset.seconds;
+  const DurationConverter.offset(Offset value) : offset = value == Offset.ten ? 10 : 0;
+  final int offset;
+  Duration fromHive(int value) => Duration(seconds: value - offset);
+  int toHive(Duration value) => value.inSeconds + offset;
 }
 ''',
           'lib/hive_adapters.dart': '''
@@ -136,7 +132,7 @@ void main() {
   assert(fields[5] == '');
 
   final copy = adapter.read(BinaryReaderImpl(bytes, Hive));
-  assert(copy.delay == delay);
+  assert(copy.delay == delay && copy.homepage == null);
   assert(copy.names!.values.single.values.single == 'a');
   assert(copy.times![delay]!.contains(delay));
   assert(copy.times![delay]!.contains(null));
@@ -146,8 +142,7 @@ void main() {
 
   final empty = BinaryWriterImpl(Hive)..writeByte(0);
   final old = adapter.read(BinaryReaderImpl(empty.toBytes(), Hive));
-  assert(old.delay == Duration.zero && old.names == null);
-  assert(old.homepage == null);
+  assert(old.delay == Duration.zero && old.names == null && old.homepage == null);
 }
 ''',
         },

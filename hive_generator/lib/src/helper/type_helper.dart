@@ -3,51 +3,33 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:source_gen/source_gen.dart';
 import 'package:hive_ce_generator/src/helper/source_helper.dart';
 
-/// TODO: Document this!
+/// Render a constant, optionally specializing a generic converter's type.
 String constantToString(
-  DartObject? object, [
-  List<String> typeInformation = const [],
-  String Function(InterfaceType)? prefix,
-]) {
-  if (object == null || object.isNull) return 'null';
-  final reader = ConstantReader(object);
-  return reader.isLiteral
-      ? literalToString(object, typeInformation)
-      : revivableToString(
-          object,
-          typeInformation: typeInformation,
-          prefix: prefix,
-        );
-}
-
-/// Recreate a constant using the specialized [typeName] when supplied.
-String revivableToString(
-  DartObject object, {
-  List<String> typeInformation = const [],
+  DartObject? object, {
   String? typeName,
   String Function(InterfaceType)? prefix,
+  List<String> typeInformation = const [],
 }) {
+  if (object == null || object.isNull) return 'null';
   final reader = ConstantReader(object);
-  final revivable = reader.revive();
-  final qualifier = prefix?.call(object.type as InterfaceType) ?? '';
+  if (reader.isLiteral) return literalToString(object, typeInformation);
 
-  if (revivable.source.fragment.isEmpty) {
-    // Enums
-    return '$qualifier${revivable.accessor}';
-  } else {
-    // Classes
-    final nextTypeInformation = [...typeInformation, '$object'];
-    final ctor = revivable.accessor.isEmpty ? '' : '.${revivable.accessor}';
-    final arguments = <String>[
-      for (final arg in revivable.positionalArguments)
-        constantToString(arg, nextTypeInformation, prefix),
-      for (final kv in revivable.namedArguments.entries)
-        '${kv.key}: ${constantToString(kv.value, nextTypeInformation, prefix)}',
-    ];
+  final revived = reader.revive();
+  final type = object.type;
+  final qualifier = type is InterfaceType ? prefix?.call(type) ?? '' : '';
+  if (revived.source.fragment.isEmpty) return '$qualifier${revived.accessor}';
 
-    final name = typeName ?? '$qualifier${revivable.source.fragment}';
-    return 'const $name$ctor(${arguments.join(', ')})';
-  }
+  final name = typeName ?? '$qualifier${revived.source.fragment}';
+  final ctor = revived.accessor.isEmpty ? '' : '.${revived.accessor}';
+  final path = [...typeInformation, '$object'];
+  String argument(DartObject? arg) =>
+      constantToString(arg, prefix: prefix, typeInformation: path);
+  final arguments = [
+    ...revived.positionalArguments.map(argument),
+    for (final kv in revived.namedArguments.entries)
+      '${kv.key}: ${argument(kv.value)}',
+  ];
+  return 'const $name$ctor(${arguments.join(', ')})';
 }
 
 // The code below is based on code from https://github.com/google/json_serializable.dart/blob/df60c2a95c4c0054d6ab785849937d7f5ade39fe/json_serializable/lib/src/json_key_utils.dart#L43
@@ -98,7 +80,7 @@ String literalToString(DartObject object, List<String> typeInformation) {
   if (reader.isList) {
     final listTypeInformation = [...typeInformation, 'List'];
     final listItems = reader.listValue
-        .map((it) => constantToString(it, listTypeInformation))
+        .map((it) => constantToString(it, typeInformation: listTypeInformation))
         .join(', ');
     return '[$listItems]';
   }
@@ -106,7 +88,7 @@ String literalToString(DartObject object, List<String> typeInformation) {
   if (reader.isSet) {
     final setTypeInformation = [...typeInformation, 'Set'];
     final setItems = reader.setValue
-        .map((it) => constantToString(it, setTypeInformation))
+        .map((it) => constantToString(it, typeInformation: setTypeInformation))
         .join(', ');
     return '{$setItems}';
   }
@@ -125,9 +107,9 @@ String literalToString(DartObject object, List<String> typeInformation) {
       }
 
       buffer
-        ..write(constantToString(key, mapTypeInformation))
+        ..write(constantToString(key, typeInformation: mapTypeInformation))
         ..write(': ')
-        ..write(constantToString(value, mapTypeInformation));
+        ..write(constantToString(value, typeInformation: mapTypeInformation));
     });
 
     buffer.write('}');

@@ -202,13 +202,13 @@ class ClassAdapterBuilder extends AdapterBuilder {
         );
       }
 
-      final code = revivableToString(
+      final code = constantToString(
         object,
         typeName: _typeName(converter),
         prefix: _prefix,
       );
       // Old records can omit a nullable field even if the converter accepts null.
-      final guardNull = field != type || (read && type != nonNullable);
+      final guardNull = read ? type != nonNullable : field != type;
       final input = guardNull ? 'v' : value;
       final source = read ? input : '$code.toHive($input)';
       final mapped = _map(stored, source, read, {...path, type});
