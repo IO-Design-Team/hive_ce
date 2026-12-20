@@ -8,9 +8,8 @@ import 'package:collection/collection.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce_generator/src/adapter_builder/adapter_builder.dart';
 import 'package:hive_ce_generator/src/helper/helper.dart';
-import 'package:source_gen/source_gen.dart';
-
 import 'package:hive_ce_generator/src/helper/type_helper.dart';
+import 'package:source_gen/source_gen.dart';
 
 /// TODO: Document this!
 class ClassAdapterBuilder extends AdapterBuilder {
@@ -60,6 +59,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
     final returnCode = StringBuffer('return ${cls.displayName}(\n');
     final fieldIndices = <int>{};
+    final checkPresence = <int>{};
 
     for (final param in constr.formalParameters) {
       var field = fields.firstWhereOrNull((it) => it.name == param.displayName);
@@ -70,7 +70,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
         if (param.isNamed) {
           returnCode.write('${param.displayName}: ');
         }
-        returnCode.write(_value(param.type, field));
+        returnCode.write(_value(param.type, field, checkPresence));
         returnCode.writeln(',');
         fields.remove(field);
       }
@@ -83,7 +83,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
     for (final field in fields) {
       fieldIndices.add(field.index);
       returnCode.write('..${field.name} = ');
-      returnCode.writeln(_value(field.type, field));
+      returnCode.writeln(_value(field.type, field, checkPresence));
     }
 
     returnCode.writeln(';');
@@ -103,12 +103,18 @@ class ClassAdapterBuilder extends AdapterBuilder {
     }
 
     final sorted = fieldIndices.toList()..sort();
+    final flags = checkPresence.map((i) => 'var hasField$i = false;\n').join();
+    String readField(int i) {
+      final mark = checkPresence.contains(i) ? 'hasField$i = true;' : '';
+      return 'case $i: $mark field$i = reader.read();';
+    }
+
     return '''
     final numOfFields = reader.readByte();
     dynamic ${sorted.map((i) => 'field$i').join(', ')};
-    for (var i = 0; i < numOfFields; i++) {
+    ${flags}for (var i = 0; i < numOfFields; i++) {
       switch (reader.readByte()) {
-        ${sorted.map((i) => 'case $i: field$i = reader.read();').join('\n')}
+        ${sorted.map(readField).join('\n')}
         default:
           reader.read();
       }
@@ -116,47 +122,62 @@ class ClassAdapterBuilder extends AdapterBuilder {
     $returnCode''';
   }
 
-  String _value(DartType type, AdapterField field) {
+  String _value(DartType type, AdapterField field, Set<int> checkPresence) {
     final variable = 'field${field.index}';
-    final value =
-        _convert(field.type, variable, read: true) ?? _cast(type, variable);
+    final converted = _convert(field.type, variable, read: true);
+    final types = _library.typeSystem;
+    if (converted != null && !types.isAssignableTo(field.type, type)) {
+      throw InvalidGenerationSourceError(
+        'Cannot pass converted field ${field.name} of type ${field.type} '
+        'to a $type parameter.',
+        element: field.element,
+      );
+    }
 
     final annotationDefaultIsNull = field.annotationDefault?.isNull ?? true;
     final constructorDefaultIsNull = field.constructorDefault == null;
 
     final String? defaultValue;
     if (!annotationDefaultIsNull) {
-      defaultValue = constantToString(field.annotationDefault);
+      defaultValue = constantToString(field.annotationDefault, _library);
     } else if (!constructorDefaultIsNull) {
       defaultValue = field.constructorDefault;
     } else {
       defaultValue = null;
     }
 
-    if (defaultValue == null) return value;
+    // A converter can encode a non-null value as null. Only absent fields
+    // should use the constructor default or skip decoding an optional field.
+    if (converted != null) {
+      if (defaultValue == null && !converted.handlesNull) return converted.code;
+      checkPresence.add(field.index);
+      return 'hasField${field.index} ? ${converted.code} : ${defaultValue ?? 'null'}';
+    }
 
+    final value = _cast(type, variable);
+    if (defaultValue == null) return value;
     return '$variable == null ? $defaultValue : $value';
   }
 
   String _typeName(DartType type) {
     if (type is! InterfaceType) return type.getDisplayString();
-    final element = type.element;
-    final name = element.displayName;
-    final prefix = _library.fragments
-        .expand((e) => e.libraryImports)
-        .firstWhereOrNull((e) => e.namespace.definedNames2[name] == element)
-        ?.prefix
-        ?.element
-        .displayName;
-    var result = prefix == null ? name : '$prefix.$name';
+    var result =
+        _library.qualify(type.element.displayName, type.element.library);
     if (type.typeArguments.isNotEmpty) {
       result += '<${type.typeArguments.map(_typeName).join(', ')}>';
     }
     return '$result${_suffixFromType(type)}';
   }
 
+  String _local(String name) {
+    while (_library.firstFragment.prefixes.any((p) => p.name == name)) {
+      name += '_';
+    }
+    return name;
+  }
+
   // A null result leaves the usual cast or write unchanged.
-  String? _convert(
+  ({String code, bool handlesNull})? _convert(
     DartType type,
     String value, {
     required bool read,
@@ -172,6 +193,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
     final nonNullable = _library.typeSystem.promoteToNonNull(type);
     String? result;
+    var handlesNull = false;
     for (final object in _converters) {
       final converter = (object.type as InterfaceType).forField(nonNullable);
       final [field, stored] = converter.hiveConverter.typeArguments;
@@ -183,18 +205,29 @@ class ClassAdapterBuilder extends AdapterBuilder {
         );
       }
 
-      final code = revivableToString(object, typeName: _typeName(converter));
-      final input = field == type ? value : 'v';
+      if (field != type && _library.typeSystem.isNullable(stored)) {
+        throw InvalidGenerationSourceError(
+          'Cannot distinguish null from a converted $field stored as $stored. '
+          'Use a non-nullable storage type or a converter for $type.',
+          element: cls,
+        );
+      }
+      final code =
+          revivableToString(object, _library, typeName: _typeName(converter));
+      final input = field == type ? value : _local('v');
       final source = read ? input : '$code.toHive($input)';
       final mapped = _map(stored, source, read, {...path, type});
       result = read
           ? '$code.fromHive(${mapped ?? _cast(stored, input)})'
           : mapped ?? source;
       if (field != type) {
-        result = 'switch ($value) { null => null, final v => $result }';
+        result = 'switch ($value) { null => null, final $input => $result }';
+      } else {
+        handlesNull = _library.typeSystem.isNullable(field);
       }
     }
-    return result ?? _map(type, value, read, path);
+    result ??= _map(type, value, read, path);
+    return result == null ? null : (code: result, handlesNull: handlesNull);
   }
 
   // Only map a collection when one of its elements needs conversion.
@@ -203,23 +236,26 @@ class ClassAdapterBuilder extends AdapterBuilder {
     final args = type.typeArguments;
     final suffix = _suffixFromType(type);
     String? convert(DartType child, String name) =>
-        _convert(child, name, read: read, path: path);
+        _convert(child, name, read: read, path: path)?.code;
     String source(String kind) =>
         read ? '($value as $kind$suffix)$suffix' : '$value$suffix';
 
     if (type.isDartCoreMap) {
-      final key = convert(args.first, 'k');
-      final item = convert(args.last, 'v');
+      final k = _local('k');
+      final v = _local('v');
+      final key = convert(args.first, k);
+      final item = convert(args.last, v);
       if (key == null && item == null) return null;
-      final k = key ?? (read ? _cast(args.first, 'k') : 'k');
-      final v = item ?? (read ? _cast(args.last, 'v') : 'v');
-      return '${source('Map')}.map((k, v) => MapEntry($k, $v))';
+      final keyCode = key ?? (read ? _cast(args.first, k) : k);
+      final valueCode = item ?? (read ? _cast(args.last, v) : v);
+      return '${source('Map')}.map(($k, $v) => MapEntry($keyCode, $valueCode))';
     }
     if (type.isDartCoreList || type.isDartCoreIterable || type.isDartCoreSet) {
-      final item = convert(args.single, 'e');
+      final e = _local('e');
+      final item = convert(args.single, e);
       if (item == null) return null;
       final kind = type.isDartCoreSet ? 'Set' : 'List';
-      return '${source(kind)}.map((e) => $item).to$kind()';
+      return '${source(kind)}.map(($e) => $item).to$kind()';
     }
     return null;
   }
@@ -269,7 +305,8 @@ class ClassAdapterBuilder extends AdapterBuilder {
         cast = '.toList()';
       }
 
-      return '$suffix.map((e) => ${_cast(arg, 'e')})$cast';
+      final e = _local('e');
+      return '$suffix.map(($e) => ${_cast(arg, e)})$cast';
     } else {
       return '$suffix.cast<${_typeName(arg)}>()';
     }
@@ -281,8 +318,10 @@ class ClassAdapterBuilder extends AdapterBuilder {
     final arg2 = paramType.typeArguments[1];
     final suffix = _suffixFromType(type);
     if (isMapOrIterable(arg1) || isMapOrIterable(arg2)) {
-      return '$suffix.map((dynamic k, dynamic v)=>'
-          'MapEntry(${_cast(arg1, 'k')},${_cast(arg2, 'v')}))';
+      final k = _local('k');
+      final v = _local('v');
+      return '$suffix.map((dynamic $k, dynamic $v)=>'
+          'MapEntry(${_cast(arg1, k)},${_cast(arg2, v)}))';
     } else {
       return '$suffix.cast<${_typeName(arg1)}, ${_typeName(arg2)}>()';
     }
@@ -299,7 +338,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
       final value = 'obj.${field.name}';
       code.writeln('''
       ..writeByte(${field.index})
-      ..write(${_convert(field.type, value, read: false) ?? value})''');
+      ..write(${_convert(field.type, value, read: false)?.code ?? value})''');
     }
     code.writeln(';');
 
