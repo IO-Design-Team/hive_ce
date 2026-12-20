@@ -15,9 +15,13 @@ class RevivedGenerateAdapters {
   /// The reserved type ids
   final Set<int> reservedTypeIds;
 
+  /// Field converters shared by the adapter specs.
+  final List<DartObject> converters;
+
   /// Revive a GenerateAdapters annotation
   RevivedGenerateAdapters(ConstantReader annotation)
-      : specs = annotation
+      : converters = annotation.read('converters').listValue,
+        specs = annotation
             .read('specs')
             .listValue
             .map(RevivedAdapterSpec.fromObject)
