@@ -3,7 +3,7 @@ import 'package:analyzer/dart/element/type.dart';
 import 'package:source_gen/source_gen.dart';
 import 'package:hive_ce_generator/src/helper/source_helper.dart';
 
-/// Render a constant, optionally specializing a generic converter's type.
+/// Convert a constant to Dart source code
 String constantToString(
   DartObject? object, {
   String? typeName,

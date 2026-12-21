@@ -2,7 +2,7 @@ import 'package:built_collection/built_collection.dart';
 import 'package:fast_immutable_collections/fast_immutable_collections.dart';
 import 'package:hive_ce/hive_ce.dart';
 
-// Hive decodes fresh collections, so lockUnsafe can reuse their storage.
+// Safe because Hive creates a new collection on read
 class IListConverter<T> implements HiveConverter<IList<T>, List<T>> {
   const IListConverter();
 

@@ -51,7 +51,7 @@ class ClassSpec2 {
   final Set<String> set;
   final List<String> list;
 
-  // One IListConverter handles both element types without extra type IDs.
+  // Both use the same IListConverter
   final IList<String> names;
   final IList<int> numbers;
   final ISet<String> iSet;

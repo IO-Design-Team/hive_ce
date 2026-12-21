@@ -31,7 +31,7 @@ final _packageRef = RegExp('package:(\\w+)/');
 ///
 /// Setting [migrate] runs `hive_ce_generator:migrate` instead of the builders
 ///
-/// Set [run] to execute an entry point with its generated part.
+/// Setting [run] executes the file with its generated part
 Future<void> expectGeneration({
   required Map<String, String> input,
   Map<String, Object> output = const {},

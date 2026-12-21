@@ -1,7 +1,7 @@
 ## 1.13.0
 
-- Supports custom field converters in `@GenerateAdapters`, including nested collections and map keys, without requiring additional type IDs
-- Requires `hive_ce` 2.26.0 or later
+- Adds support for `converters` in `@GenerateAdapters`
+- Requires `hive_ce` 2.26.0 or higher
 
 ## 1.12.2
 

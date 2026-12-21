@@ -15,7 +15,7 @@ class RevivedGenerateAdapters {
   /// The reserved type ids
   final Set<int> reservedTypeIds;
 
-  /// Field converters shared by the adapter specs.
+  /// Field converters for the adapter specs
   final List<DartObject> converters;
 
   /// Revive a GenerateAdapters annotation

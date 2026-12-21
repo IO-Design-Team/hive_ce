@@ -1,4 +1,4 @@
-# Use the local converter API until hive_ce 2.26.0 is published.
+# Temporary until hive_ce 2.26.0 is published
 dependency_overrides:
   hive_ce:
     path: ../hive
