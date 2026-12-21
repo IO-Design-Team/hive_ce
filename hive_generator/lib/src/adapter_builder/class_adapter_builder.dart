@@ -119,16 +119,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
   String _value(DartType type, AdapterField field) {
     final variable = 'field${field.index}';
-    final converted = _convert(field.type, variable, read: true);
-    if (converted != null &&
-        !_library.typeSystem.isAssignableTo(field.type, type)) {
-      throw InvalidGenerationSourceError(
-        'Cannot pass converted field ${field.name} of type ${field.type} '
-        'to a $type parameter.',
-        element: field.element,
-      );
-    }
-    final value = converted ?? _cast(type, variable);
+    final value = _convert(type, variable, read: true) ?? _cast(type, variable);
 
     final annotationDefaultIsNull = field.annotationDefault?.isNull ?? true;
     final constructorDefaultIsNull = field.constructorDefault == null;

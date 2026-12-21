@@ -150,21 +150,14 @@ void main() {
       );
     });
 
-    for (final (fields, converters, error) in [
+    for (final (converters, error) in [
       (
-        'int value = 0;',
         'Converter<int, List<String>>(), Converter<String, Map<bool, int>>()',
         'Cyclic Hive converter dependency: int -> String -> int.'
       ),
       (
-        'int value = 0;',
         'Converter<int, String>(), Converter<int, double>()',
         'Multiple Hive converters match int.'
-      ),
-      (
-        'final Uri url; Item(String url) : url = Uri.parse(url);',
-        'Converter<Uri, String>()',
-        'Cannot pass converted field url of type Uri to a String parameter'
       ),
     ]) {
       test(error, () async {
@@ -182,7 +175,7 @@ class Converter<T, S extends Object> implements HiveConverter<T, S> {
 
 @GenerateAdapters([AdapterSpec<Item>()], converters: [$converters])
 class Item {
-  $fields
+  int value = 0;
 }
 ''',
           },
