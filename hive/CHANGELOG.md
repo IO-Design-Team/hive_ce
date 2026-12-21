@@ -1,3 +1,7 @@
+## 2.26.1
+
+- Makes `HiveConverter`'s `T` type parameter non-nullable
+
 ## 2.26.0
 
 - Adds `HiveConverter` and `GenerateAdapters.converters`
