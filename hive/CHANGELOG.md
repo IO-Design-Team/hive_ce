@@ -1,6 +1,6 @@
 ## 2.26.0
 
-- Adds `HiveConverter<T, S>` and the `converters` parameter to `@GenerateAdapters` for custom field serialization with `hive_ce_generator` 1.13.0
+- Adds `HiveConverter` and `GenerateAdapters.converters`
 
 ## 2.25.1
 

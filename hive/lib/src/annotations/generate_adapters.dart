@@ -24,27 +24,20 @@ class GenerateAdapters {
   /// These type ids will be skipped during generation
   final Set<int> reservedTypeIds;
 
-  /// Field converters shared by all [specs], including nested collection
-  /// elements and map keys. Only one converter may match each type.
-  /// Nulls pass through unchanged for non-nullable converters.
+  /// Converters used when generating adapters for [specs]
   final List<HiveConverter> converters;
 }
 
-/// Converts [T] to a Hive-storable [S] without a separate type ID.
+/// Converts [T] to and from a type [S] that Hive can store
 ///
-/// Register a const instance in [GenerateAdapters.converters]. For generic
-/// collections, declare type parameters in the collection's order and omit
-/// them at registration. The generator supplies each field's type arguments.
-///
-/// ```dart
-/// @GenerateAdapters([AdapterSpec<Bookmark>()], converters: [UriConverter()])
-/// part 'hive_adapters.g.dart';
-/// ```
+/// Pass a const instance to [GenerateAdapters.converters]. For generic types
+/// like collections, omit the type arguments when registering and the generator
+/// will infer them for each field.
 abstract interface class HiveConverter<T, S extends Object> {
-  /// Restores the field from its stored representation.
+  /// Convert a stored value back to [T]
   T fromHive(S value);
 
-  /// Returns the representation to store in Hive.
+  /// Convert [value] to a value Hive can store
   S toHive(T value);
 }
 
