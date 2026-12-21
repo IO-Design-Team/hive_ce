@@ -33,7 +33,7 @@ class GenerateAdapters {
 /// Pass a const instance to [GenerateAdapters.converters]. For generic types
 /// like collections, omit the type arguments when registering and the generator
 /// will infer them for each field.
-abstract interface class HiveConverter<T, S extends Object> {
+abstract interface class HiveConverter<T extends Object, S extends Object> {
   /// Convert a stored value back to [T]
   T fromHive(S value);
 
