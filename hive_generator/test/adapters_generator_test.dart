@@ -63,11 +63,11 @@ class ItemsConverter<T extends Object> implements HiveConverter<Items<T>, List<T
   List<T> toHive(Items<T> value) => value.values;
 }
 
-class UriConverter implements HiveConverter<Uri?, String> {
+class UriConverter implements HiveConverter<Uri, String> {
   static const instance = UriConverter._();
   const UriConverter._();
-  Uri? fromHive(String s) => s.isEmpty ? null : Uri.parse(s);
-  String toHive(Uri? uri) => uri?.toString() ?? '';
+  Uri fromHive(String s) => Uri.parse(s);
+  String toHive(Uri uri) => uri.toString();
 }
 
 enum Offset { zero, ten }
@@ -115,7 +115,8 @@ void main() {
     ..names = const c.Items([c.Items(['a'])])
     ..times = {delay: {delay, null}}
     ..labels = {delay: 'short'}
-    ..counts = {'some': const c.Items([42]), 'none': null};
+    ..counts = {'some': const c.Items([42]), 'none': null}
+    ..homepage = Uri.parse('https://example.com');
 
   final adapter = ExampleAdapter();
   final writer = BinaryWriterImpl(Hive);
@@ -129,10 +130,10 @@ void main() {
   assert(fields[0] == 12);
   assert(fields[2][12].contains(12));
   assert(fields[3][12] == 'short');
-  assert(fields[5] == '');
+  assert(fields[5] == 'https://example.com');
 
   final copy = adapter.read(BinaryReaderImpl(bytes, Hive));
-  assert(copy.delay == delay && copy.homepage == null);
+  assert(copy.delay == delay && copy.homepage == Uri.parse('https://example.com'));
   assert(copy.names!.values.single.values.single == 'a');
   assert(copy.times![delay]!.contains(delay));
   assert(copy.times![delay]!.contains(null));
@@ -167,7 +168,8 @@ void main() {
             'lib/hive_adapters.dart': '''
 $directives
 
-class Converter<T, S extends Object> implements HiveConverter<T, S> {
+class Converter<T extends Object, S extends Object>
+    implements HiveConverter<T, S> {
   const Converter();
   T fromHive(S value) => throw UnimplementedError();
   S toHive(T value) => throw UnimplementedError();

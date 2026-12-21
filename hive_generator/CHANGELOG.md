@@ -1,7 +1,7 @@
 ## 1.13.0
 
 - Adds support for `converters` in `@GenerateAdapters`
-- Requires `hive_ce` 2.26.0 or higher
+- Requires `hive_ce` 2.26.1 or higher
 
 ## 1.12.2
 

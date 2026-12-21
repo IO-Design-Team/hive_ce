@@ -179,7 +179,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
     for (final object in _converters) {
       final converter = (object.type as InterfaceType).forField(nonNullable);
       final [field, stored] = converter.hiveConverter.typeArguments;
-      if (field != type && field != nonNullable) continue;
+      if (field != nonNullable) continue;
       if (result != null) {
         throw InvalidGenerationSourceError(
           'Multiple Hive converters match $type.',
@@ -192,15 +192,14 @@ class ClassAdapterBuilder extends AdapterBuilder {
         typeName: _typeName(converter),
         prefix: _prefix,
       );
-      // Old records can omit a nullable field even if the converter accepts null.
-      final guardNull = read ? type != nonNullable : field != type;
-      final input = guardNull ? 'v' : value;
+      final nullable = type != nonNullable;
+      final input = nullable ? 'v' : value;
       final source = read ? input : '$code.toHive($input)';
       final mapped = _map(stored, source, read, {...path, nonNullable});
       result = read
           ? '$code.fromHive(${mapped ?? _cast(stored, input)})'
           : mapped ?? source;
-      if (guardNull) {
+      if (nullable) {
         result = 'switch ($value) { null => null, final v => $result }';
       }
     }
