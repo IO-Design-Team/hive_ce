@@ -40,7 +40,7 @@ class GenerateAdapters {
 /// @GenerateAdapters([AdapterSpec<Bookmark>()], converters: [UriConverter()])
 /// part 'hive_adapters.g.dart';
 /// ```
-abstract interface class HiveConverter<T, S> {
+abstract interface class HiveConverter<T, S extends Object> {
   /// Restores the field from its stored representation.
   T fromHive(S value);
 
