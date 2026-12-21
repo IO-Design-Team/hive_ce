@@ -1,3 +1,8 @@
+## 1.13.0
+
+- Adds support for `converters` in `@GenerateAdapters`
+- Requires `hive_ce` 2.26.1 or higher
+
 ## 1.12.2
 
 - Speeds up generated `TypeAdapter.read` methods by decoding fields with a `switch` instead of a `Map`

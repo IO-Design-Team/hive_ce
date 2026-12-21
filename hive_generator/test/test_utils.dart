@@ -30,10 +30,13 @@ final _packageRef = RegExp('package:(\\w+)/');
 /// to contain the given string
 ///
 /// Setting [migrate] runs `hive_ce_generator:migrate` instead of the builders
+///
+/// Setting [run] executes the file with its generated part
 Future<void> expectGeneration({
   required Map<String, String> input,
   Map<String, Object> output = const {},
   String? throws,
+  String? run,
   bool migrate = false,
   bool debug = false,
 }) async {
@@ -100,6 +103,21 @@ Future<void> expectGeneration({
     messages: messages,
     result: result,
   );
+  if (run != null) {
+    final part = path.setExtension(run, '.g.dart');
+    File(path.join(project.path, part))
+        .writeAsStringSync(_read(project, part, result)!);
+    final execution = await Process.run(
+      'dart',
+      ['--enable-asserts', run],
+      workingDirectory: project.path,
+    );
+    expect(
+      execution.exitCode,
+      0,
+      reason: '${execution.stdout}${execution.stderr}',
+    );
+  }
 }
 
 Map<String, String> pubspec({

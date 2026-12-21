@@ -44,6 +44,148 @@ class Person {
       );
     });
 
+    test('round trips converted fields and nested collections', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/enums.dart': 'enum Kind { a, b }',
+          'lib/converters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+
+class Items<T extends Object> {
+  const Items(this.values);
+  final List<T> values;
+}
+
+class ItemsConverter<T extends Object> implements HiveConverter<Items<T>, List<T>> {
+  const ItemsConverter();
+  Items<T> fromHive(List<T> value) => Items(value);
+  List<T> toHive(Items<T> value) => value.values;
+}
+
+class UriConverter implements HiveConverter<Uri, String> {
+  static const instance = UriConverter._();
+  const UriConverter._();
+  Uri fromHive(String s) => Uri.parse(s);
+  String toHive(Uri uri) => uri.toString();
+}
+
+enum Offset { zero, ten }
+
+class DurationConverter implements HiveConverter<Duration, int> {
+  const DurationConverter.offset(Offset value) : offset = value == Offset.ten ? 10 : 0;
+  final int offset;
+  Duration fromHive(int value) => Duration(seconds: value - offset);
+  int toHive(Duration value) => value.inSeconds + offset;
+}
+''',
+          'lib/hive_adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+import 'converters.dart' as c;
+import 'enums.dart' as e;
+import 'enums.dart' show Kind;
+
+@GenerateAdapters(
+  [AdapterSpec<Example>()],
+  converters: [
+    c.ItemsConverter(),
+    c.DurationConverter.offset(c.Offset.ten),
+    c.UriConverter.instance,
+  ],
+)
+part 'hive_adapters.g.dart';
+
+class Example {
+  Example({this.delay = Duration.zero});
+  final Duration delay;
+  c.Items<c.Items<String>>? names;
+  Map<Duration, Set<Duration?>>? times;
+  Map<Duration, String>? labels;
+  Map<String, c.Items<int>?>? counts;
+  Uri? homepage;
+  // The generated map callback also uses e.
+  List<List<e.Kind>>? kinds;
+}
+
+void main() {
+  const delay = Duration(seconds: 2);
+  final obj = Example(delay: delay)
+    ..names = const c.Items([c.Items(['a'])])
+    ..times = {delay: {delay, null}}
+    ..labels = {delay: 'short'}
+    ..counts = {'some': const c.Items([42]), 'none': null}
+    ..homepage = Uri.parse('https://example.com');
+
+  final adapter = ExampleAdapter();
+  final writer = BinaryWriterImpl(Hive);
+  adapter.write(writer, obj);
+  final bytes = writer.toBytes();
+  final reader = BinaryReaderImpl(bytes, Hive);
+  final fields = {
+    for (var i = reader.readByte(); i > 0; i--) reader.readByte(): reader.read(),
+  };
+  // Duration also round trips through Hive's built-in adapter.
+  assert(fields[0] == 12);
+  assert(fields[2][12].contains(12));
+  assert(fields[3][12] == 'short');
+  assert(fields[5] == 'https://example.com');
+
+  final copy = adapter.read(BinaryReaderImpl(bytes, Hive));
+  assert(copy.delay == delay && copy.homepage == Uri.parse('https://example.com'));
+  assert(copy.names!.values.single.values.single == 'a');
+  assert(copy.times![delay]!.contains(delay));
+  assert(copy.times![delay]!.contains(null));
+  assert(copy.labels![delay] == 'short');
+  assert(copy.counts!['some']!.values.single == 42);
+  assert(copy.counts!.containsKey('none') && copy.counts!['none'] == null);
+
+  final empty = BinaryWriterImpl(Hive)..writeByte(0);
+  final old = adapter.read(BinaryReaderImpl(empty.toBytes(), Hive));
+  assert(old.delay == Duration.zero && old.names == null && old.homepage == null);
+}
+''',
+        },
+        run: 'lib/hive_adapters.dart',
+      );
+    });
+
+    for (final (converters, error) in [
+      (
+        'Converter<int, List<String>>(), Converter<String, Map<bool, int>>()',
+        'Cyclic Hive converter dependency: int -> String -> int.'
+      ),
+      (
+        'Converter<int, String>(), Converter<int, double>()',
+        'Multiple Hive converters match int.'
+      ),
+    ]) {
+      test(error, () async {
+        await expectGeneration(
+          input: {
+            ...pubspec(),
+            'lib/hive_adapters.dart': '''
+$directives
+
+class Converter<T extends Object, S extends Object>
+    implements HiveConverter<T, S> {
+  const Converter();
+  T fromHive(S value) => throw UnimplementedError();
+  S toHive(T value) => throw UnimplementedError();
+}
+
+@GenerateAdapters([AdapterSpec<Item>()], converters: [$converters])
+class Item {
+  int value = 0;
+}
+''',
+          },
+          throws: error,
+        );
+      });
+    }
+
     test('add type', () async {
       // Adding Person2 should result in Person2 having a typeId of 1 no matter
       // the order in the annotation
