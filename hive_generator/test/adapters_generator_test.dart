@@ -162,11 +162,6 @@ void main() {
         'Multiple Hive converters match int.'
       ),
       (
-        'int value = 0;',
-        'Converter<int, String?>()',
-        'must use a non-nullable storage type'
-      ),
-      (
         'final Uri url; Item(String url) : url = Uri.parse(url);',
         'Converter<Uri, String>()',
         'Cannot pass converted field url of type Uri to a String parameter'
@@ -179,7 +174,7 @@ void main() {
             'lib/hive_adapters.dart': '''
 $directives
 
-class Converter<T, S> implements HiveConverter<T, S> {
+class Converter<T, S extends Object> implements HiveConverter<T, S> {
   const Converter();
   T fromHive(S value) => throw UnimplementedError();
   S toHive(T value) => throw UnimplementedError();

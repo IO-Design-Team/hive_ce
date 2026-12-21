@@ -1,3 +1,6 @@
+// TODO: Remove with Dart 3.11
+// ignore_for_file: unnecessary_ignore, experimental_member_use
+
 import 'dart:typed_data';
 
 import 'package:analyzer/dart/constant/value.dart';
@@ -28,8 +31,6 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
   /// [TypeChecker] for [HiveList].
   final hiveListChecker =
-      // HiveList is experimental but needs its own cast.
-      // ignore: experimental_member_use
       const TypeChecker.typeNamed(HiveList, inPackage: 'hive_ce');
 
   /// [TypeChecker] for [Map].
@@ -174,14 +175,15 @@ class ClassAdapterBuilder extends AdapterBuilder {
     Set<DartType> path = const {},
   }) {
     if (_converters.isEmpty) return null;
-    if (path.contains(type)) {
+    final nonNullable = _library.typeSystem.promoteToNonNull(type);
+    if (path.contains(nonNullable)) {
       throw InvalidGenerationSourceError(
-        'Cyclic Hive converter dependency: ${[...path, type].join(' -> ')}.',
+        'Cyclic Hive converter dependency: '
+        '${[...path, nonNullable].join(' -> ')}.',
         element: cls,
       );
     }
 
-    final nonNullable = _library.typeSystem.promoteToNonNull(type);
     String? result;
     for (final object in _converters) {
       final converter = (object.type as InterfaceType).forField(nonNullable);
@@ -190,14 +192,6 @@ class ClassAdapterBuilder extends AdapterBuilder {
       if (result != null) {
         throw InvalidGenerationSourceError(
           'Multiple Hive converters match $type.',
-          element: cls,
-        );
-      }
-
-      if (_library.typeSystem.isNullable(stored)) {
-        throw InvalidGenerationSourceError(
-          '$converter must use a non-nullable storage type. '
-          'Null is reserved for missing or null fields.',
           element: cls,
         );
       }
@@ -211,7 +205,7 @@ class ClassAdapterBuilder extends AdapterBuilder {
       final guardNull = read ? type != nonNullable : field != type;
       final input = guardNull ? 'v' : value;
       final source = read ? input : '$code.toHive($input)';
-      final mapped = _map(stored, source, read, {...path, type});
+      final mapped = _map(stored, source, read, {...path, nonNullable});
       result = read
           ? '$code.fromHive(${mapped ?? _cast(stored, input)})'
           : mapped ?? source;

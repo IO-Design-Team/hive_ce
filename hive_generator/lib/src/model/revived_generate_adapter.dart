@@ -20,8 +20,7 @@ class RevivedGenerateAdapters {
 
   /// Revive a GenerateAdapters annotation
   RevivedGenerateAdapters(ConstantReader annotation)
-      : converters = annotation.read('converters').listValue,
-        specs = annotation
+      : specs = annotation
             .read('specs')
             .listValue
             .map(RevivedAdapterSpec.fromObject)
@@ -32,7 +31,8 @@ class RevivedGenerateAdapters {
             .setValue
             .map((e) => e.toIntValue())
             .whereType<int>()
-            .toSet();
+            .toSet(),
+        converters = annotation.read('converters').listValue;
 }
 
 /// A revived adapter spec
