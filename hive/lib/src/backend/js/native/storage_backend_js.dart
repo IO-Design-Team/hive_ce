@@ -60,7 +60,11 @@ class StorageBackendJs extends StorageBackend {
         return null;
       } else if (value is Uint8List) {
         if (!_isEncoded(value)) {
-          return value.buffer.toJS;
+          // The list may be a view, so copy when it does not span its buffer
+          final bytes = value.lengthInBytes == value.buffer.lengthInBytes
+              ? value
+              : Uint8List.fromList(value);
+          return bytes.buffer.toJS;
         }
       } else if (value is double || value is bool || value is String) {
         // Ints and lists need type IDs to survive the round trip through JS

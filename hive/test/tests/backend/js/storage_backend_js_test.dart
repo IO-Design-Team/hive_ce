@@ -69,6 +69,11 @@ void main() async {
         final buffer =
             backend.encodeValue(Frame('key', bytes)) as JSArrayBuffer;
         expect(Uint8List.view(buffer.toDart), [1, 2, 3]);
+
+        final view = Uint8List.sublistView(bytes, 1, 2);
+        final viewBuffer =
+            backend.encodeValue(Frame('key', view)) as JSArrayBuffer;
+        expect(Uint8List.view(viewBuffer.toDart), [2]);
       });
 
       test('crypto', () {
