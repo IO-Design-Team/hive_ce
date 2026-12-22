@@ -1,3 +1,7 @@
+## 2.26.2
+
+- Fixes storing `Uint8List` views on web persisting the entire backing buffer instead of only the visible bytes (by [@Mihey-web](https://github.com/Mihey-web) in [#456](https://github.com/IO-Design-Team/hive_ce/pull/456))
+
 ## 2.26.1
 
 - Adds `HiveConverter` and `GenerateAdapters.converters`
