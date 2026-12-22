@@ -36,6 +36,14 @@ void main() {
         'Uint8List',
         () => _check<Uint8List>(lazy, Uint8List.fromList([1, 2, 3])),
       );
+
+      test(
+        'Uint8List view',
+        () => _check<Uint8List>(
+          lazy,
+          Uint8List.sublistView(Uint8List.fromList([0, 1, 2, 3, 4]), 1, 4),
+        ),
+      );
     });
   }
 }

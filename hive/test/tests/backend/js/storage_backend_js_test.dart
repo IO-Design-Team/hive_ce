@@ -71,6 +71,32 @@ void main() async {
         expect(Uint8List.view(buffer.toDart), [1, 2, 3]);
       });
 
+      test('Uint8List views', () {
+        final backend = _getBackend();
+        final bytes = Uint8List.fromList([1, 2, 3]);
+        final prefixedBuffer = Uint8List.fromList([0x90, 0xA9, 1, 2, 3]);
+
+        for (final (view, expected) in [
+          (Uint8List.sublistView(bytes, 1, 2), [2]),
+          (Uint8List.sublistView(bytes, 0, 2), [1, 2]),
+          (Uint8List.sublistView(bytes, 1, 1), <int>[]),
+          // Buffer starts with signature, view does not
+          (Uint8List.sublistView(prefixedBuffer, 2), [1, 2, 3]),
+        ]) {
+          final encoded =
+              backend.encodeValue(Frame('key', view)) as JSArrayBuffer;
+          expect(Uint8List.view(encoded.toDart), expected);
+          expect(backend.decodeValue(encoded), expected);
+        }
+
+        // View starts with signature inside a larger buffer
+        final innerPrefixBuffer = Uint8List.fromList([1, 2, 0x90, 0xA9, 3]);
+        final prefixedView = Uint8List.sublistView(innerPrefixBuffer, 2);
+        final prefixedEncoded =
+            backend.encodeValue(Frame('key', prefixedView)) as JSArrayBuffer;
+        expect(backend.decodeValue(prefixedEncoded), [0x90, 0xA9, 3]);
+      });
+
       test('crypto', () {
         final backend =
             StorageBackendJs(_nullDatabase, testCipher, 'box', testRegistry);
