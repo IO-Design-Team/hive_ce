@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Hive CE Documentation
+    url: https://docs.hive.isar.community
+    about: Read the guides, migration docs, and FAQ before opening an issue.

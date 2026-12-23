@@ -1,6 +1,6 @@
 ---
 name: Question
-about: Describe this issue template's purpose here.
+about: Ask a question about using Hive CE
 title: ''
 labels: question
 assignees: ''
@@ -8,14 +8,14 @@ assignees: ''
 ---
 
 **Question**
-Please explain the problem you are running into.
+Please explain what you are trying to do or the problem you are running into.
 
 **Code sample**
 ```dart
-Provide a few simple lines of code to show your problem.
+// Relevant code snippet
 ```
 
 **Version**
- - Platform: iOS, Android, Mac, Windows, Linux, Web
- - Flutter version: [e.g. 1.5.4]
- - Hive version: [e.g. 0.5.0]
+- Platform: iOS, Android, macOS, Windows, Linux, Web
+- Dart / Flutter version:
+- `hive_ce` version:
