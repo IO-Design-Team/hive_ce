@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: Suggest an idea for Hive CE
 title: ''
 labels: enhancement
 assignees: ''
@@ -8,7 +8,7 @@ assignees: ''
 ---
 
 **Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+A clear and concise description of what the problem is.
 
 **Describe the solution you'd like**
 A clear and concise description of what you want to happen.
@@ -17,6 +17,6 @@ A clear and concise description of what you want to happen.
 A clear and concise description of any alternative solutions or features you've considered.
 
 **Version**
- - Platform: iOS, Android, Mac, Windows, Linux, Web
- - Flutter version: [e.g. 1.5.4]
- - Hive version: [e.g. 0.5.0]
+- Platform: iOS, Android, macOS, Windows, Linux, Web
+- Dart / Flutter version:
+- `hive_ce` version:

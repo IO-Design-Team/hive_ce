@@ -1,11 +1,11 @@
 {
-    "name": "hive_ce_inspector",
-    "short_name": "hive_ce_inspector",
+    "name": "Hive CE Inspector",
+    "short_name": "Hive CE Inspector",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#141417",
+    "theme_color": "#F59E0B",
+    "description": "Inspector for Hive CE boxes",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

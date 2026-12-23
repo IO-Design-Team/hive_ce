@@ -47,6 +47,7 @@ Hive CE is a spiritual continuation of Hive v2 with the following new features:
   - Generate adapters for classes outside the current package
   - Register every generated adapter in one call with the `HiveRegistrar` extension
   - Support for Freezed, constructor parameter defaults, and named imports
+  - Custom field conversion with `HiveConverter` and `GenerateAdapters.converters`
 - **Types**
   - Built-in support for `Set` and `Duration`
   - `DateTime` and `Duration` keep microsecond precision
@@ -59,11 +60,11 @@ Hive CE is a spiritual continuation of Hive v2 with the following new features:
 
 ## Getting Started
 
-Hive CE requires Dart 3. Ensure that you have the following in your `pubspec.yaml` file:
+Hive CE requires Dart 3.4 or later. Ensure that you have the following in your `pubspec.yaml` file:
 
 ```yaml
 environment:
-  sdk: ^3.0.0
+  sdk: ^3.4.0
 ```
 
 ## Usage
