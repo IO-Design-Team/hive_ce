@@ -711,8 +711,7 @@ void main() {
     });
 
     group('.beginClearTransaction()', () {
-      test('clears store, disposes HiveObjects, resets counters, and notifies',
-          () {
+      test('clears and rolls back entries, HiveObjects, and counters', () {
         final box = MockBox();
         final notifier = MockChangeNotifier();
         final hiveObject = TestHiveObject();
@@ -744,25 +743,8 @@ void main() {
         verify(
           () => notifier.notify(Frame.deleted('obj'), deletedValue: hiveObject),
         );
-      });
 
-      test('rollback restores entries, HiveObjects, and counters', () {
-        final box = MockBox();
-        final notifier = MockChangeNotifier();
-        final hiveObject = TestHiveObject();
-        final keystore = Keystore.debug(
-          box: box,
-          notifier: notifier,
-          frames: [
-            Frame(5, 'val1'),
-            Frame('obj', hiveObject),
-            Frame('dead', 'dead'),
-          ],
-        );
-        keystore.insert(Frame.deleted('dead'));
-        keystore.beginClearTransaction();
         reset(notifier);
-
         keystore.cancelTransaction();
 
         expect(keystore.frames, [Frame(5, 'val1'), Frame('obj', hiveObject)]);

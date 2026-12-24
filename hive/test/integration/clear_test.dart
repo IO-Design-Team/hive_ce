@@ -22,23 +22,24 @@ void main() {
     await box.put('other', 'old');
     await box.add('initial');
 
+    void verifyState() {
+      expect(box.get('key'), 'v1');
+      expect(box.containsKey('other'), false);
+      expect(box.get(0), 'added');
+      expect(box.length, 2);
+    }
+
     final clearFuture = box.clear();
     final putFuture = box.put('key', 'v1');
     final addFuture = box.add('added');
 
-    expect(box.get('key'), 'v1');
-    expect(box.containsKey('other'), false);
-    expect(box.get(0), 'added');
-    expect(box.length, 2);
+    verifyState();
 
     expect(await clearFuture, 3);
     await putFuture;
     expect(await addFuture, 0);
 
-    expect(box.get('key'), 'v1');
-    expect(box.containsKey('other'), false);
-    expect(box.get(0), 'added');
-    expect(box.length, 2);
+    verifyState();
 
     await box.close();
     box = await hive.openBox<dynamic>(
@@ -46,10 +47,7 @@ void main() {
       compactionStrategy: (entries, deletedEntries) => false,
       crashRecovery: false,
     );
-    expect(box.get('key'), 'v1');
-    expect(box.containsKey('other'), false);
-    expect(box.get(0), 'added');
-    expect(box.length, 2);
+    verifyState();
   });
 
   test('failed overwrite queued after clear restores the prior queued write',

@@ -20,10 +20,10 @@ class KeyTransaction<E> {
   final bool isClear;
 
   /// The deleted entry count before a clear transaction
-  final int? previousDeletedEntries;
+  final int previousDeletedEntries;
 
   /// The auto-increment counter before a clear transaction
-  final int? previousAutoIncrement;
+  final int previousAutoIncrement;
 
   /// The values that have been added
   final List<dynamic> added = [];
@@ -36,8 +36,8 @@ class KeyTransaction<E> {
   KeyTransaction({
     this.frames = const [],
     this.isClear = false,
-    this.previousDeletedEntries,
-    this.previousAutoIncrement,
+    this.previousDeletedEntries = 0,
+    this.previousAutoIncrement = -1,
   });
 }
 
@@ -246,29 +246,16 @@ class Keystore<E> {
 
   /// Not part of public API
   int beginClearTransaction() {
-    final frameList = frames.toList();
     final transaction = KeyTransaction<E>(
       isClear: true,
       previousDeletedEntries: _deletedEntries,
       previousAutoIncrement: _autoIncrement,
     );
-    for (final frame in frameList) {
+    for (final frame in frames) {
       transaction.deleted[frame.key] = frame;
     }
-
-    _store.clear();
-    _deletedEntries = 0;
-    _autoIncrement = -1;
     transactions.add(transaction);
-
-    for (final frame in frameList) {
-      if (frame.value is HiveObjectMixin) {
-        (frame.value as HiveObjectMixin).dispose();
-      }
-      _notifier.notify(Frame.deleted(frame.key), deletedValue: frame.value);
-    }
-
-    return frameList.length;
+    return clear();
   }
 
   /// Not part of public API
@@ -328,14 +315,9 @@ class Keystore<E> {
     }
 
     if (canceled.isClear) {
-      final previousDeletedEntries = canceled.previousDeletedEntries;
-      if (previousDeletedEntries != null) {
-        _deletedEntries += previousDeletedEntries;
-      }
-      final previousAutoIncrement = canceled.previousAutoIncrement;
-      if (previousAutoIncrement != null &&
-          previousAutoIncrement > _autoIncrement) {
-        _autoIncrement = previousAutoIncrement;
+      _deletedEntries += canceled.previousDeletedEntries;
+      if (canceled.previousAutoIncrement > _autoIncrement) {
+        _autoIncrement = canceled.previousAutoIncrement;
       }
     }
   }
@@ -345,6 +327,8 @@ class Keystore<E> {
     final frameList = frames.toList();
 
     _store.clear();
+    _deletedEntries = 0;
+    _autoIncrement = -1;
 
     for (final frame in frameList) {
       if (frame.value is HiveObjectMixin) {
@@ -353,8 +337,6 @@ class Keystore<E> {
       _notifier.notify(Frame.deleted(frame.key), deletedValue: frame.value);
     }
 
-    _deletedEntries = 0;
-    _autoIncrement = -1;
     return frameList.length;
   }
 
