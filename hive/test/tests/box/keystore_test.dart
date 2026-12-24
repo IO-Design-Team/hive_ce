@@ -59,6 +59,21 @@ void main() {
       );
     });
 
+    test('.committedFrames handles pending clear transactions', () {
+      final existing = Frame('existing', 'v0', length: 10, offset: 0);
+      final keystore = Keystore.debug(frames: [existing]);
+
+      final writtenFrame = Frame('written', 'v1', length: 10, offset: 10);
+      keystore.beginTransaction([writtenFrame]);
+      keystore.beginClearTransaction();
+      keystore.beginTransaction([Frame('pending', 'v2')]);
+
+      expect(
+        keystore.committedFrames.toSet(),
+        {existing, writtenFrame},
+      );
+    });
+
     test('.autoIncrement() updates auto increment value', () {
       final keystore = Keystore.debug();
       expect(keystore.autoIncrement(), 0);
@@ -670,6 +685,153 @@ void main() {
             ..deleted['key'] = Frame('key', 'val1'),
         ]);
         verifyZeroInteractions(notifier);
+      });
+
+      test('delete then clear', () {
+        final notifier = MockChangeNotifier();
+        final keystore = Keystore.debug(
+          frames: [Frame('key', 'val1')],
+          notifier: notifier,
+        );
+        keystore.beginTransaction([Frame.deleted('key')]);
+        keystore.beginClearTransaction();
+        reset(notifier);
+
+        keystore.cancelTransaction();
+        expect(keystore.frames, []);
+        expectTrx(keystore.transactions, [
+          KeyTransaction(isClear: true)..deleted['key'] = Frame('key', 'val1'),
+        ]);
+        verifyZeroInteractions(notifier);
+
+        keystore.cancelTransaction();
+        expect(keystore.frames, [Frame('key', 'val1')]);
+        verify(() => notifier.notify(Frame('key', 'val1')));
+      });
+    });
+
+    group('.beginClearTransaction()', () {
+      test('clears store, disposes HiveObjects, resets counters, and notifies',
+          () {
+        final box = MockBox();
+        final notifier = MockChangeNotifier();
+        final hiveObject = TestHiveObject();
+        final keystore = Keystore.debug(
+          box: box,
+          notifier: notifier,
+          frames: [
+            Frame(5, 'val1'),
+            Frame('obj', hiveObject),
+            Frame('dead', 'dead'),
+          ],
+        );
+        keystore.insert(Frame.deleted('dead'));
+        reset(notifier);
+
+        final count = keystore.beginClearTransaction();
+
+        expect(count, 2);
+        expect(keystore.frames, []);
+        expect(keystore.deletedEntries, 0);
+        expect(keystore.autoIncrement(), 0);
+        expect(hiveObject.key, null);
+        expect(hiveObject.box, null);
+        expect(keystore.transactions.length, 1);
+        expect(keystore.transactions.first.isClear, true);
+        verify(
+          () => notifier.notify(Frame.deleted(5), deletedValue: 'val1'),
+        );
+        verify(
+          () => notifier.notify(Frame.deleted('obj'), deletedValue: hiveObject),
+        );
+      });
+
+      test('rollback restores entries, HiveObjects, and counters', () {
+        final box = MockBox();
+        final notifier = MockChangeNotifier();
+        final hiveObject = TestHiveObject();
+        final keystore = Keystore.debug(
+          box: box,
+          notifier: notifier,
+          frames: [
+            Frame(5, 'val1'),
+            Frame('obj', hiveObject),
+            Frame('dead', 'dead'),
+          ],
+        );
+        keystore.insert(Frame.deleted('dead'));
+        keystore.beginClearTransaction();
+        reset(notifier);
+
+        keystore.cancelTransaction();
+
+        expect(keystore.frames, [Frame(5, 'val1'), Frame('obj', hiveObject)]);
+        expect(keystore.deletedEntries, 1);
+        expect(keystore.autoIncrement(), 6);
+        expect(hiveObject.key, 'obj');
+        expect(hiveObject.box, same(box));
+        expect(keystore.transactions, isEmpty);
+        verify(() => notifier.notify(Frame(5, 'val1')));
+        verify(() => notifier.notify(Frame('obj', hiveObject)));
+      });
+
+      test('rollback followed by pending put transfers overwritten keys', () {
+        final notifier = MockChangeNotifier();
+        final keystore = Keystore.debug(
+          notifier: notifier,
+          frames: [
+            Frame(3, 'v0'),
+            Frame('kept', 'old'),
+          ],
+        );
+        keystore.beginClearTransaction();
+        keystore.beginTransaction([Frame(3, 'v1'), Frame(10, 'ten')]);
+        reset(notifier);
+
+        keystore.cancelTransaction();
+
+        expect(
+          keystore.frames,
+          [Frame(3, 'v1'), Frame(10, 'ten'), Frame('kept', 'old')],
+        );
+        expect(keystore.autoIncrement(), 11);
+        expectTrx(keystore.transactions, [
+          KeyTransaction()
+            ..added.addAll([3, 10])
+            ..deleted[3] = Frame(3, 'v0'),
+        ]);
+        verify(() => notifier.notify(Frame('kept', 'old')));
+        verifyNoMoreInteractions(notifier);
+
+        keystore.cancelTransaction();
+        expect(keystore.frames, [Frame(3, 'v0'), Frame('kept', 'old')]);
+      });
+
+      test('rollback followed by second clear transfers evicted frames', () {
+        final notifier = MockChangeNotifier();
+        final keystore = Keystore.debug(
+          notifier: notifier,
+          frames: [Frame('key1', 'val1'), Frame('key2', 'val2')],
+        );
+        keystore.beginClearTransaction();
+        keystore.beginClearTransaction();
+        reset(notifier);
+
+        keystore.cancelTransaction();
+
+        expect(keystore.frames, []);
+        expectTrx(keystore.transactions, [
+          KeyTransaction(isClear: true)
+            ..deleted['key1'] = Frame('key1', 'val1')
+            ..deleted['key2'] = Frame('key2', 'val2'),
+        ]);
+        verifyZeroInteractions(notifier);
+
+        keystore.cancelTransaction();
+        expect(
+          keystore.frames,
+          [Frame('key1', 'val1'), Frame('key2', 'val2')],
+        );
       });
     });
 

@@ -3,6 +3,7 @@
 - Speeds up string serialization and key indexing while reducing write memory usage
 - Fixes `StorageBackendJs.clear()` resolving before the IndexedDB transaction completes on web
 - Fixes compaction dropping already-persisted entries when writes or deletes are queued behind it
+- Fixes writes queued during `Box.clear()` being dropped from memory
 
 ## 2.26.3
 

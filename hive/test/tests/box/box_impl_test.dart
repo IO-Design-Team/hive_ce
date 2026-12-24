@@ -270,6 +270,54 @@ void main() {
       });
     });
 
+    group('.clear()', () {
+      test('commits clear transaction and returns cleared count', () async {
+        final backend = MockStorageBackend();
+        final keystore = MockKeystore();
+        when(keystore.beginClearTransaction).thenReturn(2);
+        returnFutureVoid(when(backend.clear));
+
+        final box = _getBox(backend: backend, keystore: keystore);
+
+        expect(await box.clear(), 2);
+        verifyInOrder([
+          keystore.beginClearTransaction,
+          backend.clear,
+          keystore.commitTransaction,
+        ]);
+      });
+
+      test('rolls back clear transaction on backend failure', () async {
+        final backend = MockStorageBackend();
+        final box = _getBox(backend: backend);
+        final object = TestHiveObject();
+        returnFutureVoid(when(() => backend.writeFrames(any())));
+        await box.put(5, object);
+        await box.put('key', 'val');
+
+        final failure = StateError('Backend clear failed.');
+        when(backend.clear).thenThrow(failure);
+
+        await expectLater(box.clear(), throwsA(same(failure)));
+
+        expect(box.get(5), same(object));
+        expect(box.get('key'), 'val');
+        expect(object.key, 5);
+        expect(object.box, same(box));
+        expect(object.isInBox, isTrue);
+        expect(box.keystore.autoIncrement(), 6);
+      });
+
+      test('throws if box is closed', () async {
+        final backend = MockStorageBackend();
+        returnFutureVoid(when(backend.close));
+
+        final box = _getBox(backend: backend);
+        await box.close();
+        expect(box.clear, throwsHiveError(['closed']));
+      });
+    });
+
     test('.toMap()', () {
       final box = _getBox(
         keystore: Keystore.debug(

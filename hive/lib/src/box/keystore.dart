@@ -16,6 +16,15 @@ class KeyTransaction<E> {
   /// The frames written by this transaction
   final List<Frame> frames;
 
+  /// Whether this transaction clears the store
+  final bool isClear;
+
+  /// The deleted entry count before a clear transaction
+  final int? previousDeletedEntries;
+
+  /// The auto-increment counter before a clear transaction
+  final int? previousAutoIncrement;
+
   /// The values that have been added
   final List<dynamic> added = [];
 
@@ -24,7 +33,12 @@ class KeyTransaction<E> {
 
   /// Not part of public API
   @visibleForTesting
-  KeyTransaction([this.frames = const []]);
+  KeyTransaction({
+    this.frames = const [],
+    this.isClear = false,
+    this.previousDeletedEntries,
+    this.previousAutoIncrement,
+  });
 }
 
 /// Not part of public API
@@ -84,9 +98,13 @@ class Keystore<E> {
       if (frame.offset != -1) yield frame;
     }
 
-    // An unwritten overwrite or delete holds the persisted frame for rollback.
+    // An unwritten overwrite, delete, or clear holds persisted frames for
+    // rollback.
     for (final transaction in transactions) {
-      if (transaction.frames.first.offset != -1) continue;
+      if (transaction.frames.isNotEmpty &&
+          transaction.frames.first.offset != -1) {
+        continue;
+      }
       for (final frame in transaction.deleted.values) {
         if (frame.offset != -1) yield frame;
       }
@@ -206,7 +224,7 @@ class Keystore<E> {
 
   /// Not part of public API
   bool beginTransaction(List<Frame> newFrames) {
-    final transaction = KeyTransaction<E>(newFrames);
+    final transaction = KeyTransaction<E>(frames: newFrames);
     for (final frame in newFrames) {
       if (!frame.deleted) {
         transaction.added.add(frame.key);
@@ -227,13 +245,40 @@ class Keystore<E> {
   }
 
   /// Not part of public API
+  int beginClearTransaction() {
+    final frameList = frames.toList();
+    final transaction = KeyTransaction<E>(
+      isClear: true,
+      previousDeletedEntries: _deletedEntries,
+      previousAutoIncrement: _autoIncrement,
+    );
+    for (final frame in frameList) {
+      transaction.deleted[frame.key] = frame;
+    }
+
+    _store.clear();
+    _deletedEntries = 0;
+    _autoIncrement = -1;
+    transactions.add(transaction);
+
+    for (final frame in frameList) {
+      if (frame.value is HiveObjectMixin) {
+        (frame.value as HiveObjectMixin).dispose();
+      }
+      _notifier.notify(Frame.deleted(frame.key), deletedValue: frame.value);
+    }
+
+    return frameList.length;
+  }
+
+  /// Not part of public API
   void commitTransaction() {
     transactions.removeFirst();
   }
 
   KeyTransaction<E>? _findPendingTransaction(dynamic key) {
     for (final t in transactions) {
-      if (t.deleted.containsKey(key) || t.added.contains(key)) {
+      if (t.isClear || t.deleted.containsKey(key) || t.added.contains(key)) {
         return t;
       }
     }
@@ -281,6 +326,18 @@ class Keystore<E> {
       }
       _notifier.notify(Frame.deleted(key), deletedValue: deletedValue);
     }
+
+    if (canceled.isClear) {
+      final previousDeletedEntries = canceled.previousDeletedEntries;
+      if (previousDeletedEntries != null) {
+        _deletedEntries += previousDeletedEntries;
+      }
+      final previousAutoIncrement = canceled.previousAutoIncrement;
+      if (previousAutoIncrement != null &&
+          previousAutoIncrement > _autoIncrement) {
+        _autoIncrement = previousAutoIncrement;
+      }
+    }
   }
 
   /// Not part of public API
@@ -288,14 +345,6 @@ class Keystore<E> {
     final frameList = frames.toList();
 
     _store.clear();
-    // A failed write can still roll back to an earlier write queued after clear.
-    if (transactions.isNotEmpty) {
-      final pending = HashSet<Frame>.identity();
-      for (final transaction in transactions) {
-        transaction.deleted.removeWhere((_, frame) => !pending.contains(frame));
-        pending.addAll(transaction.frames);
-      }
-    }
 
     for (final frame in frameList) {
       if (frame.value is HiveObjectMixin) {
