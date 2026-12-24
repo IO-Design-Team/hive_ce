@@ -13,8 +13,8 @@ class IndexableSkipList<K, V> {
     List.filled(_maxHeight, 0),
   );
 
-  // Cache one predecessor per level so mutations only search once.
   late final _previous = List.filled(_maxHeight, _head);
+  final _rank = List.filled(_maxHeight, 0);
 
   final Random _random;
 
@@ -39,7 +39,7 @@ class IndexableSkipList<K, V> {
 
   /// Not part of public API
   V? insert(K key, V? value) {
-    final existingNode = _getNode(key, previous: _previous);
+    final existingNode = _getNode(key, recordPath: true);
     if (existingNode != null) {
       final oldValue = existingNode.value;
       existingNode.value = value;
@@ -54,6 +54,7 @@ class IndexableSkipList<K, V> {
     if (newLevel >= _height) {
       newLevel = _height++;
       _previous[newLevel] = _head;
+      _rank[newLevel] = 0;
     }
 
     final newNode = _Node<K, V>(
@@ -63,7 +64,7 @@ class IndexableSkipList<K, V> {
       List.filled(newLevel + 1, 0),
     );
 
-    var distance = 0;
+    final rank = _rank[0];
     for (var level = 0; level < _height; level++) {
       final current = _previous[level];
       final next = current.next[level];
@@ -72,16 +73,7 @@ class IndexableSkipList<K, V> {
         continue;
       }
 
-      // Each higher level adds the distance between its predecessor and
-      // the one below. Split the existing span at the new node.
-      if (level > 0) {
-        var node = current;
-        while (node != _previous[level - 1]) {
-          node = node.next[level - 1] ??
-              (throw StateError('Skip list is inconsistent.'));
-          distance += node.width[level - 1];
-        }
-      }
+      final distance = rank - _rank[level];
       newNode.width[level] = distance + 1;
       if (next != null) next.width[level] -= distance;
       newNode.next[level] = next;
@@ -94,7 +86,7 @@ class IndexableSkipList<K, V> {
 
   /// Not part of public API
   V? delete(K key) {
-    final node = _getNode(key, previous: _previous, deleting: true);
+    final node = _getNode(key, recordPath: true, stopOnMatch: false);
     if (node == null) return null;
 
     for (var level = _height - 1; level >= 0; level--) {
@@ -140,30 +132,34 @@ class IndexableSkipList<K, V> {
 
   _Node<K, V>? _getNode(
     K key, {
-    List<_Node<K, V>>? previous,
-    bool deleting = false,
+    bool recordPath = false,
+    bool stopOnMatch = true,
   }) {
     var current = _head;
+    var pos = 0;
     _Node<K, V>? upper;
     _Node<K, V>? match;
     for (var level = _height - 1; level >= 0; level--) {
       while (true) {
         final next = current.next[level];
-        // The upper bound was already compared on a higher level.
+        // Already compared on a higher level.
         if (next == null || next == upper) break;
         final comparison = _comparator(key, next.key as K);
         if (comparison == 0) {
-          // Only deletion needs every predecessor of an existing key.
-          if (!deleting) return next;
+          if (stopOnMatch) return next;
           match = next;
         }
         if (comparison <= 0) {
           upper = next;
           break;
         }
+        if (recordPath) pos += next.width[level];
         current = next;
       }
-      previous?[level] = current;
+      if (recordPath) {
+        _previous[level] = current;
+        _rank[level] = pos;
+      }
     }
     return match;
   }

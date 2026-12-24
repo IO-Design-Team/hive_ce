@@ -117,29 +117,19 @@ class BinaryWriterImpl extends BinaryWriter {
     writeByte(value ? 1 : 0);
   }
 
-  void _writeUtf8(String value, int prefixLength) {
-    _reserveBytes(prefixLength);
-    final start = _offset + prefixLength;
-
-    // ASCII code units are already UTF-8 bytes. Copy them directly until
-    // the first non-ASCII character or the end of the current buffer.
+  void _writeUtf8(String value) {
+    final length = value.length;
+    _reserveBytes(length);
+    final start = _offset;
     var i = 0;
-    while (i < value.length && start + i < _buffer.length) {
+    for (; i < length; i++) {
       final unit = value.codeUnitAt(i);
       if (unit > 127) break;
       _buffer[start + i] = unit;
-      i++;
     }
     _offset = start + i;
-    if (i < value.length) {
+    if (i < length) {
       _addBytes(BinaryWriter.utf8Encoder.convert(value, i));
-    }
-
-    final byteCount = _offset - start;
-    if (prefixLength == 4) {
-      _buffer.writeUint32(start - 4, byteCount);
-    } else if (prefixLength == 1) {
-      _buffer[start - 1] = byteCount;
     }
   }
 
@@ -150,7 +140,15 @@ class BinaryWriterImpl extends BinaryWriter {
     Converter<String, List<int>> encoder = BinaryWriter.utf8Encoder,
   }) {
     if (identical(encoder, BinaryWriter.utf8Encoder)) {
-      _writeUtf8(value, writeByteCount ? 4 : 0);
+      if (writeByteCount) {
+        final start = _offset;
+        _reserveBytes(4);
+        _offset += 4;
+        _writeUtf8(value);
+        _buffer.writeUint32(start, _offset - start - 4);
+      } else {
+        _writeUtf8(value);
+      }
     } else {
       writeByteList(encoder.convert(value), writeLength: writeByteCount);
     }
@@ -245,7 +243,10 @@ class BinaryWriterImpl extends BinaryWriter {
 
     if (key is String) {
       writeByte(FrameKeyType.utf8StringT);
-      _writeUtf8(key, 1);
+      final start = _offset;
+      writeByte(0);
+      _writeUtf8(key);
+      _buffer[start] = _offset - start - 1;
     } else {
       writeByte(FrameKeyType.uintT);
       writeUint32(key as int);
