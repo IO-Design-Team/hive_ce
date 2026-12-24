@@ -367,14 +367,13 @@ jobs:
             os: ubuntu-latest
             device: emulator-5554
           - platform: ios
-            # Avoid iOS 26 simulator boot regression (CoreLocationMigrator ~4m) on macos-26-arm64.
-            os: macos-15
+            os: namespace-profile-macos
             device: ios
           - platform: linux
             os: ubuntu-latest
             device: linux
           - platform: macos
-            os: macos-latest
+            os: namespace-profile-macos
             device: macos
           - platform: windows
             os: windows-latest
