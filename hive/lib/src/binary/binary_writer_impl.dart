@@ -117,17 +117,41 @@ class BinaryWriterImpl extends BinaryWriter {
     writeByte(value ? 1 : 0);
   }
 
+  void _writeUtf8(String value) {
+    final length = value.length;
+    _reserveBytes(length);
+    final start = _offset;
+    var i = 0;
+    for (; i < length; i++) {
+      final unit = value.codeUnitAt(i);
+      if (unit > 127) break;
+      _buffer[start + i] = unit;
+    }
+    _offset = start + i;
+    if (i < length) {
+      _addBytes(BinaryWriter.utf8Encoder.convert(value, i));
+    }
+  }
+
   @override
   void writeString(
     String value, {
     bool writeByteCount = true,
     Converter<String, List<int>> encoder = BinaryWriter.utf8Encoder,
   }) {
-    final bytes = encoder.convert(value);
-    if (writeByteCount) {
-      writeUint32(bytes.length);
+    if (identical(encoder, BinaryWriter.utf8Encoder)) {
+      if (writeByteCount) {
+        final start = _offset;
+        _reserveBytes(4);
+        _offset += 4;
+        _writeUtf8(value);
+        _buffer.writeUint32(start, _offset - start - 4);
+      } else {
+        _writeUtf8(value);
+      }
+    } else {
+      writeByteList(encoder.convert(value), writeLength: writeByteCount);
     }
-    _addBytes(bytes);
   }
 
   @override
@@ -188,9 +212,7 @@ class BinaryWriterImpl extends BinaryWriter {
       writeUint32(list.length);
     }
     for (final str in list) {
-      final strBytes = encoder.convert(str);
-      writeUint32(strBytes.length);
-      _addBytes(strBytes);
+      writeString(str, encoder: encoder);
     }
   }
 
@@ -221,9 +243,10 @@ class BinaryWriterImpl extends BinaryWriter {
 
     if (key is String) {
       writeByte(FrameKeyType.utf8StringT);
-      final bytes = BinaryWriter.utf8Encoder.convert(key);
-      writeByte(bytes.length);
-      _addBytes(bytes);
+      final start = _offset;
+      writeByte(0);
+      _writeUtf8(key);
+      _buffer[start] = _offset - start - 1;
     } else {
       writeByte(FrameKeyType.uintT);
       writeUint32(key as int);

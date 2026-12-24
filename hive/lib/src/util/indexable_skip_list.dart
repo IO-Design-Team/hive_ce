@@ -13,6 +13,9 @@ class IndexableSkipList<K, V> {
     List.filled(_maxHeight, 0),
   );
 
+  late final _previous = List.filled(_maxHeight, _head);
+  final _rank = List.filled(_maxHeight, 0);
+
   final Random _random;
 
   final Comparator<K> _comparator;
@@ -36,7 +39,7 @@ class IndexableSkipList<K, V> {
 
   /// Not part of public API
   V? insert(K key, V? value) {
-    final existingNode = _getNode(key);
+    final existingNode = _getNode(key, recordPath: true);
     if (existingNode != null) {
       final oldValue = existingNode.value;
       existingNode.value = value;
@@ -50,6 +53,8 @@ class IndexableSkipList<K, V> {
     }
     if (newLevel >= _height) {
       newLevel = _height++;
+      _previous[newLevel] = _head;
+      _rank[newLevel] = 0;
     }
 
     final newNode = _Node<K, V>(
@@ -59,53 +64,20 @@ class IndexableSkipList<K, V> {
       List.filled(newLevel + 1, 0),
     );
 
-    var current = _head;
-    // Next & Down
-    for (var level = _height - 1; level >= 0; level--) {
-      while (true) {
-        final next = current.next[level];
-        if (next == null || _comparator(key, next.key as K) < 0) break;
-        current = next;
-      }
-
-      // CHANGE 1 - Increase all the above node's width by 1
+    final rank = _rank[0];
+    for (var level = 0; level < _height; level++) {
+      final current = _previous[level];
+      final next = current.next[level];
       if (level > newLevel) {
-        final next = current.next[level];
-        if (next != null) {
-          next.width[level]++;
-        }
+        if (next != null) next.width[level]++;
         continue;
       }
 
-      if (level == 0) {
-        // CHANGE 2 - Nodes at level 0 always have a width of 1
-        newNode.width[0] = 1;
-      } else {
-        // CHANGE 3 - Calculate the width of the level
-        var width = 0;
-        var node = current.next[level - 1];
-        while (node != null && _comparator(key, node.key as K) >= 0) {
-          width += node.width[level - 1];
-          node = node.next[level - 1];
-        }
-
-        for (var j = level; j <= newLevel; j++) {
-          newNode.width[j] += width;
-        }
-        newNode.width[level] += 1;
-      }
-
-      // Insert new node at the correct position in this level
-      newNode.next[level] = current.next[level];
+      final distance = rank - _rank[level];
+      newNode.width[level] = distance + 1;
+      if (next != null) next.width[level] -= distance;
+      newNode.next[level] = next;
       current.next[level] = newNode;
-    }
-
-    // CHANGE 4 - Adjust the width of all next nodes
-    for (var i = 1; i <= newLevel; i++) {
-      final next = newNode.next[i];
-      if (next != null) {
-        next.width[i] -= newNode.width[i] - 1;
-      }
     }
 
     _length++;
@@ -114,18 +86,11 @@ class IndexableSkipList<K, V> {
 
   /// Not part of public API
   V? delete(K key) {
-    final node = _getNode(key);
+    final node = _getNode(key, recordPath: true, stopOnMatch: false);
     if (node == null) return null;
 
-    var current = _head;
-    // Next & Down
     for (var level = _height - 1; level >= 0; level--) {
-      while (true) {
-        final next = current.next[level];
-        if (next == null || _comparator(key, next.key as K) <= 0) break;
-        current = next;
-      }
-
+      final current = _previous[level];
       if (level > node.level) {
         final next = current.next[level];
         if (next != null) {
@@ -165,22 +130,38 @@ class IndexableSkipList<K, V> {
     return _ValueIterable(virtualHead);
   }
 
-  _Node<K, V>? _getNode(K key) {
-    var prev = _head;
-    _Node<K, V>? node;
-    for (var i = _height - 1; i >= 0; i--) {
-      node = prev.next[i];
-
-      while (node != null && _comparator(key, node.key as K) > 0) {
-        prev = node;
-        node = node.next[i];
+  _Node<K, V>? _getNode(
+    K key, {
+    bool recordPath = false,
+    bool stopOnMatch = true,
+  }) {
+    var current = _head;
+    var pos = 0;
+    _Node<K, V>? upper;
+    _Node<K, V>? match;
+    for (var level = _height - 1; level >= 0; level--) {
+      while (true) {
+        final next = current.next[level];
+        // Already compared on a higher level.
+        if (next == null || next == upper) break;
+        final comparison = _comparator(key, next.key as K);
+        if (comparison == 0) {
+          if (stopOnMatch) return next;
+          match = next;
+        }
+        if (comparison <= 0) {
+          upper = next;
+          break;
+        }
+        if (recordPath) pos += next.width[level];
+        current = next;
+      }
+      if (recordPath) {
+        _previous[level] = current;
+        _rank[level] = pos;
       }
     }
-
-    if (node != null && _comparator(key, node.key as K) == 0) {
-      return node;
-    }
-    return null;
+    return match;
   }
 
   /// Not part of public API
@@ -219,6 +200,7 @@ class IndexableSkipList<K, V> {
     _height = 1;
     for (var i = 0; i < _maxHeight; i++) {
       _head.next[i] = null;
+      _previous[i] = _head;
     }
     _height = 1;
     _length = 0;
