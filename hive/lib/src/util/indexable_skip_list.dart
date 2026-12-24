@@ -77,7 +77,8 @@ class IndexableSkipList<K, V> {
       if (level > 0) {
         var node = current;
         while (node != _previous[level - 1]) {
-          node = node.next[level - 1]!;
+          node = node.next[level - 1] ??
+              (throw StateError('Skip list is inconsistent.'));
           distance += node.width[level - 1];
         }
       }
