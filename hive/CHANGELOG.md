@@ -1,6 +1,7 @@
 ## 2.26.4
 
 - Speeds up string serialization and key indexing while reducing write memory usage
+- Fixes `StorageBackendJs.clear()` resolving before the IndexedDB transaction completes on web
 
 ## 2.26.3
 

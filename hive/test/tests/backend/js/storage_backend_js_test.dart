@@ -50,6 +50,24 @@ Future<IDBDatabase> _getDbWith(Map<String, Object?> content) async {
   return db;
 }
 
+class _TestStorageBackendJs extends StorageBackendJs {
+  final void Function(IDBObjectStore store)? onGetWriteStore;
+
+  _TestStorageBackendJs(
+    IDBDatabase db, {
+    this.onGetWriteStore,
+  }) : super(db, null, 'box');
+
+  @override
+  IDBObjectStore getStore(bool write) {
+    final store = super.getStore(write);
+    if (write) {
+      onGetWriteStore?.call(store);
+    }
+    return store;
+  }
+}
+
 void main() async {
   _nullDatabase = await _openDb('nullTestBox');
   group('StorageBackendJs', () {
@@ -328,11 +346,52 @@ void main() async {
       );
     });
 
-    test('.clear()', () async {
-      final db = await _getDbWith({'key1': 1, 'key2': 2, 'key3': 3});
-      final backend = _getBackend(db: db);
-      await backend.clear();
-      expect(await backend.getKeys(), []);
+    group('.clear()', () {
+      test('clears all keys', () async {
+        final db = await _getDbWith({'key1': 1, 'key2': 2, 'key3': 3});
+        final backend = _getBackend(db: db);
+        await backend.clear();
+        expect(await backend.getKeys(), []);
+      });
+
+      test('awaits transaction completion', () async {
+        final db = await _getDbWith({'key1': 1, 'key2': 2, 'key3': 3});
+        var completed = false;
+        final backend = _TestStorageBackendJs(
+          db,
+          onGetWriteStore: (store) {
+            store.transaction.addEventListener(
+              'complete',
+              (Event _) {
+                completed = true;
+              }.toJS,
+            );
+          },
+        );
+
+        await backend.clear();
+        expect(completed, true);
+        expect(await backend.getKeys(), []);
+      });
+
+      test('fails and preserves keys when transaction aborts', () async {
+        final db = await _getDbWith({'key1': 1, 'key2': 2, 'key3': 3});
+        final backend = _TestStorageBackendJs(
+          db,
+          onGetWriteStore: (store) {
+            // Queue a request before clear() so its success handler can queue a
+            // follow-up request that aborts the transaction after clear() runs.
+            store.count().onsuccess = (Event _) {
+              store.count().onsuccess = (Event _) {
+                store.transaction.abort();
+              }.toJS;
+            }.toJS;
+          },
+        );
+
+        await expectLater(backend.clear(), throwsStateError);
+        expect(await backend.getKeys(), ['key1', 'key2', 'key3']);
+      });
     });
 
     test('.close()', () async {
