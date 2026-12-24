@@ -11,6 +11,7 @@ import 'package:meta/meta.dart';
 import 'package:hive_ce/src/box/box_base_impl.dart';
 
 /// Not part of public API
+@immutable
 class KeyTransaction<E> {
   /// The frames written by this transaction
   final List<Frame> frames;
@@ -87,12 +88,7 @@ class Keystore<E> {
       for (final key in transaction.added) {
         disk.putIfAbsent(key, () => null);
       }
-    }
-
-    for (final transaction in transactions) {
-      if (transaction.frames.isEmpty || transaction.frames.first.offset == -1) {
-        continue;
-      }
+      if (transaction.frames.first.offset == -1) continue;
       for (final frame in transaction.frames) {
         disk[frame.key] = frame.deleted ? null : frame;
       }
