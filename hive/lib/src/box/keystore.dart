@@ -12,6 +12,9 @@ import 'package:hive_ce/src/box/box_base_impl.dart';
 
 /// Not part of public API
 class KeyTransaction<E> {
+  /// The frames written by this transaction
+  final List<Frame> frames;
+
   /// The values that have been added
   final List<dynamic> added = [];
 
@@ -20,7 +23,7 @@ class KeyTransaction<E> {
 
   /// Not part of public API
   @visibleForTesting
-  KeyTransaction();
+  KeyTransaction([this.frames = const []]);
 }
 
 /// Not part of public API
@@ -68,6 +71,45 @@ class Keystore<E> {
 
   /// Not part of public API
   Iterable<Frame> get frames => _store.values;
+
+  /// Frames currently persisted on disk, excluding uncommitted transactions
+  Iterable<Frame> get committedFrames sync* {
+    if (transactions.isEmpty) {
+      yield* _store.values;
+      return;
+    }
+
+    final disk = HashMap<dynamic, Frame?>();
+    for (final transaction in transactions) {
+      for (final entry in transaction.deleted.entries) {
+        disk.putIfAbsent(entry.key, () => entry.value);
+      }
+      for (final key in transaction.added) {
+        disk.putIfAbsent(key, () => null);
+      }
+    }
+
+    for (final transaction in transactions) {
+      if (transaction.frames.isEmpty || transaction.frames.first.offset == -1) {
+        continue;
+      }
+      for (final frame in transaction.frames) {
+        disk[frame.key] = frame.deleted ? null : frame;
+      }
+    }
+
+    for (final frame in _store.values) {
+      if (!disk.containsKey(frame.key)) {
+        yield frame;
+      }
+    }
+
+    for (final frame in disk.values) {
+      if (frame != null) {
+        yield frame;
+      }
+    }
+  }
 
   /// Not part of public API
   void resetDeletedEntries() {
@@ -182,7 +224,7 @@ class Keystore<E> {
 
   /// Not part of public API
   bool beginTransaction(List<Frame> newFrames) {
-    final transaction = KeyTransaction<E>();
+    final transaction = KeyTransaction<E>(newFrames);
     for (final frame in newFrames) {
       if (!frame.deleted) {
         transaction.added.add(frame.key);

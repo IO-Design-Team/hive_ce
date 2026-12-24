@@ -345,7 +345,7 @@ void main() {
         final backend = MockStorageBackend();
         final keystore = MockKeystore();
 
-        when(() => keystore.frames)
+        when(() => keystore.committedFrames)
             .thenReturn([Frame('key', 1, length: 22, offset: 33)]);
         when(() => backend.supportsCompaction).thenReturn(true);
         // In case it is 0, we will bail out before compaction

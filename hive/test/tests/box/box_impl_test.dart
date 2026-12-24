@@ -143,7 +143,7 @@ void main() {
 
         final backend = MockStorageBackend();
         final keystore = MockKeystore();
-        when(() => keystore.frames).thenReturn(keystoreFrames);
+        when(() => keystore.committedFrames).thenReturn(keystoreFrames);
         when(() => keystore.beginTransaction(any())).thenReturn(true);
         returnFutureVoid(when(() => backend.writeFrames(frames)));
         returnFutureVoid(when(() => backend.compact(keystoreFrames)));
@@ -229,7 +229,7 @@ void main() {
         final backend = MockStorageBackend();
         final keystore = MockKeystore();
         final box = _getBox(backend: backend, keystore: keystore);
-        when(() => keystore.frames).thenReturn(frames);
+        when(() => keystore.committedFrames).thenReturn(frames);
         when(() => keystore.containsKey(any())).thenReturn(false);
         returnFutureVoid(when(() => backend.compact(frames)));
         when(() => keystore.beginTransaction(frames)).thenReturn(false);
@@ -249,7 +249,7 @@ void main() {
         when(() => keystore.containsKey(any())).thenReturn(true);
         when(() => keystore.length).thenReturn(-1);
         when(() => keystore.deletedEntries).thenReturn(-1);
-        when(() => keystore.frames).thenReturn(frames);
+        when(() => keystore.committedFrames).thenReturn(frames);
         returnFutureVoid(when(() => backend.compact(frames)));
 
         final box = _getBox(
