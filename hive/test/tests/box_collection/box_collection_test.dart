@@ -67,6 +67,22 @@ void main() {
       expect(box1.name, expectedBoxName);
     });
 
+    for (final preload in [false, true]) {
+      test('.close() with a pending write, preload: $preload', () async {
+        final collection = await _openCollection();
+        final box = await collection.openBox<int>('cats', preload: preload);
+        await box.put('fluffy', 4);
+
+        final write = box.put('loki', 2);
+        await Future.delayed(Duration.zero);
+        collection.close();
+        await write;
+        // Errors of the flush that follows the write are not awaited
+        await Hive.close();
+        await pumpEventQueue();
+      });
+    }
+
     test('.transaction', () async {
       final collection = await _openCollection();
       final catsBox = await collection.openBox('cats');
