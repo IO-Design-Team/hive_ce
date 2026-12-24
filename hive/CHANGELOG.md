@@ -1,3 +1,7 @@
+## 2.26.4
+
+- Speeds up string serialization and key indexing while reducing write memory usage
+
 ## 2.26.3
 
 - Fixes compaction remaining disabled after a failed compaction (by [@hasntezcan](https://github.com/hasntezcan) in [#459](https://github.com/IO-Design-Team/hive_ce/pull/459))
