@@ -302,6 +302,10 @@ class Keystore<E> {
     final frameList = frames.toList();
 
     _store.clear();
+    // Frames replaced by pending writes no longer exist on disk
+    for (final transaction in transactions) {
+      transaction.deleted.clear();
+    }
 
     for (final frame in frameList) {
       if (frame.value is HiveObjectMixin) {
