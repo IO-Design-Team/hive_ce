@@ -1,3 +1,7 @@
+## 2.26.3
+
+- Fixes compaction remaining disabled after a failed compaction (by [@hasntezcan](https://github.com/hasntezcan) in [#459](https://github.com/IO-Design-Team/hive_ce/pull/459))
+
 ## 2.26.2
 
 - Fixes storing `Uint8List` views on web persisting the entire backing buffer instead of only the visible bytes (by [@Mihey-web](https://github.com/Mihey-web) in [#456](https://github.com/IO-Design-Team/hive_ce/pull/456))
