@@ -117,17 +117,43 @@ class BinaryWriterImpl extends BinaryWriter {
     writeByte(value ? 1 : 0);
   }
 
+  void _writeUtf8(String value, int prefixLength) {
+    _reserveBytes(prefixLength);
+    final start = _offset + prefixLength;
+
+    // ASCII code units are already UTF-8 bytes. Copy them directly until
+    // the first non-ASCII character or the end of the current buffer.
+    var i = 0;
+    while (i < value.length && start + i < _buffer.length) {
+      final unit = value.codeUnitAt(i);
+      if (unit > 127) break;
+      _buffer[start + i] = unit;
+      i++;
+    }
+    _offset = start + i;
+    if (i < value.length) {
+      _addBytes(BinaryWriter.utf8Encoder.convert(value, i));
+    }
+
+    final byteCount = _offset - start;
+    if (prefixLength == 4) {
+      _buffer.writeUint32(start - 4, byteCount);
+    } else if (prefixLength == 1) {
+      _buffer[start - 1] = byteCount;
+    }
+  }
+
   @override
   void writeString(
     String value, {
     bool writeByteCount = true,
     Converter<String, List<int>> encoder = BinaryWriter.utf8Encoder,
   }) {
-    final bytes = encoder.convert(value);
-    if (writeByteCount) {
-      writeUint32(bytes.length);
+    if (identical(encoder, BinaryWriter.utf8Encoder)) {
+      _writeUtf8(value, writeByteCount ? 4 : 0);
+    } else {
+      writeByteList(encoder.convert(value), writeLength: writeByteCount);
     }
-    _addBytes(bytes);
   }
 
   @override
@@ -188,9 +214,7 @@ class BinaryWriterImpl extends BinaryWriter {
       writeUint32(list.length);
     }
     for (final str in list) {
-      final strBytes = encoder.convert(str);
-      writeUint32(strBytes.length);
-      _addBytes(strBytes);
+      writeString(str, encoder: encoder);
     }
   }
 
@@ -221,9 +245,7 @@ class BinaryWriterImpl extends BinaryWriter {
 
     if (key is String) {
       writeByte(FrameKeyType.utf8StringT);
-      final bytes = BinaryWriter.utf8Encoder.convert(key);
-      writeByte(bytes.length);
-      _addBytes(bytes);
+      _writeUtf8(key, 1);
     } else {
       writeByte(FrameKeyType.uintT);
       writeUint32(key as int);
