@@ -288,7 +288,6 @@ class StorageBackendVm extends StorageBackend {
         rethrow;
       } finally {
         await open();
-        _compactionScheduled = false;
       }
 
       var offset = 0;
@@ -297,7 +296,7 @@ class StorageBackendVm extends StorageBackend {
         frame.offset = offset;
         offset += frame.requireLength;
       }
-    });
+    }).whenComplete(() => _compactionScheduled = false);
   }
 
   @override

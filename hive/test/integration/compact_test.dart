@@ -98,5 +98,33 @@ void main() {
         await expectLater(box.compact, throwsHiveError(['unexpected eof']));
       },
     );
+
+    test('can compact again after a failed compaction', () async {
+      final dir = await getTempDir();
+      final hive = HiveImpl()..init(dir.path);
+      addTearDown(hive.close);
+
+      final box = await hive.openBox<dynamic>(
+        generateBoxName(),
+        compactionStrategy: (entries, deletedEntries) => false,
+      );
+      await box.put('dead', Uint8List(128 * 1024));
+      await box.delete('dead');
+      await box.put('live', 'value');
+
+      final file = File(expectNotNull(box.path));
+      final sizeBefore = await file.length();
+
+      // Make it impossible to create the compacted file
+      final blocker = Directory('${file.path}c');
+      await blocker.create();
+      await expectLater(box.compact, throwsA(isA<FileSystemException>()));
+      expect(await file.length(), sizeBefore);
+      await blocker.delete();
+
+      await box.compact();
+      expect(await file.length(), lessThan(sizeBefore - 100 * 1024));
+      expect(box.get('live'), 'value');
+    });
   });
 }
