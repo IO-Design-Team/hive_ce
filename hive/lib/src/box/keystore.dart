@@ -80,29 +80,15 @@ class Keystore<E> {
       return;
     }
 
-    final disk = HashMap<dynamic, Frame?>();
-    for (final transaction in transactions) {
-      for (final entry in transaction.deleted.entries) {
-        disk.putIfAbsent(entry.key, () => entry.value);
-      }
-      for (final key in transaction.added) {
-        disk.putIfAbsent(key, () => null);
-      }
-      if (transaction.frames.first.offset == -1) continue;
-      for (final frame in transaction.frames) {
-        disk[frame.key] = frame.deleted ? null : frame;
-      }
-    }
-
     for (final frame in _store.values) {
-      if (!disk.containsKey(frame.key)) {
-        yield frame;
-      }
+      if (frame.offset != -1) yield frame;
     }
 
-    for (final frame in disk.values) {
-      if (frame != null) {
-        yield frame;
+    // An unwritten overwrite or delete holds the persisted frame for rollback.
+    for (final transaction in transactions) {
+      if (transaction.frames.first.offset != -1) continue;
+      for (final frame in transaction.deleted.values) {
+        if (frame.offset != -1) yield frame;
       }
     }
   }
@@ -302,9 +288,13 @@ class Keystore<E> {
     final frameList = frames.toList();
 
     _store.clear();
-    // Frames replaced by pending writes no longer exist on disk
-    for (final transaction in transactions) {
-      transaction.deleted.clear();
+    // A failed write can still roll back to an earlier write queued after clear.
+    if (transactions.isNotEmpty) {
+      final pending = HashSet<Frame>.identity();
+      for (final transaction in transactions) {
+        transaction.deleted.removeWhere((_, frame) => !pending.contains(frame));
+        pending.addAll(transaction.frames);
+      }
     }
 
     for (final frame in frameList) {
