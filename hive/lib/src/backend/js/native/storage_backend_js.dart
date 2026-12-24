@@ -212,7 +212,10 @@ class StorageBackendJs extends StorageBackend {
 
   @override
   Future<void> clear() {
-    return getStore(true).clear().asFuture();
+    final store = getStore(true);
+    // External JS interop members cannot be torn off.
+    // ignore: unnecessary_lambdas
+    return store.transaction.run(() => store.clear());
   }
 
   @override
