@@ -16,15 +16,6 @@ class KeyTransaction<E> {
   /// The frames written by this transaction
   final List<Frame> frames;
 
-  /// Whether this transaction clears the store
-  final bool isClear;
-
-  /// The deleted entry count before a clear transaction
-  final int previousDeletedEntries;
-
-  /// The auto-increment counter before a clear transaction
-  final int previousAutoIncrement;
-
   /// The values that have been added
   final List<dynamic> added = [];
 
@@ -33,12 +24,7 @@ class KeyTransaction<E> {
 
   /// Not part of public API
   @visibleForTesting
-  KeyTransaction({
-    this.frames = const [],
-    this.isClear = false,
-    this.previousDeletedEntries = 0,
-    this.previousAutoIncrement = -1,
-  });
+  KeyTransaction([this.frames = const []]);
 }
 
 /// Not part of public API
@@ -98,13 +84,9 @@ class Keystore<E> {
       if (frame.offset != -1) yield frame;
     }
 
-    // An unwritten overwrite, delete, or clear holds persisted frames for
-    // rollback.
+    // An unwritten overwrite or delete holds the persisted frame for rollback.
     for (final transaction in transactions) {
-      if (transaction.frames.isNotEmpty &&
-          transaction.frames.first.offset != -1) {
-        continue;
-      }
+      if (transaction.frames.first.offset != -1) continue;
       for (final frame in transaction.deleted.values) {
         if (frame.offset != -1) yield frame;
       }
@@ -224,7 +206,7 @@ class Keystore<E> {
 
   /// Not part of public API
   bool beginTransaction(List<Frame> newFrames) {
-    final transaction = KeyTransaction<E>(frames: newFrames);
+    final transaction = KeyTransaction<E>(newFrames);
     for (final frame in newFrames) {
       if (!frame.deleted) {
         transaction.added.add(frame.key);
@@ -245,27 +227,13 @@ class Keystore<E> {
   }
 
   /// Not part of public API
-  int beginClearTransaction() {
-    final transaction = KeyTransaction<E>(
-      isClear: true,
-      previousDeletedEntries: _deletedEntries,
-      previousAutoIncrement: _autoIncrement,
-    );
-    for (final frame in frames) {
-      transaction.deleted[frame.key] = frame;
-    }
-    transactions.add(transaction);
-    return clear();
-  }
-
-  /// Not part of public API
   void commitTransaction() {
     transactions.removeFirst();
   }
 
   KeyTransaction<E>? _findPendingTransaction(dynamic key) {
     for (final t in transactions) {
-      if (t.isClear || t.deleted.containsKey(key) || t.added.contains(key)) {
+      if (t.deleted.containsKey(key) || t.added.contains(key)) {
         return t;
       }
     }
@@ -313,22 +281,35 @@ class Keystore<E> {
       }
       _notifier.notify(Frame.deleted(key), deletedValue: deletedValue);
     }
-
-    if (canceled.isClear) {
-      _deletedEntries += canceled.previousDeletedEntries;
-      if (canceled.previousAutoIncrement > _autoIncrement) {
-        _autoIncrement = canceled.previousAutoIncrement;
-      }
-    }
   }
 
   /// Not part of public API
   int clear() {
     final frameList = frames.toList();
+    var cleared = frameList.length;
 
     _store.clear();
     _deletedEntries = 0;
     _autoIncrement = -1;
+
+    if (transactions.isNotEmpty) {
+      final pending = HashSet<Frame>.identity();
+      for (final transaction in transactions) {
+        // Undo the effect of queued writes on the number of entries cleared.
+        cleared += transaction.deleted.length - transaction.added.length;
+        transaction.deleted.removeWhere((_, frame) => !pending.contains(frame));
+        _deletedEntries += transaction.deleted.length;
+        pending.addAll(transaction.frames);
+        transaction.added.whereType<int>().forEach(updateAutoIncrement);
+      }
+
+      // Keep the latest queued value for each key without notifying twice.
+      frameList.removeWhere((frame) {
+        if (!pending.contains(frame)) return false;
+        _store.insert(frame.key, frame);
+        return true;
+      });
+    }
 
     for (final frame in frameList) {
       if (frame.value is HiveObjectMixin) {
@@ -337,7 +318,7 @@ class Keystore<E> {
       _notifier.notify(Frame.deleted(frame.key), deletedValue: frame.value);
     }
 
-    return frameList.length;
+    return cleared;
   }
 
   /// Not part of public API

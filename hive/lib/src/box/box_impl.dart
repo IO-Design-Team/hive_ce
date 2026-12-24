@@ -95,22 +95,6 @@ class BoxImpl<E> extends BoxBaseImpl<E> implements Box<E> {
   }
 
   @override
-  Future<int> clear() async {
-    checkOpen();
-
-    final count = keystore.beginClearTransaction();
-    try {
-      await backend.clear();
-      keystore.commitTransaction();
-    } catch (_) {
-      keystore.cancelTransaction();
-      rethrow;
-    }
-
-    return count;
-  }
-
-  @override
   Map<dynamic, E> toMap() {
     final map = <dynamic, E>{};
     for (final frame in keystore.frames) {
