@@ -1,7 +1,7 @@
 import 'package:hive_ce/src/util/logger.dart';
 import 'package:test/test.dart';
 
-import 'print_utils.dart';
+import '../../util/print_utils.dart';
 
 void main() {
   setUp(() {
