@@ -82,11 +82,9 @@ class BoxCollection implements implementation.BoxCollection {
       await action();
       return;
     }
-    _txnCache = [];
-    final List<Future<void> Function(IDBTransaction txn)> cache;
+    final cache = _txnCache = [];
     try {
       await action();
-      cache = List.of(_txnCache ?? const []);
     } finally {
       _txnCache = null;
     }
