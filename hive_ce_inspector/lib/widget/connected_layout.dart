@@ -27,7 +27,6 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
 
   late List<String> filteredBoxes = boxData.keys.toList();
   String? selectedBox;
-  HiveSchema? schema;
 
   @override
   void initState() {
@@ -141,6 +140,7 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
     if (data == null || data.loaded) return;
 
     final frames = await widget.client.getBoxFrames(box);
+    if (!mounted) return;
     setState(
       () => boxData[box] = BoxData(
         name: box,

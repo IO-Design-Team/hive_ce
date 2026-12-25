@@ -1,19 +1,18 @@
 import 'package:devtools_extensions/devtools_extensions.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:hive_ce_inspector/model/hive_internal.dart';
 import 'package:hive_ce_inspector/service/connect_client.dart';
 import 'package:hive_ce_inspector/widget/connected_layout.dart';
 
 class ConnectionScreen extends StatefulWidget {
-  const ConnectionScreen({super.key, this.types = const {}});
-
-  final Map<String, HiveSchemaType> types;
+  const ConnectionScreen({super.key});
 
   @override
   State<ConnectionScreen> createState() => _ConnectionPageState();
 }
 
 class _ConnectionPageState extends State<ConnectionScreen> {
+  Future<ConnectClient>? _connectFuture;
+
   @override
   Widget build(BuildContext context) {
     const loading = Center(child: CircularProgressIndicator());
@@ -25,7 +24,7 @@ class _ConnectionPageState extends State<ConnectionScreen> {
         builder: (context, dtdConnection, child) {
           if (serviceConnection.connected && dtdConnection != null) {
             return FutureBuilder(
-              future: ConnectClient.connect(),
+              future: _connectFuture ??= ConnectClient.connect(),
               builder: (context, snapshot) {
                 final data = snapshot.data;
                 if (data != null) {
@@ -36,6 +35,7 @@ class _ConnectionPageState extends State<ConnectionScreen> {
               },
             );
           } else {
+            _connectFuture = null;
             return loading;
           }
         },
@@ -65,10 +65,12 @@ class _BoxesLoaderState extends State<_BoxesLoader> {
   void _initState() async {
     try {
       final boxes = await widget.client.listBoxes();
+      if (!mounted) return;
       setState(() => this.boxes.addAll(boxes));
     } catch (_) {
       // Wait and try again
       await Future.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
       _initState();
     }
   }
