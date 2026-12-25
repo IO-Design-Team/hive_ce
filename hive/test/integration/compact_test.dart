@@ -126,5 +126,88 @@ void main() {
       expect(await file.length(), lessThan(sizeBefore - 100 * 1024));
       expect(box.get('live'), 'value');
     });
+
+    test(
+      'preserves committed entries when writes are queued during compaction',
+      () async {
+        final dir = await getTempDir();
+        final hive = HiveImpl()..init(dir.path);
+        addTearDown(hive.close);
+
+        final boxName = generateBoxName();
+        var box = await hive.openBox<dynamic>(
+          boxName,
+          compactionStrategy: (entries, deletedEntries) => false,
+          crashRecovery: false,
+        );
+        await box.put('kept', 'v0');
+        await box.put('failed_overwrite', 'v0');
+        await box.put('overwrite', 'v0');
+        await box.put('delete', 'v0');
+        await box.put('dead', 'dead');
+        await box.delete('dead');
+
+        final compactFuture = box.compact();
+        final failedOverwrite = expectLater(
+          box.put('failed_overwrite', Object()),
+          throwsHiveError(['unknown type']),
+        );
+        final overwriteFuture = box.put('overwrite', 'v1');
+        final deleteFuture = box.delete('delete');
+        final addFuture = box.put('added', 'v1');
+
+        await compactFuture;
+        await failedOverwrite;
+        await Future.wait([overwriteFuture, deleteFuture, addFuture]);
+
+        // Re-compact to verify restored frames have valid updated offsets
+        await box.put('dead2', 'dead2');
+        await box.delete('dead2');
+        await box.compact();
+
+        await box.close();
+        box = await hive.openBox<dynamic>(
+          boxName,
+          compactionStrategy: (entries, deletedEntries) => false,
+          crashRecovery: false,
+        );
+        expect(box.get('kept'), 'v0');
+        expect(box.get('failed_overwrite'), 'v0');
+        expect(box.get('overwrite'), 'v1');
+        expect(box.containsKey('delete'), false);
+        expect(box.get('added'), 'v1');
+      },
+    );
+
+    test('ignores frames replaced by writes queued during a clear', () async {
+      final dir = await getTempDir();
+      final hive = HiveImpl()..init(dir.path);
+      addTearDown(hive.close);
+
+      final boxName = generateBoxName();
+      var box = await hive.openBox<dynamic>(
+        boxName,
+        compactionStrategy: (entries, deletedEntries) => false,
+        crashRecovery: false,
+      );
+      await box.put('key', 'v0');
+      await box.put('dead', 'dead');
+      await box.delete('dead');
+
+      // The put captures the pre-clear frame for 'key', whose offset is
+      // invalid once the clear truncates the file
+      final clearFuture = box.clear();
+      final compactFuture = box.compact();
+      final putFuture = box.put('key', 'v1');
+      await Future.wait([clearFuture, compactFuture, putFuture]);
+
+      await box.close();
+      box = await hive.openBox<dynamic>(
+        boxName,
+        compactionStrategy: (entries, deletedEntries) => false,
+        crashRecovery: false,
+      );
+      expect(box.get('key'), 'v1');
+    });
   });
 }

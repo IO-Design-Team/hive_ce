@@ -23,6 +23,42 @@ void main() {
       expect(Keystore.debug().length, 0);
     });
 
+    test('.committedFrames reflects written and pending transactions', () {
+      final kept = Frame('kept', 'v0', length: 10, offset: 0);
+      final overwritten = Frame('overwritten', 'v0', length: 10, offset: 10);
+      final deleted = Frame('deleted', 'v0', length: 10, offset: 20);
+      final writtenThenPending =
+          Frame('writtenThenPending', 'v0', length: 10, offset: 30);
+      final writtenDelete =
+          Frame('writtenDelete', 'v0', length: 10, offset: 40);
+      final keystore = Keystore.debug(
+        frames: [
+          kept,
+          overwritten,
+          deleted,
+          writtenThenPending,
+          writtenDelete,
+        ],
+      );
+
+      final writtenFrame =
+          Frame('writtenThenPending', 'v1', length: 10, offset: 50);
+      final writtenDeleteFrame = Frame.deleted('writtenDelete', length: 10)
+        ..offset = 60;
+      keystore.beginTransaction([writtenFrame, writtenDeleteFrame]);
+      keystore.beginTransaction([
+        Frame('overwritten', 'v1'),
+        Frame('writtenThenPending', 'v2'),
+        Frame('added', 'v1'),
+        Frame.deleted('deleted'),
+      ]);
+
+      expect(
+        keystore.committedFrames.toSet(),
+        {kept, overwritten, deleted, writtenFrame},
+      );
+    });
+
     test('.autoIncrement() updates auto increment value', () {
       final keystore = Keystore.debug();
       expect(keystore.autoIncrement(), 0);
