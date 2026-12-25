@@ -82,24 +82,22 @@ class BoxCollection implements implementation.BoxCollection {
       await action();
       return;
     }
-    _txnCache = [];
-    await action();
-    final cache =
-        List<Future<void> Function(IDBTransaction txn)>.from(_txnCache ?? []);
-    _txnCache = null;
+    final cache = _txnCache = [];
+    try {
+      await action();
+    } finally {
+      _txnCache = null;
+    }
     if (cache.isEmpty) return;
     final txn = _db.transaction(
       boxNames.map((e) => e.toJS).toList().toJS,
       readOnly ? 'readonly' : 'readwrite',
     );
+    final completed = txn.asFuture();
     for (final fun in cache) {
       unawaited(fun(txn));
     }
-    final completer = Completer<void>();
-    txn.oncomplete = (Event e) {
-      completer.complete();
-    }.toJS;
-    return;
+    await completed;
   }
 
   @override
@@ -113,7 +111,7 @@ class BoxCollection implements implementation.BoxCollection {
     }
     _openBoxes.clear();
     _db.close();
-    window.self.indexedDB.deleteDatabase(_db.name);
+    await window.self.indexedDB.deleteDatabase(_db.name).asFuture();
   }
 }
 
