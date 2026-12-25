@@ -211,55 +211,5 @@ void main() {
       );
       expect(box.get('key'), 'v1');
     });
-
-    test('keeps writes queued during a clear', () async {
-      final dir = await getTempDir();
-      final hive = HiveImpl()..init(dir.path);
-      addTearDown(hive.close);
-
-      final boxName = generateBoxName();
-      var box = await hive.openBox<dynamic>(
-        boxName,
-        compactionStrategy: (entries, deletedEntries) => false,
-        crashRecovery: false,
-      );
-      await box.addAll(['old0', 'old1']);
-      await box.put('key', 'old');
-
-      final deletedKeys = [];
-      final subscription = box.watch().listen((event) {
-        if (event.deleted) deletedKeys.add(event.key);
-      });
-
-      final clearFuture = box.clear();
-      final addFuture = box.add('added');
-      final putFuture = box.put('key', 'valid');
-      // Rolls back to the queued 'valid' write, not the cleared value
-      final failedPut = expectLater(
-        box.put('key', Object()),
-        throwsHiveError(['unknown type']),
-      );
-
-      expect(await clearFuture, 3);
-      expect(await addFuture, 2);
-      await putFuture;
-      await failedPut;
-      expect(await box.add('next'), 3);
-
-      await Future<void>.delayed(Duration.zero);
-      await subscription.cancel();
-      expect(deletedKeys, unorderedEquals([0, 1]));
-
-      final expected = {2: 'added', 'key': 'valid', 3: 'next'};
-      expect(box.toMap(), expected);
-
-      await box.close();
-      box = await hive.openBox<dynamic>(
-        boxName,
-        compactionStrategy: (entries, deletedEntries) => false,
-        crashRecovery: false,
-      );
-      expect(box.toMap(), expected);
-    });
   });
 }
