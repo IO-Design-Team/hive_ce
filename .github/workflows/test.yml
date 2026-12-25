@@ -703,7 +703,6 @@ jobs:
             ~/.cache/flutter-sdk
             ~/.pub-cache
             ~/Library/Developer/Xcode/DerivedData
-            ${{ github.workspace }}/hive_flutter/example/build/ios/Debug-iphonesimulator
             ${{ github.workspace }}/hive_flutter/example/build/ios/SourcePackages
             ${{ github.workspace }}/hive_flutter/example/build/macos/Build
       - name: Start Linux setup in background
