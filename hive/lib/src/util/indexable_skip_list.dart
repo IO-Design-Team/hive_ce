@@ -197,7 +197,6 @@ class IndexableSkipList<K, V> {
 
   /// Not part of public API
   void clear() {
-    _height = 1;
     for (var i = 0; i < _maxHeight; i++) {
       _head.next[i] = null;
       _previous[i] = _head;
