@@ -1,3 +1,7 @@
+## 1.13.1
+
+- Updates pub.dev metadata, README, and documentation
+
 ## 1.13.0
 
 - Adds support for `converters` in `@GenerateAdapters`

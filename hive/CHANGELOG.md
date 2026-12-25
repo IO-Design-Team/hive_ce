@@ -1,3 +1,10 @@
+## 2.26.5
+
+- Fixes `BoxCollection.transaction()` on web resolving before the IndexedDB transaction completes or leaving its write cache stuck when `action()` throws
+- Fixes `BoxCollection.deleteFromDisk()` on web resolving before IndexedDB database deletion completes
+- Fixes `deleteFromDisk()` leaving deleted boxes registered with Hive Connect
+- Improves API documentation and fixes the adapter generation link in unknown-type errors
+
 ## 2.26.4
 
 - Speeds up string serialization and key indexing while reducing write memory usage

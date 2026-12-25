@@ -1,3 +1,7 @@
+## 2.6.3
+
+- Updates pub.dev metadata, README, and API documentation
+
 ## 2.6.2
 
 - Updates pub.dev metadata
