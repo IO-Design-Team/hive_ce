@@ -19,14 +19,10 @@ dev_dependencies:
     sdk: flutter
   hive_ce: any
   rexios_lints: ^19.0.0
-  build_runner: ^2.5.4
-  hive_ce_generator:
-    path: ../../hive_generator
 
 dependency_overrides:
   hive_ce:
     path: ../../hive
-  meta: ^1.18.3
 
 flutter:
   uses-material-design: true
