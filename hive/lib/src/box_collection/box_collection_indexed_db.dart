@@ -15,10 +15,10 @@ class BoxCollection implements implementation.BoxCollection {
   @override
   final Set<String> boxNames;
 
-  /// TODO: Document this!
+  /// Creates a [BoxCollection] backed by an IndexedDB database
   BoxCollection(this._db, this.boxNames);
 
-  /// TODO: Document this!
+  /// Opens a [BoxCollection] backed by IndexedDB
   static Future<BoxCollection> open(
     String name,
     Set<String> boxNames, {
@@ -117,7 +117,7 @@ class BoxCollection implements implementation.BoxCollection {
   }
 }
 
-/// TODO: Document this!
+/// Represents a [Box] inside an IndexedDB-backed [BoxCollection]
 class CollectionBox<V> implements implementation.CollectionBox<V> {
   @override
   final String name;
@@ -129,7 +129,7 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
   final Map<String, V?> _cache = {};
   Set<String>? _cachedKeys;
 
-  /// TODO: Document this!
+  /// Creates a [CollectionBox] backed by IndexedDB
   CollectionBox(this.name, this.boxCollection, this.fromJson);
 
   @override

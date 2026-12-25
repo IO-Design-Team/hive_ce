@@ -12,7 +12,7 @@ import 'package:source_gen/source_gen.dart';
 import 'package:hive_ce_generator/src/helper/source_helper.dart';
 import 'package:meta/meta.dart';
 
-/// TODO: Document this!
+/// Generates [TypeAdapter] implementations for `@HiveType`-annotated types
 class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
   @override
   Future<String> generateForAnnotatedElement(
@@ -91,7 +91,6 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     return GenerateTypeAdapterResult(content, getAccessorsResult.schema);
   }
 
-  /// TODO: Document this!
   static Set<String> _getAllAccessorNames(InterfaceElement cls) {
     final isEnum = cls.thisType.isEnum;
     final constructorFields = getConstructor(cls)
@@ -135,7 +134,7 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     return accessorNames;
   }
 
-  /// TODO: Document this!
+  /// Collects the getters, setters, and schema for [cls]
   static GetAccessorsResult getAccessors({
     required int typeId,
     required InterfaceElement cls,
@@ -224,7 +223,6 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     return GetAccessorsResult(getters, setters, newSchema);
   }
 
-  /// TODO: Document this!
   static void _verifyFieldIndices(List<AdapterField> fields) {
     for (final field in fields) {
       if (field.index < 0 || field.index > 255) {

@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:flutter/foundation.dart';
 
-/// TODO: Document this!
+/// A [TypeAdapter] for [Color]
 class ColorAdapter extends TypeAdapter<Color> {
   static const _defaultTypeId = 200;
 

@@ -33,6 +33,6 @@ class HiveField {
   /// ```
   final dynamic defaultValue;
 
-  /// TODO: Document this!
+  /// Annotates a field with its serialization [index] and optional [defaultValue].
   const HiveField(this.index, {this.defaultValue});
 }

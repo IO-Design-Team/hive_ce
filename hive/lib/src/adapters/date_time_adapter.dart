@@ -19,10 +19,10 @@ class DateTimeAdapter<T extends DateTime> extends TypeAdapter<T> {
   }
 }
 
-/// TODO: Document this!
+/// Legacy [DateTime] subclass without time zone metadata
 @immutable
 class DateTimeWithoutTZ extends DateTime {
-  /// TODO: Document this!
+  /// Creates a [DateTimeWithoutTZ] from [millisecondsSinceEpoch]
   DateTimeWithoutTZ.fromMillisecondsSinceEpoch(super.millisecondsSinceEpoch)
       : super.fromMillisecondsSinceEpoch();
 }

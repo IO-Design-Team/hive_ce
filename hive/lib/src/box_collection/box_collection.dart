@@ -8,7 +8,7 @@ import 'package:hive_ce/src/box_collection/box_collection_stub.dart'
     as implementation;
 import 'package:hive_ce/src/hive_impl.dart';
 
-/// TODO: Document this!
+/// A collection of boxes managed together under a shared name
 class BoxCollection implements implementation.BoxCollection {
   @override
   final String name;
@@ -16,12 +16,12 @@ class BoxCollection implements implementation.BoxCollection {
   final Set<String> boxNames;
   HiveCipher? _cipher;
 
-  /// TODO: Document this!
+  /// Creates a [BoxCollection] with the given [name] and [boxNames]
   BoxCollection(this.name, this.boxNames);
 
   late Box<String> _badKeyBox;
 
-  /// TODO: Document this!
+  /// Opens a [BoxCollection] with the given [name] and [boxNames]
   static Future<BoxCollection> open(
     String name,
     Set<String> boxNames, {
@@ -122,7 +122,7 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
   @override
   final V Function(Map<String, dynamic>)? fromJson = null;
 
-  /// TODO: Document this!
+  /// Active transaction boxes tracked per [Zone]
   static final transactionBoxes = <Zone, Set<String>>{};
 
   BoxBase? _cachedBox;
@@ -135,7 +135,7 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
     );
   }
 
-  /// TODO: Document this!
+  /// Creates a [CollectionBox] belonging to [boxCollection]
   CollectionBox(this.name, this.boxCollection);
 
   @override
@@ -230,7 +230,7 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
   Future<void> flush() async {
     final box = await _getBox();
     // we do *not* await the flushing here. That makes it so that we can execute
-    // other stuff while the flusing is still in progress. Fortunately, hive has
+    // other stuff while the flushing is still in progress. Fortunately, hive has
     // a proper read / write queue, meaning that if we do actually want to write
     // something again, it'll wait until the flush is completed.
     unawaited(box.flush());

@@ -26,7 +26,7 @@ class StorageBackendJs extends StorageBackend {
   final IDBDatabase _db;
   final HiveCipher? _cipher;
 
-  /// TODO: Document this!
+  /// The IndexedDB object store name for this box
   final String objectStoreName;
 
   TypeRegistry _registry;
