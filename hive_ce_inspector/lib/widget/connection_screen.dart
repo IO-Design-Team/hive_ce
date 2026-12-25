@@ -11,8 +11,6 @@ class ConnectionScreen extends StatefulWidget {
 }
 
 class _ConnectionPageState extends State<ConnectionScreen> {
-  Future<ConnectClient>? _connectFuture;
-
   @override
   Widget build(BuildContext context) {
     const loading = Center(child: CircularProgressIndicator());
@@ -24,7 +22,7 @@ class _ConnectionPageState extends State<ConnectionScreen> {
         builder: (context, dtdConnection, child) {
           if (serviceConnection.connected && dtdConnection != null) {
             return FutureBuilder(
-              future: _connectFuture ??= ConnectClient.connect(),
+              future: ConnectClient.connect(),
               builder: (context, snapshot) {
                 final data = snapshot.data;
                 if (data != null) {
@@ -35,7 +33,6 @@ class _ConnectionPageState extends State<ConnectionScreen> {
               },
             );
           } else {
-            _connectFuture = null;
             return loading;
           }
         },
