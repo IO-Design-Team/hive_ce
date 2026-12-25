@@ -146,6 +146,7 @@ abstract class IsolatedBoxBaseImpl<E>
     await _channel.invokeMethod('deleteFromDisk', {'name': name});
     _open = false;
     await _hive.unregisterBox(name);
+    HiveConnect.unregisterBox(this);
   }
 
   @override

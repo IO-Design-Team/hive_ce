@@ -193,6 +193,7 @@ abstract class BoxBaseImpl<E> implements BoxBase<E>, InspectableBox {
       _open = false;
       await keystore.close();
       hive.unregisterBox(name);
+      HiveConnect.unregisterBox(this);
     }
 
     await backend.deleteFromDisk();
