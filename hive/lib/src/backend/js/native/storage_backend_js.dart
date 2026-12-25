@@ -26,7 +26,7 @@ class StorageBackendJs extends StorageBackend {
   final IDBDatabase _db;
   final HiveCipher? _cipher;
 
-  /// TODO: Document this!
+  /// The IndexedDB object store name for this box
   final String objectStoreName;
 
   TypeRegistry _registry;
@@ -122,7 +122,7 @@ class StorageBackendJs extends StorageBackend {
     final store = getStore(false);
 
     if (store.has('getAllKeys') && !cursor) {
-      final result = await getStore(false).getAllKeys(null).asFuture<JSArray>();
+      final result = await store.getAllKeys(null).asFuture<JSArray>();
       return result.toDart
           .map((e) {
             if (e.isA<JSNumber>()) {

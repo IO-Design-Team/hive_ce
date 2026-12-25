@@ -285,7 +285,7 @@ class BinaryReaderImpl extends BinaryReader {
     final frameLength = readUint32();
     if (frameLength < 8) return null;
 
-    // frame is bigger than avaible bytes
+    // frame is bigger than available bytes
     if (availableBytes < frameLength - 4) return null;
 
     final crc = _buffer.readUint32(_offset + frameLength - 8);
@@ -298,7 +298,7 @@ class BinaryReaderImpl extends BinaryReader {
       crc: keyCrc ?? cipher?.calculateKeyCrc() ?? 0,
     );
 
-    // frame is corrupted or provided chiper is different
+    // frame is corrupted or provided cipher is different
     if (computedCrc != crc) {
       if (keyCrc != null) {
         // Attempt to compute the crc without the key crc
@@ -400,7 +400,7 @@ Cannot read, unknown typeId: $typeId. Did you forget to register an adapter?
 
 If you recently migrated to the GenerateAdapters annotation, make sure to follow
 the migration guide:
-https://github.com/IO-Design-Team/hive_ce/blob/main/hive/MIGRATION.md#generate-adapters
+https://docs.hive.isar.community/#/custom-objects/generate_adapters
 
 If this type ID has never existed in your project, this is box corruption.
 There is no way to automatically recover from this. If you are using Hive in

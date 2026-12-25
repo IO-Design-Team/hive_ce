@@ -15,10 +15,10 @@ class BoxCollection implements implementation.BoxCollection {
   @override
   final Set<String> boxNames;
 
-  /// TODO: Document this!
+  /// Creates a [BoxCollection] backed by an IndexedDB database
   BoxCollection(this._db, this.boxNames);
 
-  /// TODO: Document this!
+  /// Opens a [BoxCollection] backed by IndexedDB
   static Future<BoxCollection> open(
     String name,
     Set<String> boxNames, {
@@ -83,23 +83,23 @@ class BoxCollection implements implementation.BoxCollection {
       return;
     }
     _txnCache = [];
-    await action();
-    final cache =
-        List<Future<void> Function(IDBTransaction txn)>.from(_txnCache ?? []);
-    _txnCache = null;
+    final List<Future<void> Function(IDBTransaction txn)> cache;
+    try {
+      await action();
+      cache = List.of(_txnCache ?? const []);
+    } finally {
+      _txnCache = null;
+    }
     if (cache.isEmpty) return;
     final txn = _db.transaction(
       boxNames.map((e) => e.toJS).toList().toJS,
       readOnly ? 'readonly' : 'readwrite',
     );
+    final completed = txn.asFuture();
     for (final fun in cache) {
       unawaited(fun(txn));
     }
-    final completer = Completer<void>();
-    txn.oncomplete = (Event e) {
-      completer.complete();
-    }.toJS;
-    return;
+    await completed;
   }
 
   @override
@@ -113,11 +113,11 @@ class BoxCollection implements implementation.BoxCollection {
     }
     _openBoxes.clear();
     _db.close();
-    window.self.indexedDB.deleteDatabase(_db.name);
+    await window.self.indexedDB.deleteDatabase(_db.name).asFuture();
   }
 }
 
-/// TODO: Document this!
+/// Represents a [Box] inside an IndexedDB-backed [BoxCollection]
 class CollectionBox<V> implements implementation.CollectionBox<V> {
   @override
   final String name;
@@ -129,7 +129,7 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
   final Map<String, V?> _cache = {};
   Set<String>? _cachedKeys;
 
-  /// TODO: Document this!
+  /// Creates a [CollectionBox] backed by IndexedDB
   CollectionBox(this.name, this.boxCollection, this.fromJson);
 
   @override

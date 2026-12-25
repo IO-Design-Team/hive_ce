@@ -72,7 +72,7 @@ abstract class HiveInterface implements TypeRegistry {
   /// The home directory will not be deleted.
   Future<void> deleteFromDisk();
 
-  /// Generates a secure encryption key using the fortuna random algorithm.
+  /// Generates a secure 256-bit encryption key using `Random.secure()`.
   List<int> generateSecureKey();
 
   /// Checks if a box exists
@@ -91,7 +91,7 @@ abstract class HiveInterface implements TypeRegistry {
   void resetAdapters();
 }
 
-///
+/// A comparator used to order keys in a box.
 typedef KeyComparator = int Function(dynamic key1, dynamic key2);
 
 /// A function which decides when to compact a box.

@@ -10,7 +10,7 @@ import 'package:meta/meta.dart';
 
 /// Not part of public API
 abstract class BoxBaseImpl<E> implements BoxBase<E>, InspectableBox {
-  /// TODO: Document this!
+  /// Not part of public API
   static BoxBase<E> nullImpl<E>() => _NullBoxBase<E>();
 
   @override
@@ -193,10 +193,14 @@ abstract class BoxBaseImpl<E> implements BoxBase<E>, InspectableBox {
       _open = false;
       await keystore.close();
       hive.unregisterBox(name);
+      HiveConnect.unregisterBox(this);
     }
 
     await backend.deleteFromDisk();
   }
+
+  @override
+  Future<void> flush() => backend.flush();
 
   @override
   TypeRegistry get typeRegistry => hive;

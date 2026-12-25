@@ -62,5 +62,5 @@ mixin HiveObjectMixin {
   }
 }
 
-/// TODO: Document this!
+/// Base class with [HiveObjectMixin] for objects stored in a Hive [Box]
 abstract class HiveObject with HiveObjectMixin {}
