@@ -1,6 +1,3 @@
-// TODO: Remove with Dart 3.11
-// ignore_for_file: unnecessary_ignore, experimental_member_use
-
 import 'dart:typed_data';
 
 import 'package:analyzer/dart/constant/value.dart';
@@ -30,8 +27,12 @@ class ClassAdapterBuilder extends AdapterBuilder {
   final List<DartObject> _converters;
 
   /// [TypeChecker] for [HiveList].
-  final hiveListChecker =
-      const TypeChecker.typeNamed(HiveList, inPackage: 'hive_ce');
+  final hiveListChecker = const TypeChecker.typeNamed(
+    // HiveList is marked @experimental in hive_ce.
+    // ignore: experimental_member_use
+    HiveList,
+    inPackage: 'hive_ce',
+  );
 
   /// [TypeChecker] for [Map].
   final mapChecker =
