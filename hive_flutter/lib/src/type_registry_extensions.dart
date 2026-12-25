@@ -8,6 +8,9 @@ import 'package:hive_ce_flutter/src/wrapper/path.dart' as path_helper;
 import 'package:hive_ce_flutter/src/zlib/zlib.dart'
     if (dart.library.js_interop) 'package:hive_ce_flutter/src/zlib/stub/zlib.dart';
 
+final _flushOnPause = _FlushOnPause();
+var _flushObserverRegistered = false;
+
 class _FlushOnPause extends WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -30,7 +33,10 @@ extension TypeRegistryX on TypeRegistry {
   }) async {
     try {
       WidgetsFlutterBinding.ensureInitialized();
-      WidgetsBinding.instance.addObserver(_FlushOnPause());
+      if (!_flushObserverRegistered) {
+        WidgetsBinding.instance.addObserver(_flushOnPause);
+        _flushObserverRegistered = true;
+      }
     } catch (_) {
       // This will fail if the Flutter engine is not available
     }
