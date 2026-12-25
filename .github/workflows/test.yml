@@ -155,8 +155,8 @@ jobs:
 
   flutter-checks:
     needs: changes
-    if: needs.changes.outputs.hive_flutter == 'true' || needs.changes.outputs.hive_ce_inspector == 'true'
-    runs-on: namespace-profile-linux
+    if: needs.changes.outputs.hive_flutter == 'true' || needs.changes.outputs.hive == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -166,92 +166,26 @@ jobs:
           - beta
     steps:
       - uses: actions/checkout@v7
-      - uses: namespacelabs/nscloud-cache-action@v1
+      - id: flutter
+        uses: subosito/flutter-action@v2
         with:
-          path: |
-            ~/.cache/flutter-sdk
-            ~/.pub-cache
-            ~/.dartServer/.plugin_manager
-      - name: Setup Flutter (NVMe)
-        env:
-          FLUTTER_CHANNEL: ${{ matrix.flutter-channel }}
-        run: |
-          python3 - <<'EOF'
-          import json, os, platform, shutil, subprocess, urllib.request
-
-          channel = os.environ["FLUTTER_CHANNEL"]
-          sys_os = "macos" if platform.system() == "Darwin" else "linux"
-          machine = platform.machine().lower()
-          arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
-
-          url = f"https://storage.googleapis.com/flutter_infra_release/releases/releases_{sys_os}.json"
-          with urllib.request.urlopen(url, timeout=30) as resp:
-              meta = json.load(resp)
-
-          target_hash = meta["current_release"][channel]
-          rel = next(
-              (r for r in meta["releases"] if r["hash"] == target_hash and r.get("dart_sdk_arch", "x64") == arch),
-              None,
-          )
-          if rel is None:
-              base = next((r for r in meta["releases"] if r["hash"] == target_hash), None)
-              if base is not None:
-                  rel = next(
-                      (
-                          r
-                          for r in meta["releases"]
-                          if r.get("version") == base.get("version")
-                          and r.get("channel") == channel
-                          and r.get("dart_sdk_arch", "x64") == arch
-                      ),
-                      base,
-                  )
-          if rel is None:
-              raise RuntimeError(f"Could not resolve Flutter {channel} ({sys_os}/{arch})")
-
-          version = rel["version"]
-          archive_url = f"{meta['base_url']}/{rel['archive']}"
-          cache_root = os.path.expanduser("~/.cache/flutter-sdk")
-          os.makedirs(cache_root, exist_ok=True)
-          sdk_dir = os.path.join(cache_root, f"{channel}-{version}-{arch}")
-
-          if not os.path.isfile(os.path.join(sdk_dir, "bin", "flutter")):
-              print(f"Downloading Flutter {channel} {version} ({sys_os}/{arch})...", flush=True)
-              tmp_archive = f"/tmp/flutter-{channel}-{version}.archive"
-              tmp_extract = f"{sdk_dir}.tmp.{os.getpid()}"
-              shutil.rmtree(tmp_extract, ignore_errors=True)
-              os.makedirs(tmp_extract, exist_ok=True)
-              subprocess.run(["curl", "-fsSL", "-o", tmp_archive, archive_url], check=True)
-              if archive_url.endswith(".tar.xz"):
-                  subprocess.run(["tar", "-xJf", tmp_archive, "-C", tmp_extract], check=True)
-              elif archive_url.endswith(".zip"):
-                  if sys_os == "macos":
-                      subprocess.run(["ditto", "-xk", tmp_archive, tmp_extract], check=True)
-                  else:
-                      subprocess.run(["unzip", "-q", tmp_archive, "-d", tmp_extract], check=True)
-              else:
-                  raise RuntimeError(f"Unsupported archive format: {archive_url}")
-              os.remove(tmp_archive)
-              shutil.rmtree(sdk_dir, ignore_errors=True)
-              os.replace(os.path.join(tmp_extract, "flutter"), sdk_dir)
-              shutil.rmtree(tmp_extract, ignore_errors=True)
-              prefix = f"{channel}-"
-              suffix = f"-{arch}"
-              for entry in os.listdir(cache_root):
-                  full = os.path.join(cache_root, entry)
-                  if full != sdk_dir and entry.startswith(prefix) and entry.endswith(suffix):
-                      shutil.rmtree(full, ignore_errors=True)
-          else:
-              print(f"Using cached Flutter {channel} {version} ({sys_os}/{arch}) at {sdk_dir}", flush=True)
-
-          subprocess.run(["git", "config", "--global", "--add", "safe.directory", sdk_dir], check=False)
-          with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as f:
-              f.write(os.path.join(sdk_dir, "bin") + "\n")
-              f.write(os.path.join(sdk_dir, "bin", "cache", "dart-sdk", "bin") + "\n")
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
-              f.write(f"FLUTTER_ROOT={sdk_dir}\n")
-              f.write("FLUTTER_SUPPRESS_ANALYTICS=true\n")
-          EOF
+          channel: ${{ matrix.flutter-channel }}
+          cache: true
+          pub-cache: false
+      - uses: actions/cache@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+      - name: Cache analyzer plugins
+        uses: actions/cache@v5
+        with:
+          path: ~/.dartServer/.plugin_manager
+          key: flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/pubspec.yaml', 'hive_flutter/analysis_options.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/example/analysis_options.yaml', 'hive_ce_inspector/pubspec.yaml', 'hive_ce_inspector/analysis_options.yaml') }}
+          restore-keys: |
+            flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-
       - name: Check and test hive_flutter
         if: needs.changes.outputs.hive_flutter == 'true'
         working-directory: hive_flutter
@@ -267,15 +201,48 @@ jobs:
         run: |
           flutter pub get
           dart analyze --fatal-infos
+
+  inspector-checks:
+    needs: changes
+    if: needs.changes.outputs.hive_ce_inspector == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        flutter-channel:
+          - stable
+          - beta
+    steps:
+      - uses: actions/checkout@v7
+      - id: flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ matrix.flutter-channel }}
+          cache: true
+          pub-cache: false
+      - uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+      - name: Restore analyzer plugins
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.dartServer/.plugin_manager
+          key: flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/pubspec.yaml', 'hive_flutter/analysis_options.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/example/analysis_options.yaml', 'hive_ce_inspector/pubspec.yaml', 'hive_ce_inspector/analysis_options.yaml') }}
+          restore-keys: |
+            flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-
       - name: Check hive_ce_inspector
-        if: needs.changes.outputs.hive_ce_inspector == 'true'
         working-directory: hive_ce_inspector
         run: |
           flutter pub get
           dart format . --set-exit-if-changed
           dart analyze --fatal-infos
       - name: Test hive_ce_inspector
-        if: matrix.flutter-channel == 'stable' && needs.changes.outputs.hive_ce_inspector == 'true'
+        if: matrix.flutter-channel == 'stable'
         working-directory: hive_ce_inspector
         run: flutter test
 
@@ -294,6 +261,9 @@ jobs:
         if: matrix.sdk == 'dart'
         with:
           sdk: stable
+      - id: dart-version
+        if: matrix.sdk == 'dart'
+        run: echo "version=$(dart --version | awk '{print $4}')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v5
         if: matrix.sdk == 'dart'
         with:
@@ -301,6 +271,14 @@ jobs:
           key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
           restore-keys: |
             ${{ runner.os }}-dart-stable-pub-
+      - name: Restore Dart analyzer plugins
+        if: matrix.sdk == 'dart'
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.dartServer/.plugin_manager
+          key: dart-plugin-manager-${{ runner.os }}-${{ steps.dart-version.outputs.version }}-${{ hashFiles('hive/pubspec.yaml', 'hive/analysis_options.yaml', 'hive_generator/pubspec.yaml', 'hive_generator/analysis_options.yaml', 'hive_generator/example/pubspec.yaml', 'hive_generator/example/analysis_options.yaml') }}
+          restore-keys: |
+            dart-plugin-manager-${{ runner.os }}-${{ steps.dart-version.outputs.version }}-
       - id: flutter
         uses: subosito/flutter-action@v2
         if: matrix.sdk == 'flutter'
@@ -316,6 +294,14 @@ jobs:
           restore-keys: |
             flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
             flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+      - name: Restore Flutter analyzer plugins
+        if: matrix.sdk == 'flutter'
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.dartServer/.plugin_manager
+          key: flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/pubspec.yaml', 'hive_flutter/analysis_options.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/example/analysis_options.yaml', 'hive_ce_inspector/pubspec.yaml', 'hive_ce_inspector/analysis_options.yaml') }}
+          restore-keys: |
+            flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-
       - name: Check pub score (${{ matrix.package }})
         working-directory: ${{ matrix.package }}
         run: |
@@ -354,7 +340,11 @@ jobs:
           - test-platform: chrome
             compiler: dart2wasm
             shard: 0
-            total-shards: 1
+            total-shards: 2
+          - test-platform: chrome
+            compiler: dart2wasm
+            shard: 1
+            total-shards: 2
     defaults:
       run:
         working-directory: hive
@@ -434,8 +424,8 @@ jobs:
                   "test/integration/put_large_lists_test.dart",
                   "test/integration/put_many_single_batch_test.dart",
                   "test/integration/put_many_strings_test.dart",
-                  "test/integration/delete_many_single_batch_test.dart",
                   "test/integration/put_large_strings_test.dart",
+                  "test/integration/delete_many_single_batch_test.dart",
               ]
               n = 4
               shards = [[] for _ in range(n)]
@@ -1518,6 +1508,7 @@ jobs:
       - changes
       - dart-checks
       - flutter-checks
+      - inspector-checks
       - pana
       - test-hive
       - test-hive_generator-windows
