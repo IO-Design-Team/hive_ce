@@ -3,9 +3,9 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart';
 
-/// TODO: Document this!
+/// Extensions for [IDBRequest]
 extension IDBRequestExtension on IDBRequest {
-  /// TODO: Document this!
+  /// Completes with the request result or fails with its error
   Future<T> asFuture<T extends JSAny?>() {
     final completer = Completer<T>();
     onsuccess = (Event e) {
@@ -20,9 +20,9 @@ extension IDBRequestExtension on IDBRequest {
   }
 }
 
-/// TODO: Document this!
+/// Extensions for [IDBObjectStore]
 extension IDBObjectStoreExtension on IDBObjectStore {
-  /// TODO: Document this!
+  /// Streams all entries in this object store using a cursor
   Stream<IDBCursorWithValue> iterate() {
     final controller = StreamController<IDBCursorWithValue>();
     final request = openCursor();

@@ -5,7 +5,7 @@ import 'package:hive_ce/src/backend/storage_backend.dart';
 
 /// Not part of public API
 class BackendManager implements BackendManagerInterface {
-  /// TODO: Document this!
+  /// Not part of public API
   static BackendManager select([
     HiveStorageBackendPreference? backendPreference,
   ]) =>

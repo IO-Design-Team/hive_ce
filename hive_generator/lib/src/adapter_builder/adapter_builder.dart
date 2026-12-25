@@ -37,28 +37,28 @@ class AdapterField {
   );
 }
 
-/// TODO: Document this!
+/// Base builder for generating `read` and `write` bodies of a `TypeAdapter`
 @immutable
 abstract class AdapterBuilder {
-  /// TODO: Document this!
+  /// The class or enum being adapted
   final InterfaceElement cls;
 
-  /// TODO: Document this!
+  /// Fields written by the generated adapter
   final List<AdapterField> getters;
 
-  /// TODO: Document this!
+  /// Mutable fields assigned by the generated adapter
   final List<AdapterField> setters;
 
-  /// TODO: Document this!
+  /// Creates an [AdapterBuilder] for [cls]
   const AdapterBuilder(
     this.cls,
     this.getters, [
     this.setters = const <AdapterField>[],
   ]);
 
-  /// TODO: Document this!
+  /// Builds the body of the adapter's `read` method
   String buildRead();
 
-  /// TODO: Document this!
+  /// Builds the body of the adapter's `write` method
   String buildWrite();
 }

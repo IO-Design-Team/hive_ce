@@ -224,7 +224,7 @@ class TypeRegistryImpl implements TypeRegistry {
     return findAdapterForTypeId(typeId) != null;
   }
 
-  /// TODO: Document this!
+  /// Clears all registered adapters
   void resetAdapters() {
     _typeAdapters.clear();
     _typeAdaptersByType.clear();

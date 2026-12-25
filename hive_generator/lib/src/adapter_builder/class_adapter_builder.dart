@@ -12,9 +12,9 @@ import 'package:source_gen/source_gen.dart';
 
 import 'package:hive_ce_generator/src/helper/type_helper.dart';
 
-/// TODO: Document this!
+/// Generates `read` and `write` method bodies for class [TypeAdapter]s
 class ClassAdapterBuilder extends AdapterBuilder {
-  /// TODO: Document this!
+  /// Creates a [ClassAdapterBuilder] for [cls]
   const ClassAdapterBuilder(
     super.cls,
     super.getters,
@@ -254,13 +254,13 @@ class ClassAdapterBuilder extends AdapterBuilder {
     }
   }
 
-  /// TODO: Document this!
+  /// Whether [type] is a [Map] or [Iterable]
   bool isMapOrIterable(DartType type) {
     return iterableChecker.isAssignableFromType(type) ||
         mapChecker.isAssignableFromType(type);
   }
 
-  /// TODO: Document this!
+  /// Whether [type] is [Uint8List]
   bool isUint8List(DartType type) {
     return uint8ListChecker.isExactlyType(type);
   }

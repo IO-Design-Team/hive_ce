@@ -10,7 +10,7 @@ import 'package:meta/meta.dart';
 
 /// Not part of public API
 abstract class BoxBaseImpl<E> implements BoxBase<E>, InspectableBox {
-  /// TODO: Document this!
+  /// Not part of public API
   static BoxBase<E> nullImpl<E>() => _NullBoxBase<E>();
 
   @override

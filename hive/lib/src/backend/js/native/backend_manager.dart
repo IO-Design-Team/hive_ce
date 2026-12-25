@@ -9,7 +9,7 @@ import 'package:web/web.dart';
 
 /// Opens IndexedDB databases
 class BackendManager implements BackendManagerInterface {
-  /// TODO: Document this!
+  /// The browser's IndexedDB factory
   IDBFactory get indexedDB => window.self.indexedDB;
 
   @override

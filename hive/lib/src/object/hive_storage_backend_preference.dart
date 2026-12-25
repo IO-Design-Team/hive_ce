@@ -5,7 +5,7 @@
 /// - [webWorker] has got a small startup delay but is much quicker with huge DB
 /// transactions
 enum HiveStorageBackendPreference {
-  /// runs the DB transaction the the main thread
+  /// runs the DB transaction on the main thread
   native,
 
   /// uses a web worker for DB transactions

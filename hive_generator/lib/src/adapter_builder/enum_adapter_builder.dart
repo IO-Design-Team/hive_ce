@@ -1,8 +1,8 @@
 import 'package:hive_ce_generator/src/adapter_builder/adapter_builder.dart';
 
-/// TODO: Document this!
+/// Generates `read` and `write` method bodies for enum `TypeAdapter`s
 class EnumAdapterBuilder extends AdapterBuilder {
-  /// TODO: Document this!
+  /// Creates an [EnumAdapterBuilder] for [cls]
   const EnumAdapterBuilder(super.cls, super.getters);
 
   @override

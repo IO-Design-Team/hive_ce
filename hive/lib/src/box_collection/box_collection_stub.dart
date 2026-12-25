@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'package:hive_ce/hive_ce.dart';
 
-/// TODO: Document this!
+/// A collection of boxes managed together under a shared name
 abstract class BoxCollection {
-  /// TODO: Document this!
+  /// The name of this box collection
   String get name;
 
-  /// TODO: Document this!
+  /// The names of the boxes belonging to this collection
   Set<String> get boxNames;
 
-  /// TODO: Document this!
+  /// Opens a [BoxCollection] with the given [name] and [boxNames]
   static Future<BoxCollection> open(
     String name,
     Set<String> boxNames, {
@@ -19,7 +19,7 @@ abstract class BoxCollection {
     throw UnimplementedError();
   }
 
-  /// TODO: Document this!
+  /// Opens a box named [name] in this collection
   Future<CollectionBox<V>> openBox<V>(
     String name, {
     bool preload = false,
@@ -27,57 +27,57 @@ abstract class BoxCollection {
     V Function(Map<String, dynamic>)? fromJson,
   });
 
-  /// TODO: Document this!
+  /// Runs [action] inside a transaction over [boxNames]
   Future<void> transaction(
     Future<void> Function() action, {
     List<String>? boxNames,
     bool readOnly = false,
   });
 
-  /// TODO: Document this!
+  /// Closes all open boxes in this collection
   void close();
 
-  /// TODO: Document this!
+  /// Deletes all boxes in this collection from disk
   Future<void> deleteFromDisk();
 }
 
-/// represents a [Box] being part of a [BoxCollection]
+/// Represents a [Box] being part of a [BoxCollection]
 abstract class CollectionBox<V> {
-  /// TODO: Document this!
+  /// The name of this box
   String get name;
 
-  /// TODO: Document this!
+  /// The parent [BoxCollection]
   BoxCollection get boxCollection;
 
-  /// From json
+  /// Optional JSON deserializer for non-primitive values
   V Function(Map<String, dynamic>)? get fromJson;
 
-  /// TODO: Document this!
+  /// Returns all keys stored in this box
   Future<List<String>> getAllKeys();
 
-  /// TODO: Document this!
+  /// Returns all key-value pairs stored in this box
   Future<Map<String, V>> getAllValues();
 
-  /// TODO: Document this!
+  /// Returns the value associated with [key], or `null` if missing
   Future<V?> get(String key);
 
-  /// TODO: Document this!
+  /// Returns the values associated with [keys] in the same order
   Future<List<V?>> getAll(
     List<String> keys,
   );
 
-  /// TODO: Document this!
+  /// Stores [val] under [key], deleting [key] if [val] is `null`
   Future<void> put(String key, V val, [Object? transaction]);
 
-  /// TODO: Document this!
+  /// Deletes the entry with [key]
   Future<void> delete(String key);
 
-  /// TODO: Document this!
+  /// Deletes all entries matching [keys]
   Future<void> deleteAll(List<String> keys);
 
-  /// TODO: Document this!
+  /// Removes all entries from this box
   Future<void> clear();
 
-  /// TODO: Document this!
+  /// Flushes pending writes to storage
   Future<void> flush();
 }
