@@ -44,7 +44,7 @@ class _NullTypeRegistry implements TypeRegistryImpl {
   Never findAdapterForValue(value) => throw UnimplementedError();
 
   @override
-  Never findAdapterForType<T>() => throw UnimplementedError();
+  ResolvedAdapter? findAdapterForType<T>() => throw UnimplementedError();
 
   @override
   Never ignoreTypeId<T>(int typeId) => throw UnimplementedError();
