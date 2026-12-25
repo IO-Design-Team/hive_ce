@@ -23,20 +23,20 @@ final _freezedDefaultChecker = const TypeChecker.fromUrl(
   'package:freezed_annotation/freezed_annotation.dart#Default',
 );
 
-/// TODO: Document this!
+/// Parsed `@HiveField` annotation metadata
 @immutable
 class HiveFieldInfo {
-  /// TODO: Document this!
+  /// Creates field metadata with its [index] and optional [defaultValue]
   const HiveFieldInfo(this.index, this.defaultValue);
 
-  /// TODO: Document this!
+  /// The serialized field index
   final int index;
 
-  /// TODO: Document this!
+  /// The optional default value from the `@HiveField` annotation
   final DartObject? defaultValue;
 }
 
-/// TODO: Document this!
+/// Reads the `@HiveField` annotation on [element], if present
 HiveFieldInfo? getHiveFieldAnn(Element? element) {
   if (element == null) return null;
   final obj = _hiveFieldChecker.firstAnnotationOfExact(element);
@@ -81,15 +81,7 @@ InterfaceElement getClass(Element element) {
 
 /// Generate a default adapter name from the type name
 String generateAdapterName(String typeName) {
-  var adapterName =
-      '${typeName}Adapter'.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '');
-  if (adapterName.startsWith('_')) {
-    adapterName = adapterName.substring(1);
-  }
-  if (adapterName.startsWith(r'$')) {
-    adapterName = adapterName.substring(1);
-  }
-  return adapterName;
+  return '${typeName}Adapter'.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '');
 }
 
 /// Read the adapter name from the annotation

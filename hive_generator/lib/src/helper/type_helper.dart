@@ -34,7 +34,7 @@ String constantToString(
 
 // The code below is based on code from https://github.com/google/json_serializable.dart/blob/df60c2a95c4c0054d6ab785849937d7f5ade39fe/json_serializable/lib/src/json_key_utils.dart#L43
 
-/// TODO: Document this!
+/// Converts a literal [DartObject] to Dart source code
 String literalToString(DartObject object, List<String> typeInformation) {
   final reader = ConstantReader(object);
 
@@ -125,6 +125,6 @@ String literalToString(DartObject object, List<String> typeInformation) {
   );
 }
 
-/// TODO: Document this!
+/// Throws an [InvalidGenerationSourceError] for an unsupported `@HiveField`
 Never throwUnsupported(String message) =>
     throw InvalidGenerationSourceError('Error with `@HiveField`. $message');
