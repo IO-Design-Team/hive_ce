@@ -70,10 +70,10 @@ void main() {
     for (final preload in [false, true]) {
       test('.close() with a pending write, preload: $preload', () async {
         final collection = await _openCollection();
-        final box = await collection.openBox<int>('cats', preload: preload);
-        await box.put('fluffy', 4);
+        final box = await collection.openBox<String>('cats', preload: preload);
+        await box.put('fluffy', 'Fluffy');
 
-        final write = box.put('loki', 2);
+        final write = box.put('loki', 'Loki');
         await Future.delayed(Duration.zero);
         collection.close();
         await write;
