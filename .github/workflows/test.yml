@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       pull-requests: read
@@ -79,7 +79,7 @@ jobs:
   dart-checks:
     needs: changes
     if: needs.changes.outputs.hive == 'true' || needs.changes.outputs.hive_generator == 'true'
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -89,14 +89,24 @@ jobs:
           - beta
     steps:
       - uses: actions/checkout@v7
-      - uses: namespacelabs/nscloud-cache-action@v1
-        with:
-          path: |
-            ~/.pub-cache
-            ~/.dartServer/.plugin_manager
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ matrix.dart-channel }}
+      - id: dart-version
+        run: echo "version=$(dart --version | awk '{print $4}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-dart-${{ matrix.dart-channel }}-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-dart-${{ matrix.dart-channel }}-pub-
+      - name: Cache analyzer plugins
+        uses: actions/cache@v5
+        with:
+          path: ~/.dartServer/.plugin_manager
+          key: dart-plugin-manager-${{ runner.os }}-${{ steps.dart-version.outputs.version }}-${{ hashFiles('hive/pubspec.yaml', 'hive/analysis_options.yaml', 'hive_generator/pubspec.yaml', 'hive_generator/analysis_options.yaml', 'hive_generator/example/pubspec.yaml', 'hive_generator/example/analysis_options.yaml') }}
+          restore-keys: |
+            dart-plugin-manager-${{ runner.os }}-${{ steps.dart-version.outputs.version }}-
       - name: Check hive
         if: needs.changes.outputs.hive == 'true'
         working-directory: hive
@@ -159,15 +169,89 @@ jobs:
       - uses: namespacelabs/nscloud-cache-action@v1
         with:
           path: |
+            ~/.cache/flutter-sdk
             ~/.pub-cache
             ~/.dartServer/.plugin_manager
-      - id: flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: ${{ matrix.flutter-channel }}
-          cache: false
-          pub-cache: false
-          cache-path: '${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:'
+      - name: Setup Flutter (NVMe)
+        env:
+          FLUTTER_CHANNEL: ${{ matrix.flutter-channel }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, platform, shutil, subprocess, urllib.request
+
+          channel = os.environ["FLUTTER_CHANNEL"]
+          sys_os = "macos" if platform.system() == "Darwin" else "linux"
+          machine = platform.machine().lower()
+          arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
+
+          url = f"https://storage.googleapis.com/flutter_infra_release/releases/releases_{sys_os}.json"
+          with urllib.request.urlopen(url, timeout=30) as resp:
+              meta = json.load(resp)
+
+          target_hash = meta["current_release"][channel]
+          rel = next(
+              (r for r in meta["releases"] if r["hash"] == target_hash and r.get("dart_sdk_arch", "x64") == arch),
+              None,
+          )
+          if rel is None:
+              base = next((r for r in meta["releases"] if r["hash"] == target_hash), None)
+              if base is not None:
+                  rel = next(
+                      (
+                          r
+                          for r in meta["releases"]
+                          if r.get("version") == base.get("version")
+                          and r.get("channel") == channel
+                          and r.get("dart_sdk_arch", "x64") == arch
+                      ),
+                      base,
+                  )
+          if rel is None:
+              raise RuntimeError(f"Could not resolve Flutter {channel} ({sys_os}/{arch})")
+
+          version = rel["version"]
+          archive_url = f"{meta['base_url']}/{rel['archive']}"
+          cache_root = os.path.expanduser("~/.cache/flutter-sdk")
+          os.makedirs(cache_root, exist_ok=True)
+          sdk_dir = os.path.join(cache_root, f"{channel}-{version}-{arch}")
+
+          if not os.path.isfile(os.path.join(sdk_dir, "bin", "flutter")):
+              print(f"Downloading Flutter {channel} {version} ({sys_os}/{arch})...", flush=True)
+              tmp_archive = f"/tmp/flutter-{channel}-{version}.archive"
+              tmp_extract = f"{sdk_dir}.tmp.{os.getpid()}"
+              shutil.rmtree(tmp_extract, ignore_errors=True)
+              os.makedirs(tmp_extract, exist_ok=True)
+              subprocess.run(["curl", "-fsSL", "-o", tmp_archive, archive_url], check=True)
+              if archive_url.endswith(".tar.xz"):
+                  subprocess.run(["tar", "-xJf", tmp_archive, "-C", tmp_extract], check=True)
+              elif archive_url.endswith(".zip"):
+                  if sys_os == "macos":
+                      subprocess.run(["ditto", "-xk", tmp_archive, tmp_extract], check=True)
+                  else:
+                      subprocess.run(["unzip", "-q", tmp_archive, "-d", tmp_extract], check=True)
+              else:
+                  raise RuntimeError(f"Unsupported archive format: {archive_url}")
+              os.remove(tmp_archive)
+              shutil.rmtree(sdk_dir, ignore_errors=True)
+              os.replace(os.path.join(tmp_extract, "flutter"), sdk_dir)
+              shutil.rmtree(tmp_extract, ignore_errors=True)
+              prefix = f"{channel}-"
+              suffix = f"-{arch}"
+              for entry in os.listdir(cache_root):
+                  full = os.path.join(cache_root, entry)
+                  if full != sdk_dir and entry.startswith(prefix) and entry.endswith(suffix):
+                      shutil.rmtree(full, ignore_errors=True)
+          else:
+              print(f"Using cached Flutter {channel} {version} ({sys_os}/{arch}) at {sdk_dir}", flush=True)
+
+          subprocess.run(["git", "config", "--global", "--add", "safe.directory", sdk_dir], check=False)
+          with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as f:
+              f.write(os.path.join(sdk_dir, "bin") + "\n")
+              f.write(os.path.join(sdk_dir, "bin", "cache", "dart-sdk", "bin") + "\n")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write(f"FLUTTER_ROOT={sdk_dir}\n")
+              f.write("FLUTTER_SUPPRESS_ANALYTICS=true\n")
+          EOF
       - name: Check and test hive_flutter
         if: needs.changes.outputs.hive_flutter == 'true'
         working-directory: hive_flutter
@@ -198,7 +282,7 @@ jobs:
   pana:
     needs: changes
     if: needs.changes.outputs.pana_matrix != '[]'
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -206,21 +290,32 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.pana_matrix) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: namespacelabs/nscloud-cache-action@v1
-        with:
-          path: ~/.pub-cache
       - uses: dart-lang/setup-dart@v1
         if: matrix.sdk == 'dart'
         with:
           sdk: stable
+      - uses: actions/cache/restore@v5
+        if: matrix.sdk == 'dart'
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-dart-stable-pub-
       - id: flutter
         uses: subosito/flutter-action@v2
         if: matrix.sdk == 'flutter'
         with:
           channel: stable
-          cache: false
+          cache: true
           pub-cache: false
-          cache-path: '${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:'
+      - uses: actions/cache/restore@v5
+        if: matrix.sdk == 'flutter'
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - name: Check pub score (${{ matrix.package }})
         working-directory: ${{ matrix.package }}
         run: |
@@ -230,7 +325,7 @@ jobs:
   test-hive:
     needs: changes
     if: needs.changes.outputs.hive == 'true'
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -239,11 +334,19 @@ jobs:
           - test-platform: vm
             compiler: kernel
             shard: 0
-            total-shards: 2
+            total-shards: 4
           - test-platform: vm
             compiler: kernel
             shard: 1
-            total-shards: 2
+            total-shards: 4
+          - test-platform: vm
+            compiler: kernel
+            shard: 2
+            total-shards: 4
+          - test-platform: vm
+            compiler: kernel
+            shard: 3
+            total-shards: 4
           - test-platform: chrome
             compiler: dart2js
             shard: 0
@@ -257,39 +360,15 @@ jobs:
         working-directory: hive
     steps:
       - uses: actions/checkout@v7
-      - uses: namespacelabs/nscloud-cache-action@v1
-        with:
-          path: |
-            ~/.pub-cache
-            ~/.cache/ci-debs
-      - name: Ensure Chrome (background)
-        if: matrix.test-platform == 'chrome'
-        run: |
-          if command -v google-chrome >/dev/null 2>&1; then
-            echo "0" > /tmp/chrome-setup.status
-            exit 0
-          fi
-          cat <<'EOF' > /tmp/setup_chrome.sh
-          #!/usr/bin/env bash
-          set -euo pipefail
-          status=1
-          trap 'printf "%s\n" "$status" > /tmp/chrome-setup.status' EXIT
-          deb="$HOME/.cache/ci-debs/google-chrome-stable_current_amd64.deb"
-          if [[ ! -s "$deb" ]]; then
-            mkdir -p "$(dirname "$deb")"
-            curl -fsSL -o "${deb}.tmp" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-            mv -f "${deb}.tmp" "$deb"
-          fi
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends "$deb"
-          status=0
-          EOF
-          chmod +x /tmp/setup_chrome.sh
-          nohup /tmp/setup_chrome.sh </dev/null >/tmp/chrome-setup.log 2>&1 &
-          echo $! > /tmp/chrome-setup.pid
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.4.0
+      - uses: actions/cache@v5
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-dart-3.4.0-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-dart-3.4.0-pub-
       # These dev dependencies require a newer SDK, but are not needed for testing
       - name: Remove rexios_lints
         run: |
@@ -299,26 +378,6 @@ jobs:
           sed -i '/analyzer:/d' pubspec.yaml
       - name: Install dependencies
         run: dart pub get --no-example
-      - name: Wait for Chrome
-        if: matrix.test-platform == 'chrome'
-        run: |
-          if [[ -f /tmp/chrome-setup.pid ]]; then
-            pid=$(cat /tmp/chrome-setup.pid)
-            deadline=$((SECONDS + 180))
-            while kill -0 "$pid" 2>/dev/null; do
-              if (( SECONDS >= deadline )); then
-                echo "::error::Timed out waiting for Chrome setup"
-                kill "$pid" 2>/dev/null || true
-                cat /tmp/chrome-setup.log || true
-                exit 1
-              fi
-              sleep 0.25
-            done
-          fi
-          if [[ ! -f /tmp/chrome-setup.status || "$(cat /tmp/chrome-setup.status)" != "0" ]]; then
-            cat /tmp/chrome-setup.log || true
-            exit 1
-          fi
       - name: Run tests
         env:
           TEST_PLATFORM: ${{ matrix.test-platform }}
@@ -417,23 +476,35 @@ jobs:
   coverage-hive:
     needs: changes
     if: needs.changes.outputs.hive == 'true'
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     defaults:
       run:
         working-directory: hive
     steps:
       - uses: actions/checkout@v7
-      - uses: namespacelabs/nscloud-cache-action@v1
+      - uses: dart-lang/setup-dart@v1
+      - uses: actions/cache/restore@v5
         with:
           path: ~/.pub-cache
-      - uses: dart-lang/setup-dart@v1
+          key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-dart-stable-pub-
       - name: Collect coverage
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          TOTAL_SHARDS: 2
         run: |
           dart pub get --no-example
           mapfile -t targets < <(python3 - <<'EOF'
-          import glob, re
+          import glob, os, re
 
+          shard_index = int(os.environ["SHARD_INDEX"])
+          total_shards = int(os.environ["TOTAL_SHARDS"])
           files = sorted(glob.glob("test/**/*_test.dart", recursive=True))
           eligible = []
           direct = []
@@ -478,7 +549,7 @@ jobs:
 
           out = []
           for i, shard in enumerate(shards):
-              if not shard:
+              if not shard or i % total_shards != shard_index:
                   continue
               lines = ["import 'package:test/test.dart';"]
               for j, f in enumerate(shard):
@@ -493,7 +564,8 @@ jobs:
                   fp.write("\n".join(lines) + "\n")
               out.append(path)
 
-          for f in out + direct:
+          selected_direct = [f for i, f in enumerate(direct) if i % total_shards == shard_index]
+          for f in out + selected_direct:
               print(f)
           EOF
           )
@@ -510,14 +582,17 @@ jobs:
   ensure-codegen-dart:
     needs: changes
     if: needs.changes.outputs.hive == 'true' || needs.changes.outputs.hive_generator == 'true' || needs.changes.outputs.codegen_drift == 'true'
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: namespacelabs/nscloud-cache-action@v1
+      - uses: dart-lang/setup-dart@v1
+      - uses: actions/cache/restore@v5
         with:
           path: ~/.pub-cache
-      - uses: dart-lang/setup-dart@v1
+          key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-dart-stable-pub-
       - name: Run Dart codegen
         env:
           HIVE: ${{ needs.changes.outputs.hive }}
@@ -555,19 +630,22 @@ jobs:
   ensure-codegen-flutter:
     needs: changes
     if: needs.changes.outputs.hive_flutter == 'true'
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: namespacelabs/nscloud-cache-action@v1
-        with:
-          path: ~/.pub-cache
       - id: flutter
         uses: subosito/flutter-action@v2
         with:
-          cache: false
+          cache: true
           pub-cache: false
-          cache-path: '${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:'
+      - uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - name: Run Flutter codegen
         working-directory: hive_flutter
         run: |
@@ -579,16 +657,10 @@ jobs:
   ensure-embedme:
     needs: changes
     if: needs.changes.outputs.embedme == 'true'
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - uses: namespacelabs/nscloud-cache-action@v1
-        with:
-          cache: npm
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - run: |
           npx --yes embedme **/*.md
           git diff --exit-code
@@ -608,7 +680,7 @@ jobs:
             os: namespace-profile-macos
             device: apple
           - platform: linux
-            os: namespace-profile-linux
+            os: ubuntu-latest
             device: linux
           - platform: windows
             os: windows-latest
@@ -619,19 +691,13 @@ jobs:
         working-directory: hive_flutter/example
     steps:
       - uses: actions/checkout@v7
-      - name: Mount Namespace cache (Linux)
-        if: matrix.platform == 'linux'
-        uses: namespacelabs/nscloud-cache-action@v1
-        with:
-          path: |
-            ~/.pub-cache
-            ${{ github.workspace }}/hive_flutter/example/build/linux
       - name: Mount Namespace cache (Android)
         if: matrix.platform == 'android'
         uses: namespacelabs/nscloud-cache-action@v1
         with:
           cache: gradle
           path: |
+            ~/.cache/flutter-sdk
             ~/.pub-cache
             ~/android-sdk
             ~/.android/avd
@@ -644,6 +710,7 @@ jobs:
         uses: namespacelabs/nscloud-cache-action@v1
         with:
           path: |
+            ~/.cache/flutter-sdk
             ~/.pub-cache
             ~/Library/Developer/Xcode/DerivedData
             ${{ github.workspace }}/hive_flutter/example/build/ios/Debug-iphonesimulator
@@ -657,18 +724,8 @@ jobs:
           set -euo pipefail
           status=1
           trap 'printf "%s\n" "$status" > /tmp/linux-apt.status' EXIT
-          missing=()
-          dpkg -s libgtk-3-dev >/dev/null 2>&1 || missing+=(libgtk-3-dev)
-          command -v ninja >/dev/null 2>&1 || missing+=(ninja-build)
-          command -v Xvfb >/dev/null 2>&1 || missing+=(xvfb)
-          command -v clang++ >/dev/null 2>&1 || missing+=(clang)
-          command -v cmake >/dev/null 2>&1 || missing+=(cmake)
-          command -v pkg-config >/dev/null 2>&1 || missing+=(pkg-config)
-          dpkg -s liblzma-dev >/dev/null 2>&1 || missing+=(liblzma-dev)
-          if (( ${#missing[@]} > 0 )); then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgtk-3-dev ninja-build
           status=0
           EOF
           chmod +x /tmp/setup_linux.sh
@@ -678,7 +735,7 @@ jobs:
         if: matrix.platform == 'android'
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: corretto
           java-version: 17
       - name: Prepare Android SDK and start emulator
         if: matrix.platform == 'android'
@@ -1113,7 +1170,116 @@ jobs:
           nohup python3 /tmp/boot_ios_sim.py </dev/null >/tmp/sim-boot.log 2>&1 &
           echo $! > /tmp/sim-boot.pid
           echo "Started background iOS simulator boot (PID $(cat /tmp/sim-boot.pid))"
-      - name: Start Windows Flutter setup in background
+      - name: Setup Flutter (NVMe)
+        if: matrix.platform == 'android' || matrix.platform == 'apple'
+        env:
+          # Work around flutter/flutter#181771 (iOS simulator VM service discovery
+          # race in Flutter 3.50 stable), fixed by flutter/flutter#193142 in 3.51+.
+          FLUTTER_CHANNEL: ${{ matrix.platform == 'apple' && 'beta' || 'stable' }}
+        run: |
+          python3 - <<'EOF'
+          import json, os, platform, shutil, subprocess, urllib.request
+
+          channel = os.environ["FLUTTER_CHANNEL"]
+          sys_os = "macos" if platform.system() == "Darwin" else "linux"
+          machine = platform.machine().lower()
+          arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
+
+          url = f"https://storage.googleapis.com/flutter_infra_release/releases/releases_{sys_os}.json"
+          with urllib.request.urlopen(url, timeout=30) as resp:
+              meta = json.load(resp)
+
+          target_hash = meta["current_release"][channel]
+          rel = next(
+              (r for r in meta["releases"] if r["hash"] == target_hash and r.get("dart_sdk_arch", "x64") == arch),
+              None,
+          )
+          if rel is None:
+              base = next((r for r in meta["releases"] if r["hash"] == target_hash), None)
+              if base is not None:
+                  rel = next(
+                      (
+                          r
+                          for r in meta["releases"]
+                          if r.get("version") == base.get("version")
+                          and r.get("channel") == channel
+                          and r.get("dart_sdk_arch", "x64") == arch
+                      ),
+                      base,
+                  )
+          if rel is None:
+              raise RuntimeError(f"Could not resolve Flutter {channel} ({sys_os}/{arch})")
+
+          version = rel["version"]
+          archive_url = f"{meta['base_url']}/{rel['archive']}"
+          cache_root = os.path.expanduser("~/.cache/flutter-sdk")
+          os.makedirs(cache_root, exist_ok=True)
+          sdk_dir = os.path.join(cache_root, f"{channel}-{version}-{arch}")
+
+          if not os.path.isfile(os.path.join(sdk_dir, "bin", "flutter")):
+              print(f"Downloading Flutter {channel} {version} ({sys_os}/{arch})...", flush=True)
+              tmp_archive = f"/tmp/flutter-{channel}-{version}.archive"
+              tmp_extract = f"{sdk_dir}.tmp.{os.getpid()}"
+              shutil.rmtree(tmp_extract, ignore_errors=True)
+              os.makedirs(tmp_extract, exist_ok=True)
+              subprocess.run(["curl", "-fsSL", "-o", tmp_archive, archive_url], check=True)
+              if archive_url.endswith(".tar.xz"):
+                  subprocess.run(["tar", "-xJf", tmp_archive, "-C", tmp_extract], check=True)
+              elif archive_url.endswith(".zip"):
+                  if sys_os == "macos":
+                      subprocess.run(["ditto", "-xk", tmp_archive, tmp_extract], check=True)
+                  else:
+                      subprocess.run(["unzip", "-q", tmp_archive, "-d", tmp_extract], check=True)
+              else:
+                  raise RuntimeError(f"Unsupported archive format: {archive_url}")
+              os.remove(tmp_archive)
+              shutil.rmtree(sdk_dir, ignore_errors=True)
+              os.replace(os.path.join(tmp_extract, "flutter"), sdk_dir)
+              shutil.rmtree(tmp_extract, ignore_errors=True)
+              prefix = f"{channel}-"
+              suffix = f"-{arch}"
+              for entry in os.listdir(cache_root):
+                  full = os.path.join(cache_root, entry)
+                  if full != sdk_dir and entry.startswith(prefix) and entry.endswith(suffix):
+                      shutil.rmtree(full, ignore_errors=True)
+          else:
+              print(f"Using cached Flutter {channel} {version} ({sys_os}/{arch}) at {sdk_dir}", flush=True)
+
+          subprocess.run(["git", "config", "--global", "--add", "safe.directory", sdk_dir], check=False)
+          with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as f:
+              f.write(os.path.join(sdk_dir, "bin") + "\n")
+              f.write(os.path.join(sdk_dir, "bin", "cache", "dart-sdk", "bin") + "\n")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write(f"FLUTTER_ROOT={sdk_dir}\n")
+              f.write("FLUTTER_SUPPRESS_ANALYTICS=true\n")
+          EOF
+      - name: Setup Flutter (Linux)
+        id: flutter-linux
+        if: matrix.platform == 'linux'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          pub-cache: false
+      - name: Cache Linux pub packages
+        if: matrix.platform == 'linux'
+        uses: actions/cache@v5
+        with:
+          path: ${{ steps.flutter-linux.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter-linux.outputs.CHANNEL }}-${{ steps.flutter-linux.outputs.VERSION }}-${{ steps.flutter-linux.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter-linux.outputs.CHANNEL }}-${{ steps.flutter-linux.outputs.VERSION }}-${{ steps.flutter-linux.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter-linux.outputs.CHANNEL }}-
+      - name: Restore Linux build cache
+        id: linux-build-cache
+        if: matrix.platform == 'linux'
+        uses: actions/cache/restore@v5
+        with:
+          path: hive_flutter/example/build/linux
+          key: flutter-build-v2-linux-${{ steps.flutter-linux.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/linux/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
+          restore-keys: |
+            flutter-build-v2-linux-${{ steps.flutter-linux.outputs.VERSION }}-
+      - name: Setup Flutter (Windows)
         id: flutter-win
         if: matrix.platform == 'windows'
         shell: pwsh
@@ -1124,26 +1290,20 @@ jobs:
           $rel = $meta.releases | Where-Object { $_.hash -eq $hash } | Select-Object -First 1
           $url = "$($meta.base_url)/$($rel.archive)"
           "version=$($rel.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          @"
-          `$ErrorActionPreference = 'Stop'
-          try {
-            & curl.exe -fsSL -o C:\flutter.zip '$url'
-            if (`$LASTEXITCODE -ne 0) { throw "curl failed: `$LASTEXITCODE" }
-            `$sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue)?.Source
-            if (-not `$sevenZip) { `$sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
-            & `$sevenZip x -aoa -bd -mmt=on '-xr!flutter\dev' '-xr!flutter\examples' -oC:\ C:\flutter.zip
-            if (`$LASTEXITCODE -ne 0) { throw "7z failed: `$LASTEXITCODE" }
-            Remove-Item -Force C:\flutter.zip -ErrorAction SilentlyContinue
-            '0' | Set-Content -Path C:\flutter-setup.status -NoNewline
-          } catch {
-            Write-Output `$_
-            '1' | Set-Content -Path C:\flutter-setup.status -NoNewline
-            exit 1
-          }
-          "@ | Set-Content -Path C:\setup_flutter.ps1 -Encoding utf8
-          $p = Start-Process -FilePath pwsh -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\setup_flutter.ps1' -PassThru -WindowStyle Hidden -RedirectStandardOutput C:\flutter-setup.log -RedirectStandardError C:\flutter-setup.err
-          $p.Id | Set-Content -Path C:\flutter-setup.pid -NoNewline
-          Write-Host "Started Flutter $($rel.version) download/extract in background (PID $($p.Id))"
+          Write-Host "Downloading Flutter $($rel.version)..."
+          & curl.exe -fsSL -o C:\flutter.zip $url
+          if ($LASTEXITCODE -ne 0) { throw "curl failed: $LASTEXITCODE" }
+          $cmd = Get-Command 7z -ErrorAction SilentlyContinue
+          $sevenZip = if ($cmd) { $cmd.Source } else { 'C:\Program Files\7-Zip\7z.exe' }
+          Write-Host "Extracting Flutter $($rel.version)..."
+          & $sevenZip x -aoa -bd -mmt=on '-xr!flutter\dev' '-xr!flutter\examples' -oC:\ C:\flutter.zip | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z failed: $LASTEXITCODE" }
+          Remove-Item -Force C:\flutter.zip -ErrorAction SilentlyContinue
+          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "FLUTTER_ROOT=C:\flutter" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PUB_CACHE=C:\pub-cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "FLUTTER_SUPPRESS_ANALYTICS=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          git config --global --add safe.directory C:/flutter
       - name: Cache Windows pub packages
         if: matrix.platform == 'windows'
         uses: actions/cache@v5
@@ -1162,41 +1322,6 @@ jobs:
           key: flutter-build-v3-windows-${{ steps.flutter-win.outputs.version }}-${{ hashFiles('hive_flutter/example/windows/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
           restore-keys: |
             flutter-build-v3-windows-${{ steps.flutter-win.outputs.version }}-
-      - name: Wait for Windows Flutter setup
-        if: matrix.platform == 'windows'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $pidVal = [int](Get-Content C:\flutter-setup.pid)
-          $deadline = (Get-Date).AddMinutes(5)
-          while (-not (Test-Path C:\flutter-setup.status)) {
-            if (-not (Get-Process -Id $pidVal -ErrorAction SilentlyContinue)) { break }
-            if ((Get-Date) -gt $deadline) {
-              Stop-Process -Id $pidVal -Force -ErrorAction SilentlyContinue
-              throw "Timed out waiting for Windows Flutter setup"
-            }
-            Start-Sleep -Milliseconds 250
-          }
-          if (-not (Test-Path C:\flutter-setup.status) -or (Get-Content C:\flutter-setup.status) -ne '0') {
-            if (Test-Path C:\flutter-setup.log) { Get-Content C:\flutter-setup.log }
-            if (Test-Path C:\flutter-setup.err) { Get-Content C:\flutter-setup.err }
-            throw "Windows Flutter setup failed"
-          }
-          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          "FLUTTER_ROOT=C:\flutter" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "PUB_CACHE=C:\pub-cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "FLUTTER_SUPPRESS_ANALYTICS=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          git config --global --add safe.directory C:/flutter
-      - id: flutter
-        if: matrix.platform != 'windows'
-        uses: subosito/flutter-action@v2
-        with:
-          # Work around flutter/flutter#181771 (iOS simulator VM service discovery
-          # race in Flutter 3.50 stable), fixed by flutter/flutter#193142 in 3.51+.
-          channel: ${{ matrix.platform == 'apple' && 'beta' || 'stable' }}
-          cache: false
-          pub-cache: false
-          cache-path: '${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:'
       - name: Configure Flutter platforms
         if: matrix.platform == 'apple'
         run: flutter config --no-enable-android --no-enable-web --enable-ios --enable-macos-desktop --no-enable-linux-desktop --no-enable-windows-desktop
@@ -1388,6 +1513,12 @@ jobs:
               rc = run_once()
           sys.exit(rc)
           EOF
+      - name: Save Linux build cache
+        if: matrix.platform == 'linux' && steps.linux-build-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: hive_flutter/example/build/linux
+          key: ${{ steps.linux-build-cache.outputs.cache-primary-key }}
       - name: Save Windows build cache
         if: matrix.platform == 'windows' && steps.win-build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
@@ -1397,7 +1528,7 @@ jobs:
 
   ci:
     name: CI
-    runs-on: namespace-profile-linux
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
     needs:
