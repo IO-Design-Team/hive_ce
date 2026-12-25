@@ -1282,36 +1282,19 @@ jobs:
       - name: Setup Flutter (Windows)
         id: flutter-win
         if: matrix.platform == 'windows'
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $meta = Invoke-RestMethod -Uri 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json'
-          $hash = $meta.current_release.stable
-          $rel = $meta.releases | Where-Object { $_.hash -eq $hash } | Select-Object -First 1
-          $url = "$($meta.base_url)/$($rel.archive)"
-          "version=$($rel.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Downloading Flutter $($rel.version)..."
-          & curl.exe -fsSL -o C:\flutter.zip $url
-          if ($LASTEXITCODE -ne 0) { throw "curl failed: $LASTEXITCODE" }
-          $cmd = Get-Command 7z -ErrorAction SilentlyContinue
-          $sevenZip = if ($cmd) { $cmd.Source } else { 'C:\Program Files\7-Zip\7z.exe' }
-          Write-Host "Extracting Flutter $($rel.version)..."
-          & $sevenZip x -aoa -bd -mmt=on '-xr!flutter\dev' '-xr!flutter\examples' -oC:\ C:\flutter.zip | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "7z failed: $LASTEXITCODE" }
-          Remove-Item -Force C:\flutter.zip -ErrorAction SilentlyContinue
-          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          "FLUTTER_ROOT=C:\flutter" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "PUB_CACHE=C:\pub-cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          "FLUTTER_SUPPRESS_ANALYTICS=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-          git config --global --add safe.directory C:/flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          pub-cache: false
       - name: Cache Windows pub packages
         if: matrix.platform == 'windows'
         uses: actions/cache@v5
         with:
-          path: C:\pub-cache
-          key: flutter-pub-windows-v2-${{ steps.flutter-win.outputs.version }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          path: ${{ steps.flutter-win.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-windows-v2-${{ steps.flutter-win.outputs.VERSION }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
           restore-keys: |
-            flutter-pub-windows-v2-${{ steps.flutter-win.outputs.version }}-
+            flutter-pub-windows-v2-${{ steps.flutter-win.outputs.VERSION }}-
             flutter-pub-windows-v2-
       - name: Restore Windows build cache
         id: win-build-cache
@@ -1319,9 +1302,9 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: hive_flutter/example/build/windows
-          key: flutter-build-v3-windows-${{ steps.flutter-win.outputs.version }}-${{ hashFiles('hive_flutter/example/windows/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
+          key: flutter-build-v3-windows-${{ steps.flutter-win.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/windows/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
           restore-keys: |
-            flutter-build-v3-windows-${{ steps.flutter-win.outputs.version }}-
+            flutter-build-v3-windows-${{ steps.flutter-win.outputs.VERSION }}-
       - name: Configure Flutter platforms
         if: matrix.platform == 'apple'
         run: flutter config --no-enable-android --no-enable-web --enable-ios --enable-macos-desktop --no-enable-linux-desktop --no-enable-windows-desktop
