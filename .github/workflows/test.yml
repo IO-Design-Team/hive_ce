@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   changes:
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 5
     permissions:
       pull-requests: read
@@ -79,7 +79,7 @@ jobs:
   dart-checks:
     needs: changes
     if: needs.changes.outputs.hive == 'true' || needs.changes.outputs.hive_generator == 'true'
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -89,24 +89,14 @@ jobs:
           - beta
     steps:
       - uses: actions/checkout@v7
+      - uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.dartServer/.plugin_manager
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ matrix.dart-channel }}
-      - id: dart-version
-        run: echo "version=$(dart --version | awk '{print $4}')" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v5
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-dart-${{ matrix.dart-channel }}-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-dart-${{ matrix.dart-channel }}-pub-
-      - name: Cache analyzer plugins
-        uses: actions/cache@v5
-        with:
-          path: ~/.dartServer/.plugin_manager
-          key: dart-plugin-manager-${{ runner.os }}-${{ steps.dart-version.outputs.version }}-${{ hashFiles('hive/pubspec.yaml', 'hive/analysis_options.yaml', 'hive_generator/pubspec.yaml', 'hive_generator/analysis_options.yaml', 'hive_generator/example/pubspec.yaml', 'hive_generator/example/analysis_options.yaml') }}
-          restore-keys: |
-            dart-plugin-manager-${{ runner.os }}-${{ steps.dart-version.outputs.version }}-
       - name: Check hive
         if: needs.changes.outputs.hive == 'true'
         working-directory: hive
@@ -134,6 +124,8 @@ jobs:
     if: needs.changes.outputs.hive_generator == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
+    env:
+      PUB_CACHE: C:\pub-cache
     defaults:
       run:
         working-directory: hive_generator
@@ -142,10 +134,10 @@ jobs:
       - uses: dart-lang/setup-dart@v1
       - uses: actions/cache@v5
         with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          path: C:\pub-cache
+          key: ${{ runner.os }}-dart-stable-pub-v2-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-dart-stable-pub-
+            ${{ runner.os }}-dart-stable-pub-v2-
       - name: Install dependencies
         run: dart pub get --no-example
       - name: Run tests
@@ -154,7 +146,7 @@ jobs:
   flutter-checks:
     needs: changes
     if: needs.changes.outputs.hive_flutter == 'true' || needs.changes.outputs.hive_ce_inspector == 'true'
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -164,26 +156,18 @@ jobs:
           - beta
     steps:
       - uses: actions/checkout@v7
+      - uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.dartServer/.plugin_manager
       - id: flutter
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.flutter-channel }}
-          cache: true
+          cache: false
           pub-cache: false
-      - uses: actions/cache@v5
-        with:
-          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
-          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
-      - name: Cache analyzer plugins
-        uses: actions/cache@v5
-        with:
-          path: ~/.dartServer/.plugin_manager
-          key: flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/pubspec.yaml', 'hive_flutter/analysis_options.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/example/analysis_options.yaml', 'hive_ce_inspector/pubspec.yaml', 'hive_ce_inspector/analysis_options.yaml') }}
-          restore-keys: |
-            flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-
+          cache-path: '${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:'
       - name: Check and test hive_flutter
         if: needs.changes.outputs.hive_flutter == 'true'
         working-directory: hive_flutter
@@ -214,7 +198,7 @@ jobs:
   pana:
     needs: changes
     if: needs.changes.outputs.pana_matrix != '[]'
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -222,32 +206,21 @@ jobs:
         include: ${{ fromJSON(needs.changes.outputs.pana_matrix) }}
     steps:
       - uses: actions/checkout@v7
+      - uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          path: ~/.pub-cache
       - uses: dart-lang/setup-dart@v1
         if: matrix.sdk == 'dart'
         with:
           sdk: stable
-      - uses: actions/cache/restore@v5
-        if: matrix.sdk == 'dart'
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-dart-stable-pub-
       - id: flutter
         uses: subosito/flutter-action@v2
         if: matrix.sdk == 'flutter'
         with:
           channel: stable
-          cache: true
+          cache: false
           pub-cache: false
-      - uses: actions/cache/restore@v5
-        if: matrix.sdk == 'flutter'
-        with:
-          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
-          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+          cache-path: '${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:'
       - name: Check pub score (${{ matrix.package }})
         working-directory: ${{ matrix.package }}
         run: |
@@ -257,7 +230,7 @@ jobs:
   test-hive:
     needs: changes
     if: needs.changes.outputs.hive == 'true'
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -284,15 +257,39 @@ jobs:
         working-directory: hive
     steps:
       - uses: actions/checkout@v7
+      - uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.cache/ci-debs
+      - name: Ensure Chrome (background)
+        if: matrix.test-platform == 'chrome'
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "0" > /tmp/chrome-setup.status
+            exit 0
+          fi
+          cat <<'EOF' > /tmp/setup_chrome.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+          status=1
+          trap 'printf "%s\n" "$status" > /tmp/chrome-setup.status' EXIT
+          deb="$HOME/.cache/ci-debs/google-chrome-stable_current_amd64.deb"
+          if [[ ! -s "$deb" ]]; then
+            mkdir -p "$(dirname "$deb")"
+            curl -fsSL -o "${deb}.tmp" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            mv -f "${deb}.tmp" "$deb"
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends "$deb"
+          status=0
+          EOF
+          chmod +x /tmp/setup_chrome.sh
+          nohup /tmp/setup_chrome.sh </dev/null >/tmp/chrome-setup.log 2>&1 &
+          echo $! > /tmp/chrome-setup.pid
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.4.0
-      - uses: actions/cache@v5
-        with:
-          path: ~/.pub-cache
-          key: ${{ runner.os }}-dart-3.4.0-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-dart-3.4.0-pub-
       # These dev dependencies require a newer SDK, but are not needed for testing
       - name: Remove rexios_lints
         run: |
@@ -302,6 +299,26 @@ jobs:
           sed -i '/analyzer:/d' pubspec.yaml
       - name: Install dependencies
         run: dart pub get --no-example
+      - name: Wait for Chrome
+        if: matrix.test-platform == 'chrome'
+        run: |
+          if [[ -f /tmp/chrome-setup.pid ]]; then
+            pid=$(cat /tmp/chrome-setup.pid)
+            deadline=$((SECONDS + 180))
+            while kill -0 "$pid" 2>/dev/null; do
+              if (( SECONDS >= deadline )); then
+                echo "::error::Timed out waiting for Chrome setup"
+                kill "$pid" 2>/dev/null || true
+                cat /tmp/chrome-setup.log || true
+                exit 1
+              fi
+              sleep 0.25
+            done
+          fi
+          if [[ ! -f /tmp/chrome-setup.status || "$(cat /tmp/chrome-setup.status)" != "0" ]]; then
+            cat /tmp/chrome-setup.log || true
+            exit 1
+          fi
       - name: Run tests
         env:
           TEST_PLATFORM: ${{ matrix.test-platform }}
@@ -400,20 +417,17 @@ jobs:
   coverage-hive:
     needs: changes
     if: needs.changes.outputs.hive == 'true'
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 15
     defaults:
       run:
         working-directory: hive
     steps:
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
-      - uses: actions/cache/restore@v5
+      - uses: namespacelabs/nscloud-cache-action@v1
         with:
           path: ~/.pub-cache
-          key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-dart-stable-pub-
+      - uses: dart-lang/setup-dart@v1
       - name: Collect coverage
         run: |
           dart pub get --no-example
@@ -496,17 +510,14 @@ jobs:
   ensure-codegen-dart:
     needs: changes
     if: needs.changes.outputs.hive == 'true' || needs.changes.outputs.hive_generator == 'true' || needs.changes.outputs.codegen_drift == 'true'
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
-      - uses: actions/cache/restore@v5
+      - uses: namespacelabs/nscloud-cache-action@v1
         with:
           path: ~/.pub-cache
-          key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-dart-stable-pub-
+      - uses: dart-lang/setup-dart@v1
       - name: Run Dart codegen
         env:
           HIVE: ${{ needs.changes.outputs.hive }}
@@ -544,22 +555,19 @@ jobs:
   ensure-codegen-flutter:
     needs: changes
     if: needs.changes.outputs.hive_flutter == 'true'
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          path: ~/.pub-cache
       - id: flutter
         uses: subosito/flutter-action@v2
         with:
-          cache: true
+          cache: false
           pub-cache: false
-      - uses: actions/cache/restore@v5
-        with:
-          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
-          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+          cache-path: '${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:'
       - name: Run Flutter codegen
         working-directory: hive_flutter
         run: |
@@ -571,10 +579,16 @@ jobs:
   ensure-embedme:
     needs: changes
     if: needs.changes.outputs.embedme == 'true'
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+      - uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          cache: npm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - run: |
           npx --yes embedme **/*.md
           git diff --exit-code
@@ -588,13 +602,13 @@ jobs:
       matrix:
         include:
           - platform: android
-            os: ubuntu-latest
+            os: namespace-profile-linux
             device: emulator-5554
           - platform: apple
             os: namespace-profile-macos
             device: apple
           - platform: linux
-            os: ubuntu-latest
+            os: namespace-profile-linux
             device: linux
           - platform: windows
             os: windows-latest
@@ -605,6 +619,36 @@ jobs:
         working-directory: hive_flutter/example
     steps:
       - uses: actions/checkout@v7
+      - name: Mount Namespace cache (Linux)
+        if: matrix.platform == 'linux'
+        uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          path: |
+            ~/.pub-cache
+            ${{ github.workspace }}/hive_flutter/example/build/linux
+      - name: Mount Namespace cache (Android)
+        if: matrix.platform == 'android'
+        uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          cache: gradle
+          path: |
+            ~/.pub-cache
+            ~/android-sdk
+            ~/.android/avd
+            ${{ github.workspace }}/hive_flutter/example/android/.gradle
+            ${{ github.workspace }}/hive_flutter/example/build/app
+            ${{ github.workspace }}/hive_flutter/example/build/integration_test
+            ${{ github.workspace }}/hive_flutter/example/build/path_provider_android
+      - name: Mount Namespace cache (Apple)
+        if: matrix.platform == 'apple'
+        uses: namespacelabs/nscloud-cache-action@v1
+        with:
+          path: |
+            ~/.pub-cache
+            ~/Library/Developer/Xcode/DerivedData
+            ${{ github.workspace }}/hive_flutter/example/build/ios/Debug-iphonesimulator
+            ${{ github.workspace }}/hive_flutter/example/build/ios/SourcePackages
+            ${{ github.workspace }}/hive_flutter/example/build/macos/Build
       - name: Start Linux setup in background
         if: matrix.platform == 'linux'
         run: |
@@ -613,74 +657,169 @@ jobs:
           set -euo pipefail
           status=1
           trap 'printf "%s\n" "$status" > /tmp/linux-apt.status' EXIT
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-dev ninja-build
+          missing=()
+          dpkg -s libgtk-3-dev >/dev/null 2>&1 || missing+=(libgtk-3-dev)
+          command -v ninja >/dev/null 2>&1 || missing+=(ninja-build)
+          command -v Xvfb >/dev/null 2>&1 || missing+=(xvfb)
+          command -v clang++ >/dev/null 2>&1 || missing+=(clang)
+          command -v cmake >/dev/null 2>&1 || missing+=(cmake)
+          command -v pkg-config >/dev/null 2>&1 || missing+=(pkg-config)
+          dpkg -s liblzma-dev >/dev/null 2>&1 || missing+=(liblzma-dev)
+          if (( ${#missing[@]} > 0 )); then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
+          fi
           status=0
           EOF
           chmod +x /tmp/setup_linux.sh
           nohup /tmp/setup_linux.sh </dev/null >/tmp/linux-apt.log 2>&1 &
           echo $! > /tmp/linux-apt.pid
-      - name: Start Android emulator in background
+      - name: Setup Java (Android)
+        if: matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Prepare Android SDK and start emulator
         if: matrix.platform == 'android'
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          SDK="$HOME/android-sdk"
+          AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$SDK" "$AVD_HOME"
+          {
+            echo "ANDROID_HOME=$SDK"
+            echo "ANDROID_SDK_ROOT=$SDK"
+            echo "ANDROID_AVD_HOME=$AVD_HOME"
+          } >> "$GITHUB_ENV"
+          {
+            echo "$SDK/cmdline-tools/latest/bin"
+            echo "$SDK/platform-tools"
+            echo "$SDK/emulator"
+          } >> "$GITHUB_PATH"
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+          export ANDROID_AVD_HOME="$AVD_HOME"
+          export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
+
+          if [[ -e /dev/kvm ]]; then
+            sudo chmod 666 /dev/kvm || true
+          fi
+
+          # Bootstrap Android SDK synchronously on cold NVMe cache only (persisted for subsequent runs)
+          if [[ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            if ! command -v unzip >/dev/null 2>&1; then
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq --no-install-recommends unzip
+            fi
+            curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            rm -rf /tmp/cmdline-extract "$SDK/cmdline-tools/latest"
+            mkdir -p /tmp/cmdline-extract "$SDK/cmdline-tools"
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-extract
+            mv /tmp/cmdline-extract/cmdline-tools "$SDK/cmdline-tools/latest"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-extract
+          fi
+
+          IMG="system-images;android-35;default;x86_64"
+          if [[ ! -x "$SDK/platform-tools/adb" || ! -x "$SDK/emulator/emulator" || ! -d "$SDK/platforms/android-35" || ! -d "$SDK/system-images/android-35/default/x86_64" ]]; then
+            yes | sdkmanager --licenses >/dev/null || true
+            yes | sdkmanager --install "platform-tools" "emulator" "platforms;android-35" "$IMG" >/dev/null || true
+            test -x "$SDK/platform-tools/adb"
+            test -x "$SDK/emulator/emulator"
+            test -d "$SDK/system-images/android-35/default/x86_64"
+          fi
+
           cat <<'EOF' > /tmp/boot_android_emu.sh
           #!/usr/bin/env bash
           set -euo pipefail
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK="$HOME/android-sdk"
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
-          mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
           IMG="system-images;android-35;default;x86_64"
           status=1
-          cleanup_status() {
-            printf '%s\n' "$status" > /tmp/android-boot.status
-          }
-          trap cleanup_status EXIT
+          trap 'printf "%s\n" "$status" > /tmp/android-boot.status' EXIT
 
-          echo "[android-boot] Installing system image..."
-          yes | sdkmanager --install "$IMG" >/dev/null || true
-          test -d "$SDK/system-images/android-35/default/x86_64"
-          if [[ ! -d "$SDK/platforms/android-35" ]]; then
-            yes | sdkmanager --install "platforms;android-35" >/dev/null || true
-          fi
-          echo "[android-boot] Creating AVD..."
-          avdmanager create avd --force -n test --abi default/x86_64 --package "$IMG" <<< "no"
-          test -f "$ANDROID_AVD_HOME/test.ini"
-          echo "[android-boot] Launching emulator..."
-          nohup "$SDK/emulator/emulator" -port 5554 -avd test \
-            -no-snapshot -no-window -gpu swiftshader_indirect \
-            -noaudio -no-boot-anim -camera-back none -no-metrics \
-            </dev/null >/tmp/android-emu.log 2>&1 &
-          emu_pid=$!
-          echo "$emu_pid" > /tmp/android-emu.pid
-
-          deadline=$((SECONDS + 300))
-          while true; do
-            if ! kill -0 "$emu_pid" 2>/dev/null; then
-              echo "[android-boot] Emulator exited early"
-              cat /tmp/android-emu.log || true
-              exit 1
-            fi
-            if (( SECONDS >= deadline )); then
-              echo "[android-boot] Timed out waiting for Android emulator boot"
-              cat /tmp/android-emu.log || true
-              exit 1
-            fi
-            booted=$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)
-            if [[ "$booted" == "1" ]]; then
-              break
-            fi
-            sleep 1
+          missing=()
+          for pkg in libpulse0 libnss3 libgl1 libxcomposite1 libxcursor1 libxi6 libxtst6; do
+            dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
           done
+          if (( ${#missing[@]} > 0 )); then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends "${missing[@]}"
+          fi
 
-          adb -s emulator-5554 shell input keyevent 82 || true
-          adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
-          adb -s emulator-5554 shell settings put global transition_animation_scale 0.0 || true
-          adb -s emulator-5554 shell settings put global animator_duration_scale 0.0 || true
-          echo "[android-boot] Emulator booted in ${SECONDS}s"
+          if [[ ! -f "$ANDROID_AVD_HOME/test.ini" || ! -d "$ANDROID_AVD_HOME/test.avd" ]]; then
+            echo "[android-boot] Creating AVD..."
+            avdmanager create avd --force -n test --abi default/x86_64 --package "$IMG" <<< "no"
+          else
+            sed -i "s|^path=.*|path=$ANDROID_AVD_HOME/test.avd|" "$ANDROID_AVD_HOME/test.ini"
+          fi
+          rm -f "$ANDROID_AVD_HOME/test.avd/"*.lock
+
+          wait_for_boot() {
+            local emu_pid="$1"
+            local limit="$2"
+            local deadline=$((SECONDS + limit))
+            while true; do
+              if ! kill -0 "$emu_pid" 2>/dev/null; then
+                return 1
+              fi
+              if (( SECONDS >= deadline )); then
+                return 1
+              fi
+              local booted
+              booted=$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)
+              if [[ "$booted" == "1" ]]; then
+                return 0
+              fi
+              sleep 0.5
+            done
+          }
+
+          booted_from_snapshot=0
+          if [[ -f "$ANDROID_AVD_HOME/test.avd/snapshots/ci_ready/snapshot.pb" ]]; then
+            echo "[android-boot] Launching emulator from ci_ready snapshot..."
+            nohup "$SDK/emulator/emulator" -port 5554 -avd test \
+              -snapshot ci_ready -no-snapshot-save -read-only \
+              -no-window -gpu swiftshader_indirect \
+              -noaudio -no-boot-anim -camera-back none -no-metrics \
+              </dev/null >/tmp/android-emu.log 2>&1 &
+            emu_pid=$!
+            echo "$emu_pid" > /tmp/android-emu.pid
+            if wait_for_boot "$emu_pid" 35; then
+              booted_from_snapshot=1
+              echo "[android-boot] Snapshot boot ready in ${SECONDS}s"
+            else
+              echo "[android-boot] Snapshot boot failed; falling back to cold boot"
+              kill "$emu_pid" 2>/dev/null || true
+              wait "$emu_pid" 2>/dev/null || true
+              rm -f "$ANDROID_AVD_HOME/test.avd/"*.lock
+            fi
+          fi
+
+          if [[ "$booted_from_snapshot" != "1" ]]; then
+            echo "[android-boot] Cold booting emulator..."
+            nohup "$SDK/emulator/emulator" -port 5554 -avd test \
+              -no-snapshot-load -no-snapshot-save \
+              -no-window -gpu swiftshader_indirect \
+              -noaudio -no-boot-anim -camera-back none -no-metrics \
+              </dev/null >/tmp/android-emu.log 2>&1 &
+            emu_pid=$!
+            echo "$emu_pid" > /tmp/android-emu.pid
+            if ! wait_for_boot "$emu_pid" 300; then
+              echo "[android-boot] Cold boot failed or timed out"
+              cat /tmp/android-emu.log || true
+              exit 1
+            fi
+            adb -s emulator-5554 shell input keyevent 82 || true
+            adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
+            adb -s emulator-5554 shell settings put global transition_animation_scale 0.0 || true
+            adb -s emulator-5554 shell settings put global animator_duration_scale 0.0 || true
+            echo "[android-boot] Saving ci_ready snapshot..."
+            adb -s emulator-5554 emu avd snapshot save ci_ready || true
+            echo "[android-boot] Cold boot ready in ${SECONDS}s"
+          fi
           status=0
           EOF
           chmod +x /tmp/boot_android_emu.sh
@@ -974,64 +1113,101 @@ jobs:
           nohup python3 /tmp/boot_ios_sim.py </dev/null >/tmp/sim-boot.log 2>&1 &
           echo $! > /tmp/sim-boot.pid
           echo "Started background iOS simulator boot (PID $(cat /tmp/sim-boot.pid))"
+      - name: Start Windows Flutter setup in background
+        id: flutter-win
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $meta = Invoke-RestMethod -Uri 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json'
+          $hash = $meta.current_release.stable
+          $rel = $meta.releases | Where-Object { $_.hash -eq $hash } | Select-Object -First 1
+          $url = "$($meta.base_url)/$($rel.archive)"
+          "version=$($rel.version)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          @"
+          `$ErrorActionPreference = 'Stop'
+          try {
+            & curl.exe -fsSL -o C:\flutter.zip '$url'
+            if (`$LASTEXITCODE -ne 0) { throw "curl failed: `$LASTEXITCODE" }
+            `$sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue)?.Source
+            if (-not `$sevenZip) { `$sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
+            & `$sevenZip x -aoa -bd -mmt=on '-xr!flutter\dev' '-xr!flutter\examples' -oC:\ C:\flutter.zip
+            if (`$LASTEXITCODE -ne 0) { throw "7z failed: `$LASTEXITCODE" }
+            Remove-Item -Force C:\flutter.zip -ErrorAction SilentlyContinue
+            '0' | Set-Content -Path C:\flutter-setup.status -NoNewline
+          } catch {
+            Write-Output `$_
+            '1' | Set-Content -Path C:\flutter-setup.status -NoNewline
+            exit 1
+          }
+          "@ | Set-Content -Path C:\setup_flutter.ps1 -Encoding utf8
+          $p = Start-Process -FilePath pwsh -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'C:\setup_flutter.ps1' -PassThru -WindowStyle Hidden -RedirectStandardOutput C:\flutter-setup.log -RedirectStandardError C:\flutter-setup.err
+          $p.Id | Set-Content -Path C:\flutter-setup.pid -NoNewline
+          Write-Host "Started Flutter $($rel.version) download/extract in background (PID $($p.Id))"
+      - name: Cache Windows pub packages
+        if: matrix.platform == 'windows'
+        uses: actions/cache@v5
+        with:
+          path: C:\pub-cache
+          key: flutter-pub-windows-v2-${{ steps.flutter-win.outputs.version }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-windows-v2-${{ steps.flutter-win.outputs.version }}-
+            flutter-pub-windows-v2-
+      - name: Restore Windows build cache
+        id: win-build-cache
+        if: matrix.platform == 'windows'
+        uses: actions/cache/restore@v5
+        with:
+          path: hive_flutter/example/build/windows
+          key: flutter-build-v3-windows-${{ steps.flutter-win.outputs.version }}-${{ hashFiles('hive_flutter/example/windows/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
+          restore-keys: |
+            flutter-build-v3-windows-${{ steps.flutter-win.outputs.version }}-
+      - name: Wait for Windows Flutter setup
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pidVal = [int](Get-Content C:\flutter-setup.pid)
+          $deadline = (Get-Date).AddMinutes(5)
+          while (-not (Test-Path C:\flutter-setup.status)) {
+            if (-not (Get-Process -Id $pidVal -ErrorAction SilentlyContinue)) { break }
+            if ((Get-Date) -gt $deadline) {
+              Stop-Process -Id $pidVal -Force -ErrorAction SilentlyContinue
+              throw "Timed out waiting for Windows Flutter setup"
+            }
+            Start-Sleep -Milliseconds 250
+          }
+          if (-not (Test-Path C:\flutter-setup.status) -or (Get-Content C:\flutter-setup.status) -ne '0') {
+            if (Test-Path C:\flutter-setup.log) { Get-Content C:\flutter-setup.log }
+            if (Test-Path C:\flutter-setup.err) { Get-Content C:\flutter-setup.err }
+            throw "Windows Flutter setup failed"
+          }
+          "C:\flutter\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "FLUTTER_ROOT=C:\flutter" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PUB_CACHE=C:\pub-cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "FLUTTER_SUPPRESS_ANALYTICS=true" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          git config --global --add safe.directory C:/flutter
       - id: flutter
+        if: matrix.platform != 'windows'
         uses: subosito/flutter-action@v2
         with:
           # Work around flutter/flutter#181771 (iOS simulator VM service discovery
           # race in Flutter 3.50 stable), fixed by flutter/flutter#193142 in 3.51+.
           channel: ${{ matrix.platform == 'apple' && 'beta' || 'stable' }}
-          cache: true
+          cache: false
           pub-cache: false
-      - uses: actions/cache@v5
-        with:
-          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
-          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
-      - name: Restore Xcode cache
-        id: xcode-cache
-        if: matrix.platform == 'apple'
-        uses: actions/cache/restore@v5
-        with:
-          path: |
-            ~/Library/Developer/Xcode/DerivedData
-            hive_flutter/example/build/ios/Debug-iphonesimulator
-            hive_flutter/example/build/ios/SourcePackages
-          key: xcode-apple-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/ios/Runner.xcodeproj/project.pbxproj', 'hive_flutter/example/ios/Runner/AppDelegate.swift', 'hive_flutter/example/ios/Runner/Info.plist', 'hive_flutter/example/macos/Runner.xcodeproj/project.pbxproj', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/pubspec.yaml') }}
-          restore-keys: |
-            xcode-apple-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-
-      - name: Restore desktop build cache
-        id: desktop-cache
-        if: matrix.platform == 'windows' || matrix.platform == 'linux'
-        uses: actions/cache/restore@v5
-        with:
-          path: hive_flutter/example/build/${{ matrix.platform }}
-          key: flutter-build-v2-${{ matrix.platform }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/windows/**', 'hive_flutter/example/linux/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
-          restore-keys: |
-            flutter-build-v2-${{ matrix.platform }}-${{ steps.flutter.outputs.VERSION }}-
+          cache-path: '${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:'
       - name: Configure Flutter platforms
         if: matrix.platform == 'apple'
         run: flutter config --no-enable-android --no-enable-web --enable-ios --enable-macos-desktop --no-enable-linux-desktop --no-enable-windows-desktop
       - name: Install dependencies
         run: flutter pub get
       - name: Precache Apple artifacts
-        if: matrix.platform == 'apple' && steps.flutter.outputs.CACHE-HIT != 'true'
-        run: flutter precache --ios --macos
-      - name: Setup Gradle
-        if: matrix.platform == 'android'
-        uses: gradle/actions/setup-gradle@v6
-      - name: Configure preinstalled Android NDK
-        if: matrix.platform == 'android'
+        if: matrix.platform == 'apple'
         run: |
-          if [[ -n "${ANDROID_NDK_LATEST_HOME:-}" && -d "${ANDROID_NDK_LATEST_HOME}" ]]; then
-            echo "ANDROID_NDK_VERSION=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_ENV"
-          elif [[ -n "${ANDROID_NDK_HOME:-}" && -d "${ANDROID_NDK_HOME}" ]]; then
-            echo "ANDROID_NDK_VERSION=$(basename "$ANDROID_NDK_HOME")" >> "$GITHUB_ENV"
+          if [[ ! -d "$FLUTTER_ROOT/bin/cache/artifacts/engine/ios" || ! -d "$FLUTTER_ROOT/bin/cache/artifacts/engine/darwin-x64" ]]; then
+            flutter precache --ios --macos
           fi
-      - name: Prebuild Android test APK while emulator boots
-        if: matrix.platform == 'android'
-        run: flutter build apk --debug --target=integration_test/hive_test.dart --target-platform=android-x64 --no-pub
       - name: Wait for Linux setup
         if: matrix.platform == 'linux'
         run: |
@@ -1044,7 +1220,7 @@ jobs:
               cat /tmp/linux-apt.log || true
               exit 1
             fi
-            sleep 0.5
+            sleep 0.25
           done
           if [[ ! -f /tmp/linux-apt.status || "$(cat /tmp/linux-apt.status)" != "0" ]]; then
             cat /tmp/linux-apt.log || true
@@ -1064,7 +1240,7 @@ jobs:
               cat /tmp/android-boot.log || true
               exit 1
             fi
-            sleep 0.5
+            sleep 0.25
           done
           cat /tmp/android-boot.log || true
           test -f /tmp/android-boot.status
@@ -1098,7 +1274,7 @@ jobs:
               cat /tmp/sim-boot.log || true
               exit 1
             fi
-            sleep 0.5
+            sleep 0.25
           done
           cat /tmp/sim-boot.log || true
           test -f /tmp/sim-boot.status
@@ -1212,33 +1388,16 @@ jobs:
               rc = run_once()
           sys.exit(rc)
           EOF
-      - name: Prune Xcode cache
-        if: matrix.platform == 'apple' && steps.xcode-cache.outputs.cache-hit != 'true'
-        run: |
-          rm -rf ~/Library/Developer/Xcode/DerivedData/*/Index.noindex \
-                 ~/Library/Developer/Xcode/DerivedData/*/Logs \
-                 ~/Library/Developer/Xcode/DerivedData/*/Build/Intermediates.noindex/XCBuildData/*.db-shm \
-                 ~/Library/Developer/Xcode/DerivedData/*/Build/Intermediates.noindex/XCBuildData/*.db-wal \
-                 build/ios/Debug-iphonesimulator/*.dSYM
-      - name: Save Xcode cache
-        if: matrix.platform == 'apple' && steps.xcode-cache.outputs.cache-hit != 'true'
+      - name: Save Windows build cache
+        if: matrix.platform == 'windows' && steps.win-build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
-          path: |
-            ~/Library/Developer/Xcode/DerivedData
-            hive_flutter/example/build/ios/Debug-iphonesimulator
-            hive_flutter/example/build/ios/SourcePackages
-          key: ${{ steps.xcode-cache.outputs.cache-primary-key }}
-      - name: Save desktop build cache
-        if: (matrix.platform == 'windows' || matrix.platform == 'linux') && steps.desktop-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: hive_flutter/example/build/${{ matrix.platform }}
-          key: ${{ steps.desktop-cache.outputs.cache-primary-key }}
+          path: hive_flutter/example/build/windows
+          key: ${{ steps.win-build-cache.outputs.cache-primary-key }}
 
   ci:
     name: CI
-    runs-on: ubuntu-latest
+    runs-on: namespace-profile-linux
     timeout-minutes: 5
     if: always()
     needs:
