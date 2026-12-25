@@ -37,7 +37,7 @@ class AdapterField {
   );
 }
 
-/// Base builder for generating `read` and `write` bodies of a [TypeAdapter]
+/// Base builder for generating `read` and `write` bodies of a `TypeAdapter`
 @immutable
 abstract class AdapterBuilder {
   /// The class or enum being adapted

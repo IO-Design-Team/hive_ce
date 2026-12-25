@@ -7,6 +7,7 @@ import 'package:hive_ce/src/backend/js/native/backend_manager.dart' as native;
 abstract class BackendManager {
   BackendManager._();
 
+  // dummy implementation as the WebWorker branch is not stable yet
   /// Returns the JS storage backend manager for [backendPreference]
   static BackendManagerInterface select([
     HiveStorageBackendPreference? backendPreference,
