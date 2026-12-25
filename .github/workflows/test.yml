@@ -325,16 +325,21 @@ jobs:
                   or re.search(r"^\s*Future\S*\s+main\s*\(", txt, re.M)
                   or re.search(r"^\s*(?:Future\S*\s+|void\s+)?main\s*\([^)]+\)", txt, re.M)
               )
-              if has_async_or_arg_main:
+              mutates_global_hive_on_web = platform == "chrome" and (
+                  "resetAdapters" in txt or "ignoreTypeId" in txt
+              )
+              if has_async_or_arg_main or mutates_global_hive_on_web:
                   direct.append(f)
               else:
                   eligible.append(f)
 
           if platform == "chrome":
               heavy = {"test/integration/put_large_lists_test.dart"}
+              rest = [f for f in eligible if f not in heavy]
               shards = [
                   [f for f in eligible if f in heavy],
-                  [f for f in eligible if f not in heavy],
+                  rest[0::2],
+                  rest[1::2],
               ]
           else:
               heavy = [
@@ -621,6 +626,8 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
           IMG="system-images;android-35;default;x86_64"
           status=1
@@ -636,7 +643,8 @@ jobs:
             yes | sdkmanager --install "platforms;android-35" >/dev/null || true
           fi
           echo "[android-boot] Creating AVD..."
-          avdmanager create avd --force -n test --abi default/x86_64 --package "$IMG" <<< "no" >/dev/null
+          avdmanager create avd --force -n test --abi default/x86_64 --package "$IMG" <<< "no"
+          test -f "$ANDROID_AVD_HOME/test.ini"
           echo "[android-boot] Launching emulator..."
           nohup "$SDK/emulator/emulator" -port 5554 -avd test \
             -no-snapshot -no-window -gpu swiftshader_indirect \
