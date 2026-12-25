@@ -22,9 +22,9 @@ jobs:
       hive_generator: ${{ github.event_name != 'pull_request' || steps.filter.outputs.hive_generator == 'true' }}
       hive_ce_inspector: ${{ github.event_name != 'pull_request' || steps.filter.outputs.hive_ce_inspector == 'true' }}
       integration_flutter: ${{ github.event_name != 'pull_request' || steps.filter.outputs.integration_flutter == 'true' }}
-      codegen: ${{ github.event_name != 'pull_request' || steps.filter.outputs.codegen == 'true' }}
       codegen_drift: ${{ github.event_name != 'pull_request' || steps.filter.outputs.codegen_drift == 'true' }}
       embedme: ${{ github.event_name != 'pull_request' || steps.filter.outputs.embedme == 'true' }}
+      pana_matrix: ${{ steps.matrix.outputs.pana }}
     steps:
       - uses: dorny/paths-filter@v4
         id: filter
@@ -48,11 +48,6 @@ jobs:
               - 'hive/**'
               - 'hive_flutter/**'
               - '.github/workflows/test.yml'
-            codegen:
-              - 'hive/**'
-              - 'hive_flutter/**'
-              - 'hive_generator/**'
-              - '.github/workflows/test.yml'
             codegen_drift:
               - 'benchmarks/drift/**'
               - '.github/workflows/test.yml'
@@ -60,6 +55,26 @@ jobs:
               - '**/*.md'
               - 'hive/readme/**'
               - '.github/workflows/test.yml'
+      - id: matrix
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HIVE: ${{ steps.filter.outputs.hive }}
+          HIVE_GENERATOR: ${{ steps.filter.outputs.hive_generator }}
+          HIVE_FLUTTER: ${{ steps.filter.outputs.hive_flutter }}
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, os
+
+          all_on = os.environ["EVENT_NAME"] != "pull_request"
+          items = []
+          if all_on or os.environ.get("HIVE") == "true":
+              items.append({"package": "hive", "sdk": "dart"})
+          if all_on or os.environ.get("HIVE_GENERATOR") == "true":
+              items.append({"package": "hive_generator", "sdk": "dart"})
+          if all_on or os.environ.get("HIVE_FLUTTER") == "true":
+              items.append({"package": "hive_flutter", "sdk": "flutter"})
+          print(f"pana={json.dumps(items, separators=(',', ':'))}")
+          EOF
 
   dart-checks:
     needs: changes
@@ -77,12 +92,21 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: ${{ matrix.dart-channel }}
+      - id: dart-version
+        run: echo "version=$(dart --version | awk '{print $4}')" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v5
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-dart-${{ matrix.dart-channel }}-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
           restore-keys: |
             ${{ runner.os }}-dart-${{ matrix.dart-channel }}-pub-
+      - name: Cache analyzer plugins
+        uses: actions/cache@v5
+        with:
+          path: ~/.dartServer/.plugin_manager
+          key: dart-plugin-manager-${{ runner.os }}-${{ steps.dart-version.outputs.version }}-${{ hashFiles('hive/pubspec.yaml', 'hive/analysis_options.yaml', 'hive_generator/pubspec.yaml', 'hive_generator/analysis_options.yaml', 'hive_generator/example/pubspec.yaml', 'hive_generator/example/analysis_options.yaml') }}
+          restore-keys: |
+            dart-plugin-manager-${{ runner.os }}-${{ steps.dart-version.outputs.version }}-
       - name: Check hive
         if: needs.changes.outputs.hive == 'true'
         working-directory: hive
@@ -104,17 +128,6 @@ jobs:
           dart format . --set-exit-if-changed
           dart analyze --fatal-infos
           dart test -j $(nproc)
-      - name: Activate pana
-        if: matrix.dart-channel == 'stable'
-        run: dart pub global activate pana
-      - name: Check pub score (hive)
-        if: matrix.dart-channel == 'stable' && needs.changes.outputs.hive == 'true'
-        working-directory: hive
-        run: dart pub global run pana --no-warning --exit-code-threshold 0
-      - name: Check pub score (hive_generator)
-        if: matrix.dart-channel == 'stable' && needs.changes.outputs.hive_generator == 'true'
-        working-directory: hive_generator
-        run: dart pub global run pana --no-warning --exit-code-threshold 0
 
   test-hive_generator-windows:
     needs: changes
@@ -125,6 +138,11 @@ jobs:
       run:
         working-directory: hive_generator
     steps:
+      - name: Disable Windows Defender
+        working-directory: .
+        shell: pwsh
+        run: |
+          try { Set-MpPreference -DisableRealtimeMonitoring $true } catch { Write-Warning $_ }
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
       - uses: actions/cache@v5
@@ -136,7 +154,7 @@ jobs:
       - name: Install dependencies
         run: dart pub get --no-example
       - name: Run tests
-        run: dart test
+        run: dart test -j 4
 
   flutter-checks:
     needs: changes
@@ -164,6 +182,13 @@ jobs:
           restore-keys: |
             flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
             flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+      - name: Cache analyzer plugins
+        uses: actions/cache@v5
+        with:
+          path: ~/.dartServer/.plugin_manager
+          key: flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/pubspec.yaml', 'hive_flutter/analysis_options.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/example/analysis_options.yaml', 'hive_ce_inspector/pubspec.yaml', 'hive_ce_inspector/analysis_options.yaml') }}
+          restore-keys: |
+            flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-
       - name: Check and test hive_flutter
         if: needs.changes.outputs.hive_flutter == 'true'
         working-directory: hive_flutter
@@ -190,9 +215,46 @@ jobs:
         if: matrix.flutter-channel == 'stable' && needs.changes.outputs.hive_ce_inspector == 'true'
         working-directory: hive_ce_inspector
         run: flutter test
-      - name: Check pub score (hive_flutter)
-        if: matrix.flutter-channel == 'stable' && needs.changes.outputs.hive_flutter == 'true'
-        working-directory: hive_flutter
+
+  pana:
+    needs: changes
+    if: needs.changes.outputs.pana_matrix != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.pana_matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+        if: matrix.sdk == 'dart'
+        with:
+          sdk: stable
+      - uses: actions/cache/restore@v5
+        if: matrix.sdk == 'dart'
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-dart-stable-pub-
+      - id: flutter
+        uses: subosito/flutter-action@v2
+        if: matrix.sdk == 'flutter'
+        with:
+          channel: stable
+          cache: true
+          pub-cache: false
+      - uses: actions/cache/restore@v5
+        if: matrix.sdk == 'flutter'
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+      - name: Check pub score (${{ matrix.package }})
+        working-directory: ${{ matrix.package }}
         run: |
           dart pub global activate pana
           dart pub global run pana --no-warning --exit-code-threshold 0
@@ -217,8 +279,6 @@ jobs:
         working-directory: hive
     steps:
       - uses: actions/checkout@v7
-      - uses: browser-actions/setup-chrome@v2
-        if: ${{ matrix.test-platform == 'chrome' }}
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.4.0
@@ -238,7 +298,89 @@ jobs:
       - name: Install dependencies
         run: dart pub get --no-example
       - name: Run tests
-        run: dart test -p ${{ matrix.test-platform }} -c ${{ matrix.compiler }} -j $(nproc)
+        env:
+          TEST_PLATFORM: ${{ matrix.test-platform }}
+        run: |
+          mapfile -t targets < <(python3 - <<'EOF'
+          import glob, os, re
+
+          platform = os.environ["TEST_PLATFORM"]
+          files = sorted(glob.glob("test/**/*_test.dart", recursive=True))
+          eligible = []
+          direct = []
+
+          for f in files:
+              txt = open(f, encoding="utf-8").read()
+              m = re.search(r"@TestOn\(\s*['\"]([^'\"]+)['\"]\s*\)", txt)
+              if m:
+                  expr = m.group(1)
+                  is_browser_only = any(k in expr for k in ("browser", "chrome", "js")) and "vm" not in expr
+                  is_vm_only = "vm" in expr and not any(k in expr for k in ("browser", "chrome", "js"))
+                  if platform == "vm" and is_browser_only:
+                      continue
+                  if platform == "chrome" and is_vm_only:
+                      continue
+              has_async_or_arg_main = bool(
+                  re.search(r"^\s*(?:Future\S*\s+|void\s+)?main\s*\([^)]*\)\s*async\b", txt, re.M)
+                  or re.search(r"^\s*Future\S*\s+main\s*\(", txt, re.M)
+                  or re.search(r"^\s*(?:Future\S*\s+|void\s+)?main\s*\([^)]+\)", txt, re.M)
+              )
+              if has_async_or_arg_main:
+                  direct.append(f)
+              else:
+                  eligible.append(f)
+
+          if platform == "chrome":
+              heavy = {"test/integration/put_large_lists_test.dart"}
+              shards = [
+                  [f for f in eligible if f in heavy],
+                  [f for f in eligible if f not in heavy],
+              ]
+          else:
+              heavy = [
+                  "test/integration/recovery_test.dart",
+                  "test/integration/delete_many_test.dart",
+                  "test/integration/put_many_same_key_test.dart",
+                  "test/integration/put_large_lists_test.dart",
+                  "test/integration/put_many_single_batch_test.dart",
+                  "test/integration/put_many_strings_test.dart",
+                  "test/integration/delete_many_single_batch_test.dart",
+                  "test/integration/put_large_strings_test.dart",
+              ]
+              n = 4
+              shards = [[] for _ in range(n)]
+              idx = 0
+              for f in heavy:
+                  if f in eligible:
+                      shards[idx % n].append(f)
+                      idx += 1
+              for f in eligible:
+                  if f not in heavy:
+                      shards[idx % n].append(f)
+                      idx += 1
+
+          out = []
+          for i, shard in enumerate(shards):
+              if not shard:
+                  continue
+              lines = ["import 'package:test/test.dart';"]
+              for j, f in enumerate(shard):
+                  rel = f[len("test/"):]
+                  lines.append(f"import '{rel}' as t{j};")
+              lines.append("void main() {")
+              for j, f in enumerate(shard):
+                  lines.append(f"  group('{f}', t{j}.main);")
+              lines.append("}")
+              path = f"test/_ci_bundle_{i}_test.dart"
+              with open(path, "w", encoding="utf-8") as fp:
+                  fp.write("\n".join(lines) + "\n")
+              out.append(path)
+
+          for f in out + direct:
+              print(f)
+          EOF
+          )
+          dart test -p ${{ matrix.test-platform }} -c ${{ matrix.compiler }} -j $(nproc) "${targets[@]}"
 
   coverage-hive:
     needs: changes
@@ -260,7 +402,74 @@ jobs:
       - name: Collect coverage
         run: |
           dart pub get --no-example
-          dart test --coverage=coverage
+          mapfile -t targets < <(python3 - <<'EOF'
+          import glob, re
+
+          files = sorted(glob.glob("test/**/*_test.dart", recursive=True))
+          eligible = []
+          direct = []
+          for f in files:
+              txt = open(f, encoding="utf-8").read()
+              m = re.search(r"@TestOn\(\s*['\"]([^'\"]+)['\"]\s*\)", txt)
+              if m:
+                  expr = m.group(1)
+                  if any(k in expr for k in ("browser", "chrome", "js")) and "vm" not in expr:
+                      continue
+              has_async_or_arg_main = bool(
+                  re.search(r"^\s*(?:Future\S*\s+|void\s+)?main\s*\([^)]*\)\s*async\b", txt, re.M)
+                  or re.search(r"^\s*Future\S*\s+main\s*\(", txt, re.M)
+                  or re.search(r"^\s*(?:Future\S*\s+|void\s+)?main\s*\([^)]+\)", txt, re.M)
+              )
+              if has_async_or_arg_main:
+                  direct.append(f)
+              else:
+                  eligible.append(f)
+
+          heavy = [
+              "test/integration/recovery_test.dart",
+              "test/integration/delete_many_test.dart",
+              "test/integration/put_many_same_key_test.dart",
+              "test/integration/put_large_lists_test.dart",
+              "test/integration/put_many_single_batch_test.dart",
+              "test/integration/put_many_strings_test.dart",
+              "test/integration/delete_many_single_batch_test.dart",
+              "test/integration/put_large_strings_test.dart",
+          ]
+          n = 4
+          shards = [[] for _ in range(n)]
+          idx = 0
+          for f in heavy:
+              if f in eligible:
+                  shards[idx % n].append(f)
+                  idx += 1
+          for f in eligible:
+              if f not in heavy:
+                  shards[idx % n].append(f)
+                  idx += 1
+
+          out = []
+          for i, shard in enumerate(shards):
+              if not shard:
+                  continue
+              lines = ["import 'package:test/test.dart';"]
+              for j, f in enumerate(shard):
+                  rel = f[len("test/"):]
+                  lines.append(f"import '{rel}' as t{j};")
+              lines.append("void main() {")
+              for j, f in enumerate(shard):
+                  lines.append(f"  group('{f}', t{j}.main);")
+              lines.append("}")
+              path = f"test/_ci_bundle_{i}_test.dart"
+              with open(path, "w", encoding="utf-8") as fp:
+                  fp.write("\n".join(lines) + "\n")
+              out.append(path)
+
+          for f in out + direct:
+              print(f)
+          EOF
+          )
+          dart test -p vm -j $(nproc) --coverage=coverage "${targets[@]}"
+          rm -f test/_ci_bundle_*.dart
           dart run coverage:format_coverage --lcov --in=coverage --out=coverage/lcov.info --package=. --report-on=lib
       - uses: codecov/codecov-action@v7
         with:
@@ -269,40 +478,23 @@ jobs:
           files: hive/coverage/lcov.info
           disable_search: true
 
-  ensure-codegen:
+  ensure-codegen-dart:
     needs: changes
-    if: needs.changes.outputs.codegen == 'true' || needs.changes.outputs.codegen_drift == 'true'
+    if: needs.changes.outputs.hive == 'true' || needs.changes.outputs.hive_generator == 'true' || needs.changes.outputs.codegen_drift == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - id: flutter
-        uses: subosito/flutter-action@v2
-        if: needs.changes.outputs.hive_flutter == 'true'
-        with:
-          cache: true
-          pub-cache: false
-      - uses: actions/cache@v5
-        if: needs.changes.outputs.hive_flutter == 'true'
-        with:
-          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
-          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-codegen-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
-          restore-keys: |
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-codegen-
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - uses: dart-lang/setup-dart@v1
-        if: needs.changes.outputs.hive_flutter != 'true'
       - uses: actions/cache/restore@v5
-        if: needs.changes.outputs.hive_flutter != 'true'
         with:
           path: ~/.pub-cache
           key: ${{ runner.os }}-dart-stable-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
           restore-keys: |
             ${{ runner.os }}-dart-stable-pub-
-      - name: Run codegen
+      - name: Run Dart codegen
         env:
           HIVE: ${{ needs.changes.outputs.hive }}
-          HIVE_FLUTTER: ${{ needs.changes.outputs.hive_flutter }}
           HIVE_GENERATOR: ${{ needs.changes.outputs.hive_generator }}
           CODEGEN_DRIFT: ${{ needs.changes.outputs.codegen_drift }}
         run: |
@@ -310,38 +502,55 @@ jobs:
           if [[ "$HIVE" == "true" || "$HIVE_GENERATOR" == "true" ]]; then
             pkgs+=(hive hive/example hive_generator/example)
           fi
-          if [[ "$HIVE_FLUTTER" == "true" ]]; then
-            pkgs+=(hive_flutter)
-          fi
           if [[ "$CODEGEN_DRIFT" == "true" ]]; then
             pkgs+=(benchmarks/drift)
           fi
 
           for pkg in "${pkgs[@]}"; do
-            if [[ "$pkg" == "hive_flutter" ]]; then
-              (cd "$pkg" && flutter pub get)
-            elif [[ "$pkg" == "hive" ]]; then
+            if [[ "$pkg" == "hive" ]]; then
               (cd "$pkg" && dart pub get --no-example)
             else
               (cd "$pkg" && dart pub get)
             fi
           done
 
-          run_build_parallel() {
-            local pids=()
-            for pkg in "${pkgs[@]}"; do
-              (cd "$pkg" && dart run build_runner build) &
-              pids+=($!)
-            done
-            for pid in "${pids[@]}"; do
-              wait "$pid"
-            done
-          }
+          pids=()
+          for pkg in "${pkgs[@]}"; do
+            (cd "$pkg" && dart run build_runner build --force-jit) &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do
+            wait "$pid"
+          done
 
-          # TODO: Figure out why build_runner needs to run twice
-          run_build_parallel
-          run_build_parallel
           dart format "${pkgs[@]}"
+          git diff --exit-code
+
+  ensure-codegen-flutter:
+    needs: changes
+    if: needs.changes.outputs.hive_flutter == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - id: flutter
+        uses: subosito/flutter-action@v2
+        with:
+          cache: true
+          pub-cache: false
+      - uses: actions/cache/restore@v5
+        with:
+          path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
+      - name: Run Flutter codegen
+        working-directory: hive_flutter
+        run: |
+          flutter pub get
+          dart run build_runner build --force-jit
+          dart format .
           git diff --exit-code
 
   ensure-embedme:
@@ -366,15 +575,12 @@ jobs:
           - platform: android
             os: ubuntu-latest
             device: emulator-5554
-          - platform: ios
+          - platform: apple
             os: namespace-profile-macos
-            device: ios
+            device: apple
           - platform: linux
             os: ubuntu-latest
             device: linux
-          - platform: macos
-            os: namespace-profile-macos
-            device: macos
           - platform: windows
             os: windows-latest
             device: windows
@@ -383,9 +589,93 @@ jobs:
       run:
         working-directory: hive_flutter/example
     steps:
+      - name: Disable Windows Defender
+        if: matrix.platform == 'windows'
+        working-directory: .
+        shell: pwsh
+        run: |
+          try { Set-MpPreference -DisableRealtimeMonitoring $true } catch { Write-Warning $_ }
       - uses: actions/checkout@v7
+      - name: Start Linux setup in background
+        if: matrix.platform == 'linux'
+        run: |
+          cat <<'EOF' > /tmp/setup_linux.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+          status=1
+          trap 'printf "%s\n" "$status" > /tmp/linux-apt.status' EXIT
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev ninja-build
+          status=0
+          EOF
+          chmod +x /tmp/setup_linux.sh
+          nohup /tmp/setup_linux.sh </dev/null >/tmp/linux-apt.log 2>&1 &
+          echo $! > /tmp/linux-apt.pid
+      - name: Start Android emulator in background
+        if: matrix.platform == 'android'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          cat <<'EOF' > /tmp/boot_android_emu.sh
+          #!/usr/bin/env bash
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
+          IMG="system-images;android-35;default;x86_64"
+          status=1
+          cleanup_status() {
+            printf '%s\n' "$status" > /tmp/android-boot.status
+          }
+          trap cleanup_status EXIT
+
+          echo "[android-boot] Installing system image..."
+          yes | sdkmanager --install "$IMG" >/dev/null || true
+          test -d "$SDK/system-images/android-35/default/x86_64"
+          if [[ ! -d "$SDK/platforms/android-35" ]]; then
+            yes | sdkmanager --install "platforms;android-35" >/dev/null || true
+          fi
+          echo "[android-boot] Creating AVD..."
+          avdmanager create avd --force -n test --abi default/x86_64 --package "$IMG" <<< "no" >/dev/null
+          echo "[android-boot] Launching emulator..."
+          nohup "$SDK/emulator/emulator" -port 5554 -avd test \
+            -no-snapshot -no-window -gpu swiftshader_indirect \
+            -noaudio -no-boot-anim -camera-back none -no-metrics \
+            </dev/null >/tmp/android-emu.log 2>&1 &
+          emu_pid=$!
+          echo "$emu_pid" > /tmp/android-emu.pid
+
+          deadline=$((SECONDS + 300))
+          while true; do
+            if ! kill -0 "$emu_pid" 2>/dev/null; then
+              echo "[android-boot] Emulator exited early"
+              cat /tmp/android-emu.log || true
+              exit 1
+            fi
+            if (( SECONDS >= deadline )); then
+              echo "[android-boot] Timed out waiting for Android emulator boot"
+              cat /tmp/android-emu.log || true
+              exit 1
+            fi
+            booted=$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)
+            if [[ "$booted" == "1" ]]; then
+              break
+            fi
+            sleep 1
+          done
+
+          adb -s emulator-5554 shell input keyevent 82 || true
+          adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
+          adb -s emulator-5554 shell settings put global transition_animation_scale 0.0 || true
+          adb -s emulator-5554 shell settings put global animator_duration_scale 0.0 || true
+          echo "[android-boot] Emulator booted in ${SECONDS}s"
+          status=0
+          EOF
+          chmod +x /tmp/boot_android_emu.sh
+          nohup /tmp/boot_android_emu.sh </dev/null >/tmp/android-boot.log 2>&1 &
+          echo $! > /tmp/android-boot.pid
       - name: Start iOS simulator
-        if: matrix.platform == 'ios'
+        if: matrix.platform == 'apple'
         run: |
           cat <<'EOF' > /tmp/boot_ios_sim.py
           import json
@@ -677,79 +967,112 @@ jobs:
         with:
           # Work around flutter/flutter#181771 (iOS simulator VM service discovery
           # race in Flutter 3.50 stable), fixed by flutter/flutter#193142 in 3.51+.
-          # Both macos and ios use beta to share a single macOS Flutter SDK cache
-          # entry within the repository cache quota.
-          channel: ${{ (matrix.platform == 'ios' || matrix.platform == 'macos') && 'beta' || 'stable' }}
+          channel: ${{ matrix.platform == 'apple' && 'beta' || 'stable' }}
           cache: true
           pub-cache: false
       - uses: actions/cache@v5
         with:
           path: ${{ steps.flutter.outputs.PUB-CACHE-PATH }}
-          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-integration-${{ hashFiles('hive/pubspec.yaml', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_generator/pubspec.yaml') }}
+          key: flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
           restore-keys: |
-            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-integration-
+            flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ steps.flutter.outputs.ARCHITECTURE }}-
             flutter-pub-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-
       - name: Restore Xcode cache
         id: xcode-cache
-        if: matrix.platform == 'ios'
+        if: matrix.platform == 'apple'
         uses: actions/cache/restore@v5
         with:
           path: |
             ~/Library/Developer/Xcode/DerivedData
             hive_flutter/example/build/ios/Debug-iphonesimulator
             hive_flutter/example/build/ios/SourcePackages
-          key: xcode-ios-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/ios/Runner.xcodeproj/project.pbxproj', 'hive_flutter/example/ios/Runner/AppDelegate.swift', 'hive_flutter/example/ios/Runner/Info.plist', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/pubspec.yaml') }}
+          key: xcode-apple-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/ios/Runner.xcodeproj/project.pbxproj', 'hive_flutter/example/ios/Runner/AppDelegate.swift', 'hive_flutter/example/ios/Runner/Info.plist', 'hive_flutter/example/macos/Runner.xcodeproj/project.pbxproj', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/pubspec.yaml') }}
           restore-keys: |
-            xcode-ios-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-
+            xcode-apple-${{ matrix.os }}-${{ steps.flutter.outputs.VERSION }}-
+      - name: Restore desktop build cache
+        id: desktop-cache
+        if: matrix.platform == 'windows' || matrix.platform == 'linux'
+        uses: actions/cache/restore@v5
+        with:
+          path: hive_flutter/example/build/${{ matrix.platform }}
+          key: flutter-build-${{ matrix.platform }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/windows/**', 'hive_flutter/example/linux/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
+          restore-keys: |
+            flutter-build-${{ matrix.platform }}-${{ steps.flutter.outputs.VERSION }}-
       - name: Configure Flutter platforms
-        if: matrix.platform == 'ios' || matrix.platform == 'macos'
-        run: |
-          if [[ "${{ matrix.platform }}" == "ios" ]]; then
-            flutter config --no-enable-android --no-enable-web --no-enable-macos-desktop --no-enable-linux-desktop --no-enable-windows-desktop
-          else
-            flutter config --no-enable-android --no-enable-web --no-enable-ios --no-enable-linux-desktop --no-enable-windows-desktop
-          fi
+        if: matrix.platform == 'apple'
+        run: flutter config --no-enable-android --no-enable-web --enable-ios --enable-macos-desktop --no-enable-linux-desktop --no-enable-windows-desktop
       - name: Install dependencies
         run: flutter pub get
       - name: Precache Apple artifacts
-        if: (matrix.platform == 'ios' || matrix.platform == 'macos') && steps.flutter.outputs.CACHE-HIT != 'true'
+        if: matrix.platform == 'apple' && steps.flutter.outputs.CACHE-HIT != 'true'
         run: flutter precache --ios --macos
-      - name: Set up Linux
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build libgtk-3-dev
-          Xvfb :99 &
-          echo DISPLAY=:99 >> $GITHUB_ENV
-      - name: Set up Android
-        if: matrix.platform == 'android'
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
       - name: Setup Gradle
         if: matrix.platform == 'android'
         uses: gradle/actions/setup-gradle@v6
-      - name: Cache AVD
+      - name: Configure preinstalled Android NDK
         if: matrix.platform == 'android'
-        id: avd-cache
-        uses: actions/cache@v5
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api-35-x86_64
-      - name: Create AVD snapshot for caching
-        if: matrix.platform == 'android' && steps.avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
+        run: |
+          if [[ -n "${ANDROID_NDK_LATEST_HOME:-}" && -d "${ANDROID_NDK_LATEST_HOME}" ]]; then
+            echo "ANDROID_NDK_VERSION=$(basename "$ANDROID_NDK_LATEST_HOME")" >> "$GITHUB_ENV"
+          elif [[ -n "${ANDROID_NDK_HOME:-}" && -d "${ANDROID_NDK_HOME}" ]]; then
+            echo "ANDROID_NDK_VERSION=$(basename "$ANDROID_NDK_HOME")" >> "$GITHUB_ENV"
+          fi
+      - name: Wait for Linux setup
+        if: matrix.platform == 'linux'
+        run: |
+          pid=$(cat /tmp/linux-apt.pid)
+          deadline=$((SECONDS + 180))
+          while kill -0 "$pid" 2>/dev/null; do
+            if (( SECONDS >= deadline )); then
+              echo "::error::Timed out waiting for Linux apt setup after 180s"
+              kill "$pid" 2>/dev/null || true
+              cat /tmp/linux-apt.log || true
+              exit 1
+            fi
+            sleep 0.5
+          done
+          if [[ ! -f /tmp/linux-apt.status || "$(cat /tmp/linux-apt.status)" != "0" ]]; then
+            cat /tmp/linux-apt.log || true
+            exit 1
+          fi
+          Xvfb :99 &
+          echo DISPLAY=:99 >> $GITHUB_ENV
+      - name: Wait for Android emulator
+        if: matrix.platform == 'android'
+        run: |
+          pid=$(cat /tmp/android-boot.pid)
+          deadline=$((SECONDS + 360))
+          while kill -0 "$pid" 2>/dev/null; do
+            if (( SECONDS >= deadline )); then
+              echo "::error::Timed out waiting for Android emulator boot after 360s"
+              kill "$pid" 2>/dev/null || true
+              cat /tmp/android-boot.log || true
+              exit 1
+            fi
+            sleep 0.5
+          done
+          cat /tmp/android-boot.log || true
+          test -f /tmp/android-boot.status
+          test "$(cat /tmp/android-boot.status)" = "0"
+      - name: Run tests (${{ matrix.device }})
+        if: matrix.platform == 'linux' || matrix.platform == 'windows'
+        env:
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
+        run: flutter test integration_test -d ${{ matrix.device }} --no-pub --no-uninstall
+      - name: Run tests (Android)
+        if: matrix.platform == 'android'
+        run: |
+          trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true' EXIT
+          flutter test integration_test -d emulator-5554 --no-pub --no-uninstall
+      - name: Run tests (macOS)
+        if: matrix.platform == 'apple'
+        env:
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
+        run: flutter test integration_test -d macos --no-pub --no-uninstall
       - name: Wait for iOS simulator
-        if: matrix.platform == 'ios'
+        if: matrix.platform == 'apple'
         run: |
           pid=$(cat /tmp/sim-boot.pid)
           deadline=$((SECONDS + 360))
@@ -769,14 +1092,8 @@ jobs:
           udid=$(cat /tmp/sim-boot.udid)
           test -n "$udid"
           echo "IOS_DEVICE=$udid" >> "$GITHUB_ENV"
-      - name: Run tests (${{ matrix.device }})
-        if: matrix.platform != 'android' && matrix.platform != 'ios'
-        env:
-          ANDROID_HOME: ""
-          ANDROID_SDK_ROOT: ""
-        run: flutter test integration_test -d ${{ matrix.device }} --no-pub --no-uninstall
       - name: Run tests (iOS)
-        if: matrix.platform == 'ios'
+        if: matrix.platform == 'apple'
         env:
           ANDROID_HOME: ""
           ANDROID_SDK_ROOT: ""
@@ -881,7 +1198,7 @@ jobs:
           sys.exit(rc)
           EOF
       - name: Prune Xcode cache
-        if: matrix.platform == 'ios' && steps.xcode-cache.outputs.cache-hit != 'true'
+        if: matrix.platform == 'apple' && steps.xcode-cache.outputs.cache-hit != 'true'
         run: |
           rm -rf ~/Library/Developer/Xcode/DerivedData/*/Index.noindex \
                  ~/Library/Developer/Xcode/DerivedData/*/Logs \
@@ -889,7 +1206,7 @@ jobs:
                  ~/Library/Developer/Xcode/DerivedData/*/Build/Intermediates.noindex/XCBuildData/*.db-wal \
                  build/ios/Debug-iphonesimulator/*.dSYM
       - name: Save Xcode cache
-        if: matrix.platform == 'ios' && steps.xcode-cache.outputs.cache-hit != 'true'
+        if: matrix.platform == 'apple' && steps.xcode-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: |
@@ -897,17 +1214,16 @@ jobs:
             hive_flutter/example/build/ios/Debug-iphonesimulator
             hive_flutter/example/build/ios/SourcePackages
           key: ${{ steps.xcode-cache.outputs.cache-primary-key }}
-      - name: Run tests (Android)
-        if: matrix.platform == 'android'
-        uses: reactivecircus/android-emulator-runner@v2
+      - name: Prune Windows build cache
+        if: matrix.platform == 'windows' && steps.desktop-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: Get-ChildItem -Path build/windows -Include *.pdb,*.ilk -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+      - name: Save desktop build cache
+        if: (matrix.platform == 'windows' || matrix.platform == 'linux') && steps.desktop-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
         with:
-          api-level: 35
-          arch: x86_64
-          force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          working-directory: hive_flutter/example
-          script: flutter test integration_test -d ${{ matrix.device }} --no-pub --no-uninstall
+          path: hive_flutter/example/build/${{ matrix.platform }}
+          key: ${{ steps.desktop-cache.outputs.cache-primary-key }}
 
   ci:
     name: CI
@@ -918,10 +1234,12 @@ jobs:
       - changes
       - dart-checks
       - flutter-checks
+      - pana
       - test-hive
       - test-hive_generator-windows
       - coverage-hive
-      - ensure-codegen
+      - ensure-codegen-dart
+      - ensure-codegen-flutter
       - ensure-embedme
       - integration-test-hive_flutter
     steps:

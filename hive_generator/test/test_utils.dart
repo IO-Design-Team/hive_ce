@@ -5,6 +5,7 @@ import 'package:build_test/build_test.dart';
 import 'package:hive_ce_generator/hive_generator.dart';
 import 'package:hive_ce_generator/src/helper/helper.dart';
 import 'package:hive_ce_generator/src/model/hive_schema.dart';
+import 'package:hive_ce_generator/src/schema_migrator.dart';
 import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as path;
 import 'package:source_gen/builder.dart';
@@ -42,18 +43,20 @@ Future<void> expectGeneration({
 }) async {
   final project = _prepare(input);
   if (migrate) {
-    final result = Process.runSync(
-      'dart',
-      ['run', 'hive_ce_generator:migrate'],
-      workingDirectory: project.path,
-    );
-    if (debug) print(result.stdout);
+    Object? error;
+    try {
+      await SchemaMigrator.migrate(directory: project.path);
+    } catch (e) {
+      error = e;
+    }
+    final messages = error == null ? '' : '$error';
+    if (debug) print(messages);
     _expect(
       project,
       output,
       throws,
-      failed: result.exitCode != 0,
-      messages: '${result.stdout}${result.stderr}',
+      failed: error != null,
+      messages: messages,
     );
     return;
   }
@@ -166,11 +169,18 @@ Directory _prepare(Map<String, String> input) {
   if (project == null || _pubspec != spec) {
     project = Directory.systemTemp.createTempSync('hive_ce_generator_test_');
     File(path.join(project.path, 'pubspec.yaml')).writeAsStringSync(spec);
-    final result = Process.runSync(
+    var result = Process.runSync(
       'dart',
-      ['pub', 'get'],
+      ['pub', 'get', '--offline'],
       workingDirectory: project.path,
     );
+    if (result.exitCode != 0) {
+      result = Process.runSync(
+        'dart',
+        ['pub', 'get'],
+        workingDirectory: project.path,
+      );
+    }
     if (result.exitCode != 0) {
       fail('${result.stdout}\n${result.stderr}');
     }
