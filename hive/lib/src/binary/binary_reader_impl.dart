@@ -400,7 +400,7 @@ Cannot read, unknown typeId: $typeId. Did you forget to register an adapter?
 
 If you recently migrated to the GenerateAdapters annotation, make sure to follow
 the migration guide:
-https://github.com/IO-Design-Team/hive_ce/blob/main/hive/MIGRATION.md#generate-adapters
+https://docs.hive.isar.community/#/custom-objects/generate_adapters
 
 If this type ID has never existed in your project, this is box corruption.
 There is no way to automatically recover from this. If you are using Hive in

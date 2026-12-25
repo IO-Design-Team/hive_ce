@@ -200,6 +200,9 @@ abstract class BoxBaseImpl<E> implements BoxBase<E>, InspectableBox {
   }
 
   @override
+  Future<void> flush() => backend.flush();
+
+  @override
   TypeRegistry get typeRegistry => hive;
 
   @override

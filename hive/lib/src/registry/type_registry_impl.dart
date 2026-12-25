@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/adapters/big_int_adapter.dart';
 import 'package:hive_ce/src/adapters/date_time_adapter.dart';
@@ -74,11 +72,11 @@ class TypeRegistryImpl implements TypeRegistry {
 
   /// Max type ID is 1 byte long
   @visibleForTesting
-  static final maxTypeId = math.pow(2, 8).toInt() - 1;
+  static const maxTypeId = 0xFF;
 
   /// Max extended type ID is 2 bytes long
   @visibleForTesting
-  static final maxExtendedTypeId = math.pow(2, 16).toInt() - 1;
+  static const maxExtendedTypeId = 0xFFFF;
 
   /// Number of type IDs reserved for internal use
   @visibleForTesting
@@ -95,11 +93,11 @@ class TypeRegistryImpl implements TypeRegistry {
 
   /// Max type ID for external adapters
   @visibleForTesting
-  static final maxExternalTypeId = maxTypeId - reservedTypeIds;
+  static const maxExternalTypeId = maxTypeId - reservedTypeIds;
 
   /// Max extended type ID for external adapters
   @visibleForTesting
-  static final maxExtendedExternalTypeId =
+  static const maxExtendedExternalTypeId =
       maxExtendedTypeId - maxInternalTypeId - 1;
 
   final _typeAdapters = <int, ResolvedAdapter>{};
