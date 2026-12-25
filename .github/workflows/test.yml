@@ -138,11 +138,6 @@ jobs:
       run:
         working-directory: hive_generator
     steps:
-      - name: Disable Windows Defender
-        working-directory: .
-        shell: pwsh
-        run: |
-          try { Set-MpPreference -DisableRealtimeMonitoring $true } catch { Write-Warning $_ }
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
       - uses: actions/cache@v5
@@ -270,10 +265,20 @@ jobs:
         include:
           - test-platform: vm
             compiler: kernel
+            shard: 0
+            total-shards: 2
+          - test-platform: vm
+            compiler: kernel
+            shard: 1
+            total-shards: 2
           - test-platform: chrome
             compiler: dart2js
+            shard: 0
+            total-shards: 1
           - test-platform: chrome
             compiler: dart2wasm
+            shard: 0
+            total-shards: 1
     defaults:
       run:
         working-directory: hive
@@ -300,11 +305,15 @@ jobs:
       - name: Run tests
         env:
           TEST_PLATFORM: ${{ matrix.test-platform }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          TOTAL_SHARDS: ${{ matrix.total-shards }}
         run: |
           mapfile -t targets < <(python3 - <<'EOF'
           import glob, os, re
 
           platform = os.environ["TEST_PLATFORM"]
+          shard_index = int(os.environ["SHARD_INDEX"])
+          total_shards = int(os.environ["TOTAL_SHARDS"])
           files = sorted(glob.glob("test/**/*_test.dart", recursive=True))
           eligible = []
           direct = []
@@ -366,7 +375,7 @@ jobs:
 
           out = []
           for i, shard in enumerate(shards):
-              if not shard:
+              if not shard or i % total_shards != shard_index:
                   continue
               lines = ["import 'package:test/test.dart';"]
               for j, f in enumerate(shard):
@@ -381,7 +390,8 @@ jobs:
                   fp.write("\n".join(lines) + "\n")
               out.append(path)
 
-          for f in out + direct:
+          selected_direct = [f for i, f in enumerate(direct) if i % total_shards == shard_index]
+          for f in out + selected_direct:
               print(f)
           EOF
           )
@@ -594,12 +604,6 @@ jobs:
       run:
         working-directory: hive_flutter/example
     steps:
-      - name: Disable Windows Defender
-        if: matrix.platform == 'windows'
-        working-directory: .
-        shell: pwsh
-        run: |
-          try { Set-MpPreference -DisableRealtimeMonitoring $true } catch { Write-Warning $_ }
       - uses: actions/checkout@v7
       - name: Start Linux setup in background
         if: matrix.platform == 'linux'
@@ -1003,9 +1007,9 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: hive_flutter/example/build/${{ matrix.platform }}
-          key: flutter-build-${{ matrix.platform }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/windows/**', 'hive_flutter/example/linux/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
+          key: flutter-build-v2-${{ matrix.platform }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/example/windows/**', 'hive_flutter/example/linux/**', 'hive_flutter/hook/**', 'hive_flutter/src/**', 'hive_flutter/pubspec.yaml', 'hive_flutter/example/pubspec.yaml') }}
           restore-keys: |
-            flutter-build-${{ matrix.platform }}-${{ steps.flutter.outputs.VERSION }}-
+            flutter-build-v2-${{ matrix.platform }}-${{ steps.flutter.outputs.VERSION }}-
       - name: Configure Flutter platforms
         if: matrix.platform == 'apple'
         run: flutter config --no-enable-android --no-enable-web --enable-ios --enable-macos-desktop --no-enable-linux-desktop --no-enable-windows-desktop
@@ -1025,6 +1029,9 @@ jobs:
           elif [[ -n "${ANDROID_NDK_HOME:-}" && -d "${ANDROID_NDK_HOME}" ]]; then
             echo "ANDROID_NDK_VERSION=$(basename "$ANDROID_NDK_HOME")" >> "$GITHUB_ENV"
           fi
+      - name: Prebuild Android test APK while emulator boots
+        if: matrix.platform == 'android'
+        run: flutter build apk --debug --target=integration_test/hive_test.dart --target-platform=android-x64 --no-pub
       - name: Wait for Linux setup
         if: matrix.platform == 'linux'
         run: |
@@ -1222,10 +1229,6 @@ jobs:
             hive_flutter/example/build/ios/Debug-iphonesimulator
             hive_flutter/example/build/ios/SourcePackages
           key: ${{ steps.xcode-cache.outputs.cache-primary-key }}
-      - name: Prune Windows build cache
-        if: matrix.platform == 'windows' && steps.desktop-cache.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: Get-ChildItem -Path build/windows -Include *.pdb,*.ilk -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
       - name: Save desktop build cache
         if: (matrix.platform == 'windows' || matrix.platform == 'linux') && steps.desktop-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

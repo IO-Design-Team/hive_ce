@@ -7,8 +7,16 @@ allprojects {
 
 def flutterBuildDir = rootProject.layout.projectDirectory.dir("../build")
 rootProject.layout.buildDirectory.set(flutterBuildDir)
+def ciNdkVersion = System.getenv("ANDROID_NDK_VERSION")
 subprojects { subproject ->
     subproject.layout.buildDirectory.set(flutterBuildDir.dir(subproject.name))
+    if (ciNdkVersion) {
+        subproject.afterEvaluate {
+            if (subproject.hasProperty("android")) {
+                subproject.android.ndkVersion = ciNdkVersion
+            }
+        }
+    }
 }
 
 tasks.register("clean", Delete) {
