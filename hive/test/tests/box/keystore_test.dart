@@ -743,6 +743,52 @@ void main() {
           () => notifier.notify(Frame.deleted('key2'), deletedValue: 'val2'),
         );
       });
+
+      test('keeps queued transactions', () {
+        final notifier = MockChangeNotifier();
+        final keptObject = TestHiveObject();
+        final clearedObject = TestHiveObject();
+        final box = MockBox();
+        final keystore = Keystore.debug(
+          frames: [
+            Frame(0, 'old0'),
+            Frame(1, clearedObject),
+            Frame('key', 'old'),
+          ],
+          box: box,
+          notifier: notifier,
+        );
+
+        keystore.beginTransaction([Frame(2, keptObject)]);
+        keystore.beginTransaction([Frame('key', 'valid')]);
+        keystore.beginTransaction([Frame('key', 'failed')]);
+        reset(notifier);
+
+        expect(keystore.clear(), 3);
+        expect(keystore.deletedEntries, 1);
+        expect(keystore.autoIncrement(), 3);
+        expect(keptObject.box, box);
+        expect(clearedObject.box, null);
+
+        verify(
+          () => notifier.notify(Frame.deleted(0), deletedValue: 'old0'),
+        );
+        verify(
+          () => notifier.notify(
+            Frame.deleted(1),
+            deletedValue: clearedObject,
+          ),
+        );
+        verifyNoMoreInteractions(notifier);
+
+        keystore.commitTransaction();
+        keystore.commitTransaction();
+        keystore.cancelTransaction();
+        expect(
+          keystore.frames,
+          [Frame(2, keptObject), Frame('key', 'valid')],
+        );
+      });
     });
   });
 }

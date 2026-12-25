@@ -201,6 +201,8 @@ void main() {
       final putFuture = box.put('key', 'v1');
       await Future.wait([clearFuture, compactFuture, putFuture]);
 
+      expect(box.get('key'), 'v1');
+
       await box.close();
       box = await hive.openBox<dynamic>(
         boxName,

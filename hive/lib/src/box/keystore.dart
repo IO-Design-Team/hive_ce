@@ -286,15 +286,29 @@ class Keystore<E> {
   /// Not part of public API
   int clear() {
     final frameList = frames.toList();
+    var cleared = frameList.length;
 
     _store.clear();
-    // A failed write can still roll back to an earlier write queued after clear.
+    _deletedEntries = 0;
+    _autoIncrement = -1;
+
     if (transactions.isNotEmpty) {
       final pending = HashSet<Frame>.identity();
       for (final transaction in transactions) {
+        // Undo the effect of queued writes on the number of entries cleared.
+        cleared += transaction.deleted.length - transaction.added.length;
         transaction.deleted.removeWhere((_, frame) => !pending.contains(frame));
+        _deletedEntries += transaction.deleted.length;
         pending.addAll(transaction.frames);
+        transaction.added.whereType<int>().forEach(updateAutoIncrement);
       }
+
+      // Keep the latest queued value for each key without notifying twice.
+      frameList.removeWhere((frame) {
+        if (!pending.contains(frame)) return false;
+        _store.insert(frame.key, frame);
+        return true;
+      });
     }
 
     for (final frame in frameList) {
@@ -304,9 +318,7 @@ class Keystore<E> {
       _notifier.notify(Frame.deleted(frame.key), deletedValue: frame.value);
     }
 
-    _deletedEntries = 0;
-    _autoIncrement = -1;
-    return frameList.length;
+    return cleared;
   }
 
   /// Not part of public API
