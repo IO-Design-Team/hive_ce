@@ -233,7 +233,8 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
     // other stuff while the flushing is still in progress. Fortunately, hive has
     // a proper read / write queue, meaning that if we do actually want to write
     // something again, it'll wait until the flush is completed.
-    unawaited(box.flush());
+    // The box and its file can be closed while a write is pending.
+    if (box.isOpen) unawaited(box.flush());
   }
 
   Future<void> _flushOrMark() async {

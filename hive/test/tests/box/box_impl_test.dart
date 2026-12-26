@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/backend/storage_backend.dart';
 import 'package:hive_ce/src/binary/frame.dart';
@@ -197,6 +199,23 @@ void main() {
           () => backend.writeFrames(frames),
           keystore.cancelTransaction,
         ]);
+      });
+
+      test('preserves write error when closed before rollback', () async {
+        final backend = MockStorageBackend();
+        final writeCompleter = Completer<void>();
+        when(() => backend.writeFrames(any()))
+            .thenAnswer((_) => writeCompleter.future);
+        returnFutureVoid(when(backend.close));
+        final box = _getBox(backend: backend);
+
+        final failure = StateError('Backend write failed.');
+        final write = box.put('key', 'value');
+        final closed = box.close();
+        writeCompleter.completeError(failure);
+
+        await expectLater(write, throwsA(same(failure)));
+        await closed;
       });
     });
 

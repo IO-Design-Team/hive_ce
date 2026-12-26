@@ -67,6 +67,35 @@ void main() {
       expect(box1.name, expectedBoxName);
     });
 
+    for (final preload in [false, true]) {
+      test('.close() with a pending write, preload: $preload', () async {
+        final collection = await _openCollection();
+        final box = await collection.openBox<String>('cats', preload: preload);
+        await box.clear();
+        await box.put('fluffy', 'Fluffy');
+
+        var writeDone = false;
+        final write =
+            box.put('loki', 'Loki').whenComplete(() => writeDone = true);
+        // Let _getBox() resolve so the underlying box.put() starts before close
+        await Future<void>.value();
+        expect(writeDone, isFalse);
+
+        // Wait on Hive.close() because BoxCollection.close() does not return a
+        // future on the VM, and unawaited flush errors surface after close.
+        final closed = Hive.close();
+        collection.close();
+        await write;
+        await closed;
+        await pumpEventQueue();
+
+        final reopened = await _openCollection();
+        final reopenedBox =
+            await reopened.openBox<String>('cats', preload: preload);
+        expect(await reopenedBox.get('loki'), 'Loki');
+      });
+    }
+
     test('.transaction', () async {
       final collection = await _openCollection();
       final catsBox = await collection.openBox('cats');

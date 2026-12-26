@@ -1,3 +1,7 @@
+## 2.26.6
+
+- Fixes pending writes, clears, and flushes failing when a box or `BoxCollection` is closed (by [@hasntezcan](https://github.com/hasntezcan) in [#482](https://github.com/IO-Design-Team/hive_ce/pull/482))
+
 ## 2.26.5
 
 - Fixes `BoxCollection.transaction()` on web resolving before the IndexedDB transaction completes or leaving its write cache stuck when `action()` throws

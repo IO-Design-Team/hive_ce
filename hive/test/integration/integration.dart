@@ -83,6 +83,7 @@ class BoxBaseWrapper<E> {
   Future<int> add(E value) => box.add(value);
   Future<void> deleteAll(Iterable keys) => box.deleteAll(keys);
   Future<void> compact() => box.compact();
+  Future<int> clear() => box.clear();
   Future<void> close() => box.close();
   FutureOr<E?> get(dynamic key, {E? defaultValue}) =>
       box.get(key, defaultValue: defaultValue);

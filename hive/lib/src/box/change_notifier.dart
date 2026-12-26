@@ -18,6 +18,9 @@ class ChangeNotifier {
 
   /// Not part of public API
   void notify(Frame frame, {Object? deletedValue}) {
+    // Pending writes can finish after the box closes this notifier
+    if (_streamController.isClosed) return;
+
     _streamController.add(
       BoxEvent(
         frame.key,
