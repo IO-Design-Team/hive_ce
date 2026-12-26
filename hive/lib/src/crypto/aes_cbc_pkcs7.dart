@@ -3,10 +3,33 @@ import 'dart:typed_data';
 import 'package:hive_ce/src/crypto/aes_engine.dart';
 import 'package:meta/meta.dart';
 
+/// Native AES-256-CBC with PKCS7 padding accelerator.
+///
+/// [key] is 32 bytes and [iv] is 16 bytes. Processes [inpLength] bytes from
+/// [inp] starting at [inpOff], writes the result into [out] starting at
+/// [outOff], and returns the number of bytes written.
+///
+/// Throws [ArgumentError] on invalid ciphertext length or padding when
+/// decrypting.
+typedef Aes256CbcAccelerator = int Function(
+  Uint8List key,
+  Uint8List iv,
+  Uint8List inp,
+  int inpOff,
+  int inpLength,
+  Uint8List out,
+  int outOff, {
+  required bool encrypt,
+});
+
 /// AES CBC implementation with PKCS7 padding
 @immutable
 class AesCbcPkcs7 {
   static final _lastInputBlockBuffer = Uint8List(16);
+
+  /// Optional native AES-256-CBC accelerator installed via
+  /// `installAes256CbcAccelerator`.
+  static Aes256CbcAccelerator? nativeCrypt;
 
   final Uint8List _keyBytes;
 
@@ -27,6 +50,20 @@ class AesCbcPkcs7 {
     Uint8List out,
     int outOff,
   ) {
+    final native = nativeCrypt;
+    if (native != null) {
+      return native(
+        _keyBytes,
+        iv,
+        inp,
+        inpOff,
+        inpLength,
+        out,
+        outOff,
+        encrypt: true,
+      );
+    }
+
     final cbcV = Uint8List.fromList(iv);
 
     final inputBlocks = (inpLength + aesBlockSize) ~/ aesBlockSize;
@@ -67,6 +104,20 @@ class AesCbcPkcs7 {
     Uint8List out,
     int outOff,
   ) {
+    final native = nativeCrypt;
+    if (native != null) {
+      return native(
+        _keyBytes,
+        iv,
+        inp,
+        inpOff,
+        inpLength,
+        out,
+        outOff,
+        encrypt: false,
+      );
+    }
+
     final inputBlocks = (inpLength + aesBlockSize - 1) ~/ aesBlockSize;
 
     var offset = 0;

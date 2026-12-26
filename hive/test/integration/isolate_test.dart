@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/crypto/aes_cbc_pkcs7.dart';
 import 'package:hive_ce/src/hive_impl.dart';
 import 'package:hive_ce/src/isolate/handler/isolate_entry_point.dart';
 import 'package:hive_ce/src/isolate/isolated_hive_impl/hive_isolate.dart';
@@ -500,6 +501,27 @@ void main() {
           {'a': 'first', 'b': null, 'c': 'last'},
         );
       });
+
+      test('createIsolateEntryPoint forwards AesCbcPkcs7.nativeCrypt',
+          () async {
+        final previous = AesCbcPkcs7.nativeCrypt;
+        addTearDown(() => AesCbcPkcs7.nativeCrypt = previous);
+
+        installAes256CbcAccelerator(_testAesAccelerator);
+        final entry = createIsolateEntryPoint();
+
+        final reply = ReceivePort();
+        final isolate = await Isolate.spawn(
+          _runEntryCheck,
+          (entry, reply.sendPort),
+        );
+        addTearDown(() {
+          reply.close();
+          isolate.kill(priority: Isolate.immediate);
+        });
+
+        expect(await reply.first, isTrue);
+      });
     },
     onPlatform: {
       'chrome': Skip('Isolates are not supported on web'),
@@ -513,4 +535,23 @@ class ZeroKeyCrcCipher extends HiveAesCipher {
 
   @override
   int calculateKeyCrc() => 0;
+}
+
+int _testAesAccelerator(
+  Uint8List key,
+  Uint8List iv,
+  Uint8List inp,
+  int inpOff,
+  int inpLength,
+  Uint8List out,
+  int outOff, {
+  required bool encrypt,
+}) =>
+    0;
+
+void _runEntryCheck((IsolateEntryPoint, SendPort) args) {
+  final (entry, out) = args;
+  final port = ReceivePort();
+  entry(port.sendPort);
+  out.send(identical(AesCbcPkcs7.nativeCrypt, _testAesAccelerator));
 }
