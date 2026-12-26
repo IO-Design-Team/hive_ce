@@ -87,15 +87,35 @@ void example() {
 
 ## Benchmarks
 
-![Standard speed benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/speed.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/speed_dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/speed.svg">
+  <img alt="Standard speed benchmarks" src="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/speed.svg">
+</picture>
 
-![Encrypted storage benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/encrypted.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/encrypted_dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/encrypted.svg">
+  <img alt="Encrypted storage benchmarks" src="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/encrypted.svg">
+</picture>
 
-![Database compaction benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/compaction.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/compaction_dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/compaction.svg">
+  <img alt="Database compaction benchmarks" src="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/compaction.svg">
+</picture>
 
-![Large binary value benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/large_values.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/large_values_dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/large_values.svg">
+  <img alt="Large binary value benchmarks" src="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/large_values.svg">
+</picture>
 
-![Memory and database size benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/memory.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/memory_dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/memory.svg">
+  <img alt="Memory and database size benchmarks" src="https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/memory.svg">
+</picture>
 
 <details>
 <summary>Measurement details</summary>

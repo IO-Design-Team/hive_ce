@@ -38,15 +38,96 @@ const _barHeight = 13.0;
 const _dividerGap = 10.0;
 const _panelHeaderHeight = 26.0;
 
+class _ChartTheme {
+  final String suffix;
+  final String cardFill;
+  final String border;
+  final String primaryText;
+  final String secondaryText;
+  final String legendText;
+  final String labelText;
+  final String trackFill;
+  final String bestBar;
+  final String bestText;
+  final String hiveBar;
+  final String otherBar;
+
+  const _ChartTheme({
+    required this.suffix,
+    required this.cardFill,
+    required this.border,
+    required this.primaryText,
+    required this.secondaryText,
+    required this.legendText,
+    required this.labelText,
+    required this.trackFill,
+    required this.bestBar,
+    required this.bestText,
+    required this.hiveBar,
+    required this.otherBar,
+  });
+}
+
+const _lightTheme = _ChartTheme(
+  suffix: '',
+  cardFill: '#ffffff',
+  border: '#e2e8f0',
+  primaryText: '#0f172a',
+  secondaryText: '#64748b',
+  legendText: '#334155',
+  labelText: '#475569',
+  trackFill: '#f1f5f9',
+  bestBar: '#16a34a',
+  bestText: '#15803d',
+  hiveBar: '#f59e0b',
+  otherBar: '#94a3b8',
+);
+
+const _darkTheme = _ChartTheme(
+  suffix: '_dark',
+  cardFill: '#141417',
+  border: '#27272a',
+  primaryText: '#fafafa',
+  secondaryText: '#a1a1aa',
+  legendText: '#d4d4d8',
+  labelText: '#a1a1aa',
+  trackFill: '#232329',
+  bestBar: '#22c55e',
+  bestText: '#4ade80',
+  hiveBar: '#fbbf24',
+  otherBar: '#64748b',
+);
+
 void writeCharts(List<BenchmarkResult> results, {String directory = 'charts'}) {
   final dir = Directory(directory)..createSync(recursive: true);
 
-  File.fromUri(dir.uri.resolve('speed.svg')).writeAsStringSync(
-    _renderGrid(
+  for (final theme in const [_lightTheme, _darkTheme]) {
+    void writeChart(
+      String name, {
+      required String title,
+      required String subtitle,
+      required List<Scenario> scenarios,
+      bool clipOutliers = false,
+    }) {
+      File.fromUri(
+        dir.uri.resolve('$name${theme.suffix}.svg'),
+      ).writeAsStringSync(
+        _renderGrid(
+          title: title,
+          subtitle: subtitle,
+          results: results,
+          scenarios: scenarios,
+          theme: theme,
+          clipOutliers: clipOutliers,
+        ),
+      );
+    }
+
+    writeChart(
+      'speed',
       title: 'Standard Speed Benchmarks',
       subtitle:
           '${_formatCount(recordCount)} structured objects (random reads & individual writes: ${_formatCount(randomReadCount)}) · $benchmarkRuns-run average · lower is better',
-      results: results,
       scenarios: const [
         Scenario.batchWrite,
         Scenario.openAndRead,
@@ -54,58 +135,50 @@ void writeCharts(List<BenchmarkResult> results, {String directory = 'charts'}) {
         Scenario.individualWrite,
       ],
       clipOutliers: true,
-    ),
-  );
+    );
 
-  File.fromUri(dir.uri.resolve('encrypted.svg')).writeAsStringSync(
-    _renderGrid(
+    writeChart(
+      'encrypted',
       title: 'Encrypted Storage (AES-256)',
       subtitle:
           '${_formatCount(recordCount)} structured objects · $benchmarkRuns-run average · lower is better',
-      results: results,
       scenarios: const [
         Scenario.encryptedBatchWrite,
         Scenario.encryptedOpenAndRead,
       ],
       clipOutliers: true,
-    ),
-  );
+    );
 
-  File.fromUri(dir.uri.resolve('compaction.svg')).writeAsStringSync(
-    _renderGrid(
+    writeChart(
+      'compaction',
       title: 'Database Compaction',
       subtitle:
           '${_formatCount(compactionRecordCount)} objects written, 90% deleted (${_formatCount(compactionLiveCount)} live) · $benchmarkRuns-run average · lower is better',
-      results: results,
       scenarios: const [Scenario.compactionTime, Scenario.compactionPeak],
       clipOutliers: true,
-    ),
-  );
+    );
 
-  File.fromUri(dir.uri.resolve('large_values.svg')).writeAsStringSync(
-    _renderGrid(
+    writeChart(
+      'large_values',
       title: 'Large Binary Values (32 × 1 MiB)',
       subtitle:
           '32 MiB total payload · $benchmarkRuns-run average · lower is better',
-      results: results,
       scenarios: const [Scenario.largeValueWrite, Scenario.largeValueOpen],
-    ),
-  );
+    );
 
-  File.fromUri(dir.uri.resolve('memory.svg')).writeAsStringSync(
-    _renderGrid(
+    writeChart(
+      'memory',
       title: 'Memory and Database Size',
       subtitle:
           '${_formatCount(recordCount)} structured objects · peak RSS delta in fresh processes · lower is better',
-      results: results,
       scenarios: const [
         Scenario.writePeak,
         Scenario.openPeak,
         Scenario.readPeak,
         Scenario.databaseSize,
       ],
-    ),
-  );
+    );
+  }
 }
 
 String _renderGrid({
@@ -113,6 +186,7 @@ String _renderGrid({
   required String subtitle,
   required List<BenchmarkResult> results,
   required List<Scenario> scenarios,
+  required _ChartTheme theme,
   bool clipOutliers = false,
 }) {
   final databases = _orderedDatabases(results, scenarios);
@@ -142,6 +216,7 @@ String _renderGrid({
       results: results,
       hasDivider: hasDivider,
       hiveCount: hiveCount,
+      theme: theme,
       clipOutliers: clipOutliers,
     );
     anyClipped = anyClipped || clipped;
@@ -162,16 +237,16 @@ String _renderGrid({
     )
     ..writeln(
       '  <rect x="0.5" y="0.5" width="${_svgWidth.round() - 1}" '
-      'height="${height.round() - 1}" rx="10" fill="#ffffff" stroke="#e2e8f0"/>',
+      'height="${height.round() - 1}" rx="10" fill="${theme.cardFill}" stroke="${theme.border}"/>',
     )
     ..writeln(
       '  <text x="${_fmt(_outerPad)}" y="${_fmt(_outerPad + 18)}" '
-      'font-family="$_font" font-size="16" font-weight="700" fill="#0f172a">'
+      'font-family="$_font" font-size="16" font-weight="700" fill="${theme.primaryText}">'
       '${_escape(title)}</text>',
     )
     ..writeln(
       '  <text x="${_fmt(_outerPad)}" y="${_fmt(_outerPad + 36)}" '
-      'font-family="$_font" font-size="11.5" fill="#64748b">'
+      'font-family="$_font" font-size="11.5" fill="${theme.secondaryText}">'
       '${_escape(subtitle)}</text>',
     );
 
@@ -183,34 +258,34 @@ String _renderGrid({
   svg
     ..writeln(
       '  <rect x="${_fmt(legendX1)}" y="${_fmt(legendY)}" '
-      'width="10" height="10" rx="2" fill="#16a34a"/>',
+      'width="10" height="10" rx="2" fill="${theme.bestBar}"/>',
     )
     ..writeln(
       '  <text x="${_fmt(legendX1 + 15)}" y="${_fmt(legendY + 9)}" '
-      'font-family="$_font" font-size="11" fill="#334155">Best</text>',
+      'font-family="$_font" font-size="11" fill="${theme.legendText}">Best</text>',
     )
     ..writeln(
       '  <rect x="${_fmt(legendX2)}" y="${_fmt(legendY)}" '
-      'width="10" height="10" rx="2" fill="#0284c7"/>',
+      'width="10" height="10" rx="2" fill="${theme.hiveBar}"/>',
     )
     ..writeln(
       '  <text x="${_fmt(legendX2 + 15)}" y="${_fmt(legendY + 9)}" '
-      'font-family="$_font" font-size="11" fill="#334155">Hive CE</text>',
+      'font-family="$_font" font-size="11" fill="${theme.legendText}">Hive CE</text>',
     )
     ..writeln(
       '  <rect x="${_fmt(legendX3)}" y="${_fmt(legendY)}" '
-      'width="10" height="10" rx="2" fill="#94a3b8"/>',
+      'width="10" height="10" rx="2" fill="${theme.otherBar}"/>',
     )
     ..writeln(
       '  <text x="${_fmt(legendX3 + 15)}" y="${_fmt(legendY + 9)}" '
-      'font-family="$_font" font-size="11" fill="#334155">Other databases</text>',
+      'font-family="$_font" font-size="11" fill="${theme.legendText}">Other databases</text>',
     )
     ..write(panels);
 
   if (anyClipped) {
     svg.writeln(
       '  <text x="${_fmt(_outerPad)}" y="${_fmt(height - 12)}" '
-      'font-family="$_font" font-size="10.5" fill="#64748b">'
+      'font-family="$_font" font-size="10.5" fill="${theme.secondaryText}">'
       '// Bar truncated to keep smaller results readable; label shows exact value.</text>',
     );
   }
@@ -228,6 +303,7 @@ bool _renderPanel(
   required List<BenchmarkResult> results,
   required bool hasDivider,
   required int hiveCount,
+  required _ChartTheme theme,
   required bool clipOutliers,
 }) {
   final values = <String, int?>{
@@ -245,7 +321,7 @@ bool _renderPanel(
 
   out.writeln(
     '  <text x="${_fmt(x)}" y="${_fmt(y + 14)}" '
-    'font-family="$_font" font-size="13" font-weight="600" fill="#0f172a">'
+    'font-family="$_font" font-size="13" font-weight="600" fill="${theme.primaryText}">'
     '${_escape(scenario.label)}</text>',
   );
 
@@ -262,7 +338,7 @@ bool _renderPanel(
       out.writeln(
         '  <line x1="${_fmt(x)}" y1="${_fmt(lineY)}" '
         'x2="${_fmt(x + _panelWidth)}" y2="${_fmt(lineY)}" '
-        'stroke="#e2e8f0" stroke-width="1"/>',
+        'stroke="${theme.border}" stroke-width="1"/>',
       );
     }
 
@@ -277,12 +353,12 @@ bool _renderPanel(
         '  <text x="${_fmt(x + _labelWidth)}" y="${_fmt(textY)}" '
         'text-anchor="end" font-family="$_font" font-size="11.5" '
         'font-weight="${isHive ? '600' : '400'}" '
-        'fill="${isHive ? '#0f172a' : '#475569'}">${_escape(db)}</text>',
+        'fill="${isHive ? theme.primaryText : theme.labelText}">${_escape(db)}</text>',
       )
       ..writeln(
         '  <rect x="${_fmt(trackX)}" y="${_fmt(barY)}" '
         'width="${_fmt(_trackWidth)}" height="${_fmt(_barHeight)}" '
-        'rx="3" fill="#f1f5f9"/>',
+        'rx="3" fill="${theme.trackFill}"/>',
       );
 
     if (value != null && scaleMax > 0) {
@@ -290,7 +366,9 @@ bool _renderPanel(
       final barWidth = clipped
           ? _trackWidth
           : math.max<double>(3, (value / scaleMax) * _trackWidth);
-      final fill = isBest ? '#16a34a' : (isHive ? '#0284c7' : '#94a3b8');
+      final fill = isBest
+          ? theme.bestBar
+          : (isHive ? theme.hiveBar : theme.otherBar);
 
       out.writeln(
         '  <rect x="${_fmt(trackX)}" y="${_fmt(barY)}" '
@@ -304,12 +382,12 @@ bool _renderPanel(
           ..writeln(
             '  <line x1="${_fmt(bx)}" y1="${_fmt(barY + _barHeight + 1)}" '
             'x2="${_fmt(bx + 4)}" y2="${_fmt(barY - 1)}" '
-            'stroke="#ffffff" stroke-width="2.2"/>',
+            'stroke="${theme.cardFill}" stroke-width="2.2"/>',
           )
           ..writeln(
             '  <line x1="${_fmt(bx + 5)}" y1="${_fmt(barY + _barHeight + 1)}" '
             'x2="${_fmt(bx + 9)}" y2="${_fmt(barY - 1)}" '
-            'stroke="#ffffff" stroke-width="2.2"/>',
+            'stroke="${theme.cardFill}" stroke-width="2.2"/>',
           );
       }
     }
@@ -319,7 +397,7 @@ bool _renderPanel(
       '  <text x="${_fmt(valueX)}" y="${_fmt(textY)}" '
       'font-family="$_font" font-size="11" '
       'font-weight="${isBest ? '700' : '400'}" '
-      'fill="${isBest ? '#15803d' : '#475569'}">${_escape(label)}</text>',
+      'fill="${isBest ? theme.bestText : theme.labelText}">${_escape(label)}</text>',
     );
   }
 

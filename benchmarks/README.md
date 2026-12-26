@@ -15,16 +15,18 @@ so it can resolve a different version of Hive.
 
 Use `--no-build` to repeat the same measurements with up-to-date release builds.
 
-The launcher writes `benchmark_results.md`, `benchmark_results.csv`, and five
-SVG charts under `charts/` in `benchmarks/`:
+The launcher writes `benchmark_results.md`, `benchmark_results.csv`, and light
+and dark SVG charts under `charts/` in `benchmarks/`:
 
 - `benchmark_results.md` shows speed in milliseconds and memory and database
   size in MiB.
 - `benchmark_results.csv` contains one row per result, with raw values in
   microseconds or bytes. A timed-out speed measurement has an empty value and a
   `timedOut` status if any run reaches one minute.
-- `charts/` contains `speed.svg`, `encrypted.svg`, `compaction.svg`,
-  `large_values.svg`, and `memory.svg`.
+- `charts/` contains light and dark variants for each chart: `speed.svg`,
+  `speed_dark.svg`, `encrypted.svg`, `encrypted_dark.svg`, `compaction.svg`,
+  `compaction_dark.svg`, `large_values.svg`, `large_values_dark.svg`,
+  `memory.svg`, and `memory_dark.svg`.
 
 Workloads:
 
