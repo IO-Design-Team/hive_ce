@@ -1,3 +1,7 @@
+## 1.13.2
+
+- Updates pub.dev metadata, README, and library-level API documentation
+
 ## 1.13.1
 
 - Updates pub.dev metadata, README, and documentation
