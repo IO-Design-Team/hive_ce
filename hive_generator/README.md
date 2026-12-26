@@ -8,8 +8,8 @@
 
 <p align="center">
   <a href="https://github.com/IO-Design-Team/hive_ce/actions/workflows/test.yml"><img src="https://github.com/IO-Design-Team/hive_ce/actions/workflows/test.yml/badge.svg" alt="Dart CI"></a>
-  <a href="https://pub.dev/packages/hive_ce_generator"><img src="https://img.shields.io/pub/v/hive_ce_generator?label=pub.dev&labelColor=333940&logo=dart" alt="Pub Version"></a>
-  <a href="https://github.com/IO-Design-Team/hive_ce/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-BSD_3--Clause-007A88.svg?logo=bsd" alt="License"></a>
+  <a href="https://pub.dev/packages/hive_ce_generator"><img src="https://img.shields.io/pub/v/hive_ce_generator?label=pub.dev&labelColor=18181B&color=D97706&logo=dart" alt="Pub Version"></a>
+  <a href="https://github.com/IO-Design-Team/hive_ce/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-BSD_3--Clause-D97706.svg?labelColor=18181B&logo=bsd" alt="License"></a>
 </p>
 
 Code generator for [hive_ce](https://pub.dev/packages/hive_ce) that automatically generates `TypeAdapter`s and registers them via `HiveRegistrar`.
