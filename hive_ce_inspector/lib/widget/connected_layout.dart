@@ -6,7 +6,6 @@ import 'package:hive_ce_inspector/service/connect_client.dart';
 import 'package:hive_ce_inspector/model/hive_internal.dart';
 import 'package:hive_ce_inspector/model/box_data.dart';
 import 'package:hive_ce_inspector/widget/box_view.dart';
-import 'package:hive_ce_inspector/widget/hive_ce_logo.dart';
 
 class ConnectedLayout extends StatefulWidget {
   final ConnectClient client;
@@ -117,7 +116,7 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
               mainAxisSize: MainAxisSize.min,
               spacing: 12,
               children: [
-                const HiveCeLogo(size: 56),
+                Image.asset('web/icons/Icon-192.png', width: 56, height: 56),
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 4,

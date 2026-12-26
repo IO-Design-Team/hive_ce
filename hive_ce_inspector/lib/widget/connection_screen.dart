@@ -2,7 +2,6 @@ import 'package:devtools_extensions/devtools_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hive_ce_inspector/service/connect_client.dart';
 import 'package:hive_ce_inspector/widget/connected_layout.dart';
-import 'package:hive_ce_inspector/widget/hive_ce_logo.dart';
 
 class ConnectionScreen extends StatefulWidget {
   const ConnectionScreen({super.key});
@@ -97,7 +96,7 @@ class _LoadingState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 16,
         children: [
-          const HiveCeLogo(size: 56),
+          Image.asset('web/icons/Icon-192.png', width: 56, height: 56),
           const SizedBox.square(
             dimension: 24,
             child: CircularProgressIndicator(strokeWidth: 2.5),
