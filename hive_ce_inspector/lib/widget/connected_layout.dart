@@ -67,6 +67,8 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = TextTheme.of(context);
+    final colorScheme = ColorScheme.of(context);
     final selectedBox = this.selectedBox;
     final selectedBoxData = boxData[selectedBox];
 
@@ -109,7 +111,28 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
           ),
         ),
         if (selectedBox == null)
-          const Center(child: Text('Select a box'))
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                Image.asset('web/icons/Icon-192.png', width: 56, height: 56),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Text('Hive CE Inspector', style: textTheme.titleMedium),
+                    Text(
+                      'Select a box to inspect its contents',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          )
         else if (selectedBoxData == null)
           const Center(child: CircularProgressIndicator())
         else

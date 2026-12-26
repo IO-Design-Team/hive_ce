@@ -412,7 +412,10 @@ class DataCellContent extends StatelessWidget {
       if (searchable.toLowerCase().contains(query.toLowerCase())) {
         widget = ClipRRect(
           borderRadius: BorderRadius.circular(4),
-          child: ColoredBox(color: Colors.yellow.withAlpha(50), child: widget),
+          child: ColoredBox(
+            color: const Color(0xFFF59E0B).withAlpha(65),
+            child: widget,
+          ),
         );
       }
     }

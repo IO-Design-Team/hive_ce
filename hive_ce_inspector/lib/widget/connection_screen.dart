@@ -13,7 +13,7 @@ class ConnectionScreen extends StatefulWidget {
 class _ConnectionPageState extends State<ConnectionScreen> {
   @override
   Widget build(BuildContext context) {
-    const loading = Center(child: CircularProgressIndicator());
+    const loading = _LoadingState(message: 'Connecting to Hive CE...');
 
     return ValueListenableBuilder(
       valueListenable: serviceManager.connectedState,
@@ -75,9 +75,40 @@ class _BoxesLoaderState extends State<_BoxesLoader> {
   @override
   Widget build(BuildContext context) {
     if (boxes.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const _LoadingState(message: 'Waiting for open Hive CE boxes...');
     }
 
     return ConnectedLayout(client: widget.client, boxes: boxes);
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  final String message;
+
+  const _LoadingState({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = TextTheme.of(context);
+    final colorScheme = ColorScheme.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          Image.asset('web/icons/Icon-192.png', width: 56, height: 56),
+          const SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+          Text(
+            message,
+            style: textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
