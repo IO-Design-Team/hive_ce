@@ -302,6 +302,8 @@ jobs:
           key: flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-${{ hashFiles('hive_flutter/pubspec.yaml', 'hive_flutter/analysis_options.yaml', 'hive_flutter/example/pubspec.yaml', 'hive_flutter/example/analysis_options.yaml', 'hive_ce_inspector/pubspec.yaml', 'hive_ce_inspector/analysis_options.yaml') }}
           restore-keys: |
             flutter-plugin-manager-${{ runner.os }}-${{ steps.flutter.outputs.CHANNEL }}-${{ steps.flutter.outputs.VERSION }}-
+      - name: Install webp tools for screenshot validation
+        run: sudo apt-get update && sudo apt-get install -y webp
       - name: Check pub score (${{ matrix.package }})
         working-directory: ${{ matrix.package }}
         run: |
