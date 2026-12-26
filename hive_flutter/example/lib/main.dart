@@ -2,6 +2,7 @@ import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 const counterBox = 'counter';
+const _hiveSeedColor = Color(0xFFF59E0B);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -10,7 +11,21 @@ void main() async {
   if (box.isEmpty) {
     await box.add(0);
   }
-  runApp(const MaterialApp(home: HiveCounterApp()));
+  runApp(
+    MaterialApp(
+      title: 'Hive CE Example',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: _hiveSeedColor),
+      ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _hiveSeedColor,
+          brightness: Brightness.dark,
+        ),
+      ),
+      home: const HiveCounterApp(),
+    ),
+  );
 }
 
 class HiveCounterApp extends StatelessWidget {
