@@ -1,3 +1,7 @@
+## 2.6.4
+
+- Updates pub.dev metadata, README, library-level API documentation, and example app branding
+
 ## 2.6.3
 
 - Updates pub.dev metadata, README, and API documentation

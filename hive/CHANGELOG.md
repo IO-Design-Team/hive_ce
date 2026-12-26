@@ -1,3 +1,8 @@
+## 2.26.7
+
+- Polishes Hive CE Inspector UI branding with the Hive CE logo, loading and empty states, and amber search highlights
+- Updates pub.dev metadata, README, benchmark charts, screenshots, and library-level API documentation
+
 ## 2.26.6
 
 - Fixes pending writes, clears, and flushes failing when a box or `BoxCollection` is closed (by [@hasntezcan](https://github.com/hasntezcan) in [#482](https://github.com/IO-Design-Team/hive_ce/pull/482))
