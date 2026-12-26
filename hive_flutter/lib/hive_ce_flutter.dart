@@ -6,8 +6,6 @@
 /// - Registers built-in `ColorAdapter` and `TimeOfDayAdapter` adapters.
 /// - Automatically flushes open boxes when the app lifecycle transitions to
 ///   paused.
-/// - Adds [BoxX.listenable] and [LazyBoxX.listenable] for rebuilding widgets
-///   when box entries change.
 ///
 /// ```dart
 /// import 'package:hive_ce_flutter/hive_ce_flutter.dart';

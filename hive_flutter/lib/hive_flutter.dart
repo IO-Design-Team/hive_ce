@@ -5,8 +5,7 @@
 ///
 /// Provides [HiveX.initFlutter] and [IsolatedHiveX.initFlutter] for automatic
 /// storage setup, built-in `ColorAdapter` and `TimeOfDayAdapter` registration,
-/// automatic flushing of open boxes when the app is paused, and
-/// [BoxX.listenable] / [LazyBoxX.listenable] for reactive UI updates.
+/// and automatic flushing of open boxes when the app is paused.
 ///
 /// See the [Hive CE Flutter documentation](https://docs.hive.isar.community/#/basics/hive_in_flutter)
 /// for full usage details.

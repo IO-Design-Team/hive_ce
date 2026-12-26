@@ -1,8 +1,8 @@
 /// Code generator for Hive CE.
 ///
 /// Automatically generates `TypeAdapter` implementations from
-/// `@GenerateAdapters` (or `@HiveType`) annotations and generates a
-/// `HiveRegistrar` extension to register all adapters in a single call.
+/// `@GenerateAdapters` annotations and generates a `HiveRegistrar` extension to
+/// register all adapters in a single call.
 ///
 /// Add `@GenerateAdapters` to a file (for example `lib/hive/hive_adapters.dart`):
 ///
