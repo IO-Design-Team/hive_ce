@@ -1,3 +1,13 @@
+/// Builder entry points for the Hive CE code generator.
+///
+/// Configured automatically via `build.yaml` when running `build_runner` to
+/// generate `TypeAdapter`s from `@GenerateAdapters` annotations and the
+/// `HiveRegistrar` extension.
+///
+/// See the [Generate adapters guide](https://docs.hive.isar.community/#/custom-objects/generate_adapters)
+/// for full usage details.
+library;
+
 import 'package:build/build.dart';
 import 'package:hive_ce_generator/src/generator/adapters_generator.dart';
 import 'package:hive_ce_generator/src/builder/registrar_builder.dart';
