@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift_storage_benchmark/targets.dart' as drift_db;
 import 'package:flutter/widgets.dart';
+import 'package:hive_ce/src/crypto/aes_cbc_pkcs7.dart';
 import 'package:hive_ce/src/crypto/crc32.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:hive_ce_storage_benchmark/targets.dart' as ce;
@@ -17,6 +18,9 @@ Future<void> _initHive() async {
   if (Crc32.nativeCompute == null) {
     throw StateError('initFlutter did not install zlib');
   }
+  if (AesCbcPkcs7.nativeCrypt == null) {
+    throw StateError('initFlutter did not install native AES');
+  }
   if (!Hive.isAdapterRegistered(0)) {
     Hive.registerAdapter(TestModelAdapter());
   }
@@ -26,6 +30,9 @@ Future<void> _initIsolatedHive() async {
   await IsolatedHive.initFlutter(subDirectory: Directory.current.absolute.path);
   if (Crc32.nativeCompute == null) {
     throw StateError('initFlutter did not install zlib');
+  }
+  if (AesCbcPkcs7.nativeCrypt == null) {
+    throw StateError('initFlutter did not install native AES');
   }
   if (!IsolatedHive.isAdapterRegistered(0)) {
     IsolatedHive.registerAdapter(TestModelAdapter());
