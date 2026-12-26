@@ -68,6 +68,8 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = TextTheme.of(context);
+    final colorScheme = ColorScheme.of(context);
     final selectedBox = this.selectedBox;
     final selectedBoxData = boxData[selectedBox];
 
@@ -120,14 +122,11 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 4,
                   children: [
-                    Text(
-                      'Hive CE Inspector',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    Text('Hive CE Inspector', style: textTheme.titleMedium),
                     Text(
                       'Select a box to inspect its contents',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],

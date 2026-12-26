@@ -83434,20 +83434,19 @@ r=s.w
 r===$&&A.a()
 r.aA()
 s.aO()},
-R(a){var s,r,q,p,o,n=this,m=null,l=n.y,k=n.d.h(0,l),j=A.aGt(n.e,"Search",n.gpI(),m,B.pW)
-if(n.gL0().length===0)s=B.EE
-else{s=n.gL0().length
-s=new A.Pq(new A.akR(new A.aqb(n,l),s,!0,!0,!0,m),m,B.at,!1,m,m,B.CN,!1,m,m,s,B.aY,m,m,B.aa,B.aR,m)}r=t.E
-s=A.b([new A.BC(B.CR,A.o3(A.b([new A.d4(B.kZ,j,m),A.O3(s)],r),B.bD,B.bX,0),m)],r)
-if(l==null){j=A.f2("Hive CE Inspector",m,m,m,A.aa(a).ok.w,m,m)
-q=A.aa(a).ok.z
-if(q==null)q=m
-else{p=A.aa(a).ax
-o=p.rx
-q=q.cv(o==null?p.k3:o)}s.push(A.nZ(A.o3(A.b([B.pU,A.o3(A.b([j,A.f2("Select a box to inspect its contents",m,m,m,q,m,m)],r),B.bD,B.cL,4)],r),B.bD,B.cL,12),m,m))}else if(k==null)s.push(B.EF)
-else s.push(new A.AN(n.a.c,k,new A.dv(l,t.kK)))
+R(a){var s,r,q,p,o=this,n=null,m=A.aa(a).ok,l=A.aa(a).ax,k=o.y,j=o.d.h(0,k),i=A.aGt(o.e,"Search",o.gpI(),n,B.pW)
+if(o.gL0().length===0)s=B.EE
+else{s=o.gL0().length
+s=new A.Pq(new A.akR(new A.aqb(o,k),s,!0,!0,!0,n),n,B.at,!1,n,n,B.CN,!1,n,n,s,B.aY,n,n,B.aa,B.aR,n)}r=t.E
+s=A.b([new A.BC(B.CR,A.o3(A.b([new A.d4(B.kZ,i,n),A.O3(s)],r),B.bD,B.bX,0),n)],r)
+if(k==null){i=A.f2("Hive CE Inspector",n,n,n,m.w,n,n)
+q=m.z
+if(q==null)q=n
+else{p=l.rx
+q=q.cv(p==null?l.k3:p)}s.push(A.nZ(A.o3(A.b([B.pU,A.o3(A.b([i,A.f2("Select a box to inspect its contents",n,n,n,q,n,n)],r),B.bD,B.cL,4)],r),B.bD,B.cL,12),n,n))}else if(j==null)s.push(B.EF)
+else s.push(new A.AN(o.a.c,j,new A.dv(k,t.kK)))
 A.aLO(B.qx)
-return new A.FC(B.a2,s,B.qx,m)},
+return new A.FC(B.a2,s,B.qx,n)},
 wG(a){var s,r,q,p,o={}
 o.a=null
 s=this.d
@@ -83574,11 +83573,11 @@ A.aph.prototype={
 $0(){return B.c.W(this.a.d,this.b)},
 $S:0}
 A.Iv.prototype={
-R(a){var s,r,q=null,p=A.aa(a),o=p.ok.z
-if(o==null)o=q
-else{s=p.ax
-r=s.rx
-o=o.cv(r==null?s.k3:r)}return A.nZ(A.o3(A.b([B.pU,B.Te,A.f2(this.c,q,q,q,o,q,q)],t.E),B.bD,B.cL,16),q,q)}}
+R(a){var s,r=null,q=A.aa(a),p=A.aa(a).ax
+q=q.ok.z
+if(q==null)q=r
+else{s=p.rx
+q=q.cv(s==null?p.k3:s)}return A.nZ(A.o3(A.b([B.pU,B.Te,A.f2(this.c,r,r,r,q,r,r)],t.E),B.bD,B.cL,16),r,r)}}
 A.Oy.prototype={
 R(a){return A.aCG(B.Go,56)}}
 A.VW.prototype={
