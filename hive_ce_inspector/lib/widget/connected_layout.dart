@@ -6,6 +6,7 @@ import 'package:hive_ce_inspector/service/connect_client.dart';
 import 'package:hive_ce_inspector/model/hive_internal.dart';
 import 'package:hive_ce_inspector/model/box_data.dart';
 import 'package:hive_ce_inspector/widget/box_view.dart';
+import 'package:hive_ce_inspector/widget/hive_ce_logo.dart';
 
 class ConnectedLayout extends StatefulWidget {
   final ConnectClient client;
@@ -109,7 +110,31 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
           ),
         ),
         if (selectedBox == null)
-          const Center(child: Text('Select a box'))
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                const HiveCeLogo(size: 56),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      'Hive CE Inspector',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      'Select a box to inspect its contents',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          )
         else if (selectedBoxData == null)
           const Center(child: CircularProgressIndicator())
         else

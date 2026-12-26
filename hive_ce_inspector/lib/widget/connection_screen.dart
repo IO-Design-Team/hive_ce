@@ -2,6 +2,7 @@ import 'package:devtools_extensions/devtools_extensions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hive_ce_inspector/service/connect_client.dart';
 import 'package:hive_ce_inspector/widget/connected_layout.dart';
+import 'package:hive_ce_inspector/widget/hive_ce_logo.dart';
 
 class ConnectionScreen extends StatefulWidget {
   const ConnectionScreen({super.key});
@@ -13,7 +14,7 @@ class ConnectionScreen extends StatefulWidget {
 class _ConnectionPageState extends State<ConnectionScreen> {
   @override
   Widget build(BuildContext context) {
-    const loading = Center(child: CircularProgressIndicator());
+    const loading = _LoadingState(message: 'Connecting to Hive CE...');
 
     return ValueListenableBuilder(
       valueListenable: serviceManager.connectedState,
@@ -75,9 +76,39 @@ class _BoxesLoaderState extends State<_BoxesLoader> {
   @override
   Widget build(BuildContext context) {
     if (boxes.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const _LoadingState(message: 'Waiting for open Hive CE boxes...');
     }
 
     return ConnectedLayout(client: widget.client, boxes: boxes);
+  }
+}
+
+class _LoadingState extends StatelessWidget {
+  final String message;
+
+  const _LoadingState({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          const HiveCeLogo(size: 56),
+          const SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2.5),
+          ),
+          Text(
+            message,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
