@@ -10,8 +10,8 @@
 <p align="center">
   <a href="https://github.com/IO-Design-Team/hive_ce/actions/workflows/test.yml"><img src="https://github.com/IO-Design-Team/hive_ce/actions/workflows/test.yml/badge.svg" alt="Dart CI"></a>
   <a href="https://codecov.io/gh/IO-Design-Team/hive_ce"><img src="https://codecov.io/gh/IO-Design-Team/hive_ce/graph/badge.svg?token=ODO2JA4286" alt="codecov"></a>
-  <a href="https://pub.dev/packages/hive_ce"><img src="https://img.shields.io/pub/v/hive_ce?label=pub.dev&labelColor=333940&logo=dart" alt="Pub Version"></a>
-  <a href="https://github.com/IO-Design-Team/hive_ce/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-BSD_3--Clause-007A88.svg?logo=bsd" alt="License"></a>
+  <a href="https://pub.dev/packages/hive_ce"><img src="https://img.shields.io/pub/v/hive_ce?label=pub.dev&labelColor=18181B&color=D97706&logo=dart" alt="Pub Version"></a>
+  <a href="https://github.com/IO-Design-Team/hive_ce/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-BSD_3--Clause-D97706.svg?labelColor=18181B&logo=bsd" alt="License"></a>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
   <a href="https://pubstats.dev/packages/hive_ce"><img src="https://pubstats.dev/badges/packages/hive_ce/dependents.svg" alt="PubStats Dependents"></a>
 </p>
 
-Hive is a lightweight and blazing fast key-value database written in pure Dart. Inspired by [Bitcask](https://en.wikipedia.org/wiki/Bitcask).
+Hive CE is a lightweight and blazing fast key-value database written in pure Dart. Inspired by [Bitcask](https://en.wikipedia.org/wiki/Bitcask).
 
 ### [Documentation & Samples](https://docs.hive.isar.community) 📖
 
@@ -58,6 +58,14 @@ Hive CE is a spiritual continuation of Hive v2 with the following new features:
   - `IsolatedHive` individual writes are faster than Hive CE
   - See the [benchmarks](#benchmarks)
 
+## Packages
+
+| Package | Pub | Description |
+| --- | --- | --- |
+| [`hive_ce`](https://pub.dev/packages/hive_ce) | [![Pub Version](https://img.shields.io/pub/v/hive_ce?label=pub.dev&labelColor=18181B&color=D97706&logo=dart)](https://pub.dev/packages/hive_ce) | Core pure-Dart key-value database with encryption and isolate support |
+| [`hive_ce_flutter`](https://pub.dev/packages/hive_ce_flutter) | [![Pub Version](https://img.shields.io/pub/v/hive_ce_flutter?label=pub.dev&labelColor=18181B&color=D97706&logo=dart)](https://pub.dev/packages/hive_ce_flutter) | Flutter integration with `initFlutter()`, built-in Flutter adapters, and native CRC32 |
+| [`hive_ce_generator`](https://pub.dev/packages/hive_ce_generator) | [![Pub Version](https://img.shields.io/pub/v/hive_ce_generator?label=pub.dev&labelColor=18181B&color=D97706&logo=dart)](https://pub.dev/packages/hive_ce_generator) | Code generator for `TypeAdapter`s and `HiveRegistrar` |
+
 ## Getting Started
 
 Hive CE requires Dart 3.4 or later. Ensure that you have the following in your `pubspec.yaml` file:
@@ -69,7 +77,7 @@ environment:
 
 ## Usage
 
-You can use Hive just like a map. Writes are readable immediately, but a write can be lost if the process is killed before its future completes. On the VM, `flush()` waits for pending writes and flushes them to disk.
+You can use Hive CE just like a map. Writes are readable immediately, but a write can be lost if the process is killed before its future completes. On the VM, `flush()` waits for pending writes and flushes them to disk.
 
 <!-- embedme readme/usage.dart -->
 
