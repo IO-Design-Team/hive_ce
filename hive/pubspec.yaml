@@ -16,6 +16,12 @@ topics:
 funding:
   - https://github.com/sponsors/Rexios80
 
+screenshots:
+  - description: 'Hive CE Inspector browsing and searching box contents in Flutter DevTools.'
+    path: screenshots/inspector_box_view.png
+  - description: 'Hive CE Inspector DevTools extension overview.'
+    path: screenshots/inspector_overview.png
+
 environment:
   sdk: ^3.4.0
 

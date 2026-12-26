@@ -85,6 +85,12 @@ void example() {
 
 ```
 
+## Hive CE Inspector
+
+Browse and search your open Hive boxes directly inside Flutter DevTools with the bundled Hive CE Inspector extension.
+
+![Hive CE Inspector](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/hive/screenshots/inspector_box_view.png)
+
 ## Benchmarks
 
 ![Standard speed benchmarks](https://raw.githubusercontent.com/IO-Design-Team/hive_ce/main/benchmarks/charts/speed.svg)
