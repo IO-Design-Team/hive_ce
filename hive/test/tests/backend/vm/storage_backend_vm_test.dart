@@ -537,6 +537,86 @@ void main() {
           'write:${getFrameBytes([f3]).length}',
         ]);
       });
+
+      test('coalesces concurrent isolated writes into a single writeFromSync',
+          () async {
+        final written = <Uint8List>[];
+        final writeRaf = MockRandomAccessFile();
+        when(() => writeRaf.writeFromSync(any())).thenAnswer((i) {
+          written.add(
+            Uint8List.fromList(i.positionalArguments.first as Uint8List),
+          );
+        });
+
+        final backend = StorageBackendVm(
+          MockFile(),
+          MockFile(),
+          false,
+          null,
+          null,
+          isolated: true,
+        )
+          ..writeRaf = writeRaf
+          ..registry = TypeRegistryImpl();
+
+        final f1 = Frame('k1', 'one');
+        final f2 = Frame('k2', 'two');
+        final f3 = Frame('k3', 'three');
+
+        await Future.wait([
+          backend.writeFrames([f1]),
+          backend.writeFrames([f2]),
+          backend.writeFrames([f3]),
+        ]);
+
+        final len1 = getFrameBytes([f1]).length;
+        final len2 = getFrameBytes([f2]).length;
+        final len3 = getFrameBytes([f3]).length;
+        expect(written, [
+          getFrameBytes([f1]),
+          getFrameBytes([f2, f3]),
+        ]);
+        expect(f1.offset, 0);
+        expect(f2.offset, len1);
+        expect(f3.offset, len1 + len2);
+        expect(backend.writeOffset, len1 + len2 + len3);
+      });
+
+      test('skips disk write when all entries in a coalesced batch fail',
+          () async {
+        final firstGate = Completer<void>();
+        final written = <Uint8List>[];
+        final writeRaf = MockRandomAccessFile();
+        when(() => writeRaf.writeFrom(any())).thenAnswer((i) async {
+          written.add(
+            Uint8List.fromList(i.positionalArguments.first as Uint8List),
+          );
+          if (written.length == 1) await firstGate.future;
+          return writeRaf;
+        });
+
+        final backend = _getBackend(writeRaf: writeRaf)
+          ..registry = TypeRegistryImpl();
+
+        final f1 = Frame('k1', 'one');
+        final p1 = backend.writeFrames([f1]);
+        final pBad1 = backend.writeFrames([Frame('bad1', Object())]);
+        final pBad2 = backend.writeFrames([Frame('bad2', Object())]);
+
+        firstGate.complete();
+        await p1;
+        await expectLater(pBad1, throwsA(isA<HiveError>()));
+        await expectLater(pBad2, throwsA(isA<HiveError>()));
+
+        final fAfter = Frame('k2', 'after');
+        await backend.writeFrames([fAfter]);
+
+        expect(written, [
+          getFrameBytes([f1]),
+          getFrameBytes([fAfter]),
+        ]);
+        expect(fAfter.offset, f1.length);
+      });
     });
 
     /*group('.compact()', () {
