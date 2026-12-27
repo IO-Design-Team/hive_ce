@@ -234,14 +234,7 @@ class StorageBackendVm extends StorageBackend {
       final writerPool = _writer ??= ReusableBinaryWriter(registry);
       final writer = writerPool.acquire();
       try {
-        for (final frame in frames) {
-          frame.length = writer.writeFrame(
-            frame,
-            cipher: _cipher,
-            keyCrc: _keyCrc,
-            verbatim: verbatim,
-          );
-        }
+        _serializeFrames(writer, frames, verbatim: verbatim);
 
         try {
           final write = fileIo.writeFrom(writeRaf, writer.toBytes());
@@ -251,15 +244,34 @@ class StorageBackendVm extends StorageBackend {
           rethrow;
         }
 
-        for (final frame in frames) {
-          frame.offset = writeOffset;
-          writeOffset += frame.requireLength;
-        }
+        _updateOffsets(frames);
       } finally {
         writerPool.release(writer);
         _activeWriteTasks--;
       }
     });
+  }
+
+  void _serializeFrames(
+    BinaryWriterImpl writer,
+    List<Frame> frames, {
+    required bool verbatim,
+  }) {
+    for (final frame in frames) {
+      frame.length = writer.writeFrame(
+        frame,
+        cipher: _cipher,
+        keyCrc: _keyCrc,
+        verbatim: verbatim,
+      );
+    }
+  }
+
+  void _updateOffsets(List<Frame> frames) {
+    for (final frame in frames) {
+      frame.offset = writeOffset;
+      writeOffset += frame.requireLength;
+    }
   }
 
   Future<void> _flushWriteBatch(List<_PendingWrite> batch) async {
@@ -269,47 +281,39 @@ class StorageBackendVm extends StorageBackend {
 
     final writerPool = _writer ??= ReusableBinaryWriter(registry);
     final writer = writerPool.acquire();
-    final valid = <_PendingWrite>[];
     try {
       for (final entry in batch) {
         final startOffset = writer.offset;
         try {
-          for (final frame in entry.frames) {
-            frame.length = writer.writeFrame(
-              frame,
-              cipher: _cipher,
-              keyCrc: _keyCrc,
-              verbatim: entry.verbatim,
-            );
-          }
-          valid.add(entry);
+          _serializeFrames(writer, entry.frames, verbatim: entry.verbatim);
         } catch (e, st) {
           writer.truncateTo(startOffset);
-          entry.completer.completeError(e, st);
+          entry.error = AsyncError(e, st);
         }
       }
 
-      if (valid.isEmpty) return;
-
-      try {
-        final write = fileIo.writeFrom(writeRaf, writer.toBytes());
-        if (write is Future) await write;
-      } catch (e, st) {
+      AsyncError? writeError;
+      if (writer.offset > 0) {
         try {
-          await writeRaf.setPosition(writeOffset);
-        } catch (_) {}
-        for (final entry in valid) {
-          entry.completer.completeError(e, st);
+          final write = fileIo.writeFrom(writeRaf, writer.toBytes());
+          if (write is Future) await write;
+        } catch (e, st) {
+          writeError = AsyncError(e, st);
+          try {
+            await writeRaf.setPosition(writeOffset);
+          } catch (_) {}
         }
-        return;
       }
 
-      for (final entry in valid) {
-        for (final frame in entry.frames) {
-          frame.offset = writeOffset;
-          writeOffset += frame.requireLength;
+      // Keystore commits or cancels the oldest pending transaction first.
+      for (final entry in batch) {
+        final error = entry.error ?? writeError;
+        if (error != null) {
+          entry.completer.completeError(error.error, error.stackTrace);
+        } else {
+          _updateOffsets(entry.frames);
+          entry.completer.complete();
         }
-        entry.completer.complete();
       }
     } finally {
       writerPool.release(writer);
@@ -433,11 +437,11 @@ class StorageBackendVm extends StorageBackend {
   }
 }
 
-@immutable
-class _PendingWrite {
+final class _PendingWrite {
   final List<Frame> frames;
   final bool verbatim;
   final completer = Completer<void>();
+  AsyncError? error;
 
   _PendingWrite(this.frames, {required this.verbatim});
 }
