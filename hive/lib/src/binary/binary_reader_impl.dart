@@ -49,7 +49,7 @@ class BinaryReaderImpl extends BinaryReader {
   @pragma('vm:prefer-inline')
   @pragma('dart2js:tryInline')
   void _requireBytes(int bytes) {
-    if (_offset + bytes > _bufferLimit) {
+    if (bytes < 0 || _offset + bytes > _bufferLimit) {
       throw RangeError('Not enough bytes available.');
     }
   }
