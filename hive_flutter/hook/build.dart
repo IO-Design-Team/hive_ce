@@ -12,7 +12,6 @@ void main(List<String> args) async {
     if (!input.config.buildCodeAssets) return;
 
     final targetOS = input.config.code.targetOS;
-
     void addSystemLibrary(String assetName, String library) {
       output.assets.code.add(
         CodeAsset(
@@ -45,11 +44,13 @@ void main(List<String> args) async {
         );
       } else {
         if (targetOS == OS.windows) {
+          final isDynamic =
+              input.config.code.linkModePreference != LinkModePreference.static;
           await CBuilder.library(
             name: 'hive_ce_zlib',
             assetName: _zlibAssetName,
             sources: ['src/zlib/crc32.c'],
-            defines: {'ZLIB_DLL': null},
+            defines: {if (isDynamic) 'ZLIB_DLL': null},
           ).run(input: input, output: output);
         }
         await CBuilder.library(
