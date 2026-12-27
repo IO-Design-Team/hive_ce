@@ -1,8 +1,9 @@
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
 
-cd ../hive_ce_inspector
-dart pub get
-flutter build web --wasm
+cd "$(dirname "$0")/../hive_ce_inspector"
+flutter pub get
+flutter build web
 rm -rf ../hive/extension/devtools/build
 cp -r build/web ../hive/extension/devtools/build
 dart run devtools_extensions validate --package=../hive
