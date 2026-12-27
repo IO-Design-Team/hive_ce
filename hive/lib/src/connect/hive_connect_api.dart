@@ -89,7 +89,7 @@ class InspectorFrame {
 }
 
 /// Payload for a box event
-@JsonSerializable()
+@JsonSerializable(explicitToJson: true)
 @immutable
 class BoxEventPayload {
   /// The box name
