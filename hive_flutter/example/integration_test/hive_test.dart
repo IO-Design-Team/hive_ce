@@ -58,22 +58,13 @@ void main() {
       final inp = Uint8List.fromList(List.generate(len + 8, (i) => i & 0xff));
       final nativeEnc = Uint8List(len + 32);
       final dartEnc = Uint8List(len + 32);
-      final nEncLen = nativeCrypt(
-        key,
-        iv,
-        inp,
-        5,
-        len,
-        nativeEnc,
-        3,
-        encrypt: true,
-      );
+      final nEncLen = nativeCrypt.encrypt(key, iv, inp, 5, len, nativeEnc, 3);
       final dEncLen = dartCipher.encrypt(iv, inp, 5, len, dartEnc, 3);
       expect(nEncLen, dEncLen);
       expect(nativeEnc, dartEnc);
 
       final nativeDec = Uint8List(len + 32);
-      final nDecLen = nativeCrypt(
+      final nDecLen = nativeCrypt.decrypt(
         key,
         iv,
         nativeEnc,
@@ -81,7 +72,6 @@ void main() {
         nEncLen,
         nativeDec,
         7,
-        encrypt: false,
       );
       expect(nDecLen, len);
       expect(
@@ -92,39 +82,28 @@ void main() {
 
     final badOut = Uint8List(32);
     expect(
-      () => nativeCrypt(key, iv, Uint8List(0), 0, 0, badOut, 0, encrypt: false),
+      () => nativeCrypt.decrypt(key, iv, Uint8List(0), 0, 0, badOut, 0),
       throwsArgumentError,
     );
     expect(
-      () =>
-          nativeCrypt(key, iv, Uint8List(15), 0, 15, badOut, 0, encrypt: false),
+      () => nativeCrypt.decrypt(key, iv, Uint8List(15), 0, 15, badOut, 0),
       throwsArgumentError,
     );
     expect(
-      () =>
-          nativeCrypt(key, iv, Uint8List(16), 0, 16, badOut, 0, encrypt: false),
+      () => nativeCrypt.decrypt(key, iv, Uint8List(16), 0, 16, badOut, 0),
       throwsArgumentError,
     );
     expect(
-      () => nativeCrypt(key, iv, Uint8List(5), 0, 6, badOut, 0, encrypt: true),
+      () => nativeCrypt.encrypt(key, iv, Uint8List(5), 0, 6, badOut, 0),
       throwsRangeError,
     );
     expect(
-      () => nativeCrypt(
-        key,
-        iv,
-        Uint8List(5),
-        0,
-        5,
-        Uint8List(15),
-        0,
-        encrypt: true,
-      ),
+      () => nativeCrypt.encrypt(key, iv, Uint8List(5), 0, 5, Uint8List(15), 0),
       throwsArgumentError,
     );
     // Change a padding byte while keeping the final length byte intact.
     final validEnc = Uint8List(16);
-    nativeCrypt(
+    nativeCrypt.encrypt(
       key,
       iv,
       Uint8List.fromList([1, 2, 3, 4, 5]),
@@ -132,48 +111,20 @@ void main() {
       5,
       validEnc,
       0,
-      encrypt: true,
     );
     expect(
-      () => nativeCrypt(
-        key,
-        iv,
-        validEnc,
-        0,
-        16,
-        Uint8List(4),
-        0,
-        encrypt: false,
-      ),
+      () => nativeCrypt.decrypt(key, iv, validEnc, 0, 16, Uint8List(4), 0),
       throwsArgumentError,
     );
     final multiEnc = Uint8List(32);
-    nativeCrypt(key, iv, Uint8List(20), 0, 20, multiEnc, 0, encrypt: true);
+    nativeCrypt.encrypt(key, iv, Uint8List(20), 0, 20, multiEnc, 0);
     expect(
-      () => nativeCrypt(
-        key,
-        iv,
-        multiEnc,
-        0,
-        32,
-        Uint8List(15),
-        0,
-        encrypt: false,
-      ),
+      () => nativeCrypt.decrypt(key, iv, multiEnc, 0, 32, Uint8List(15), 0),
       throwsArgumentError,
     );
     final corruptedIv = Uint8List.fromList(iv)..[14] ^= 1;
     expect(
-      () => nativeCrypt(
-        key,
-        corruptedIv,
-        validEnc,
-        0,
-        16,
-        badOut,
-        0,
-        encrypt: false,
-      ),
+      () => nativeCrypt.decrypt(key, corruptedIv, validEnc, 0, 16, badOut, 0),
       throwsArgumentError,
     );
   }, skip: kIsWeb);

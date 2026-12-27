@@ -137,11 +137,64 @@ int _computeC(
   return _outLen[0];
 }
 
+int _encryptApple(
+  Uint8List key,
+  Uint8List iv,
+  Uint8List inp,
+  int inpOff,
+  int inpLength,
+  Uint8List out,
+  int outOff,
+) => _computeApple(key, iv, inp, inpOff, inpLength, out, outOff, encrypt: true);
+
+int _decryptApple(
+  Uint8List key,
+  Uint8List iv,
+  Uint8List inp,
+  int inpOff,
+  int inpLength,
+  Uint8List out,
+  int outOff,
+) =>
+    _computeApple(key, iv, inp, inpOff, inpLength, out, outOff, encrypt: false);
+
+int _encryptC(
+  Uint8List key,
+  Uint8List iv,
+  Uint8List inp,
+  int inpOff,
+  int inpLength,
+  Uint8List out,
+  int outOff,
+) => _computeC(key, iv, inp, inpOff, inpLength, out, outOff, encrypt: true);
+
+int _decryptC(
+  Uint8List key,
+  Uint8List iv,
+  Uint8List inp,
+  int inpOff,
+  int inpLength,
+  Uint8List out,
+  int outOff,
+) => _computeC(key, iv, inp, inpOff, inpLength, out, outOff, encrypt: false);
+
+const _appleAccelerator = Aes256CbcAccelerator(
+  encrypt: _encryptApple,
+  decrypt: _decryptApple,
+);
+
+const _cAccelerator = Aes256CbcAccelerator(
+  encrypt: _encryptC,
+  decrypt: _decryptC,
+);
+
 /// Computes Hive AES-256-CBC encryption/decryption natively if available
 void useNativeAes256Cbc() {
-  final fn = Platform.isMacOS || Platform.isIOS ? _computeApple : _computeC;
+  final accelerator = Platform.isMacOS || Platform.isIOS
+      ? _appleAccelerator
+      : _cAccelerator;
   try {
-    final written = fn(
+    final written = accelerator.encrypt(
       Uint8List(32),
       Uint8List(16),
       Uint8List(0),
@@ -149,11 +202,10 @@ void useNativeAes256Cbc() {
       0,
       Uint8List(16),
       0,
-      encrypt: true,
     );
     if (written != 16) return;
   } on ArgumentError {
     return;
   }
-  installAes256CbcAccelerator(fn);
+  installAes256CbcAccelerator(accelerator);
 }
