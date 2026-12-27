@@ -26,7 +26,7 @@ class BufferedFileWriter {
     }
 
     if (length >= _buffer.length) {
-      return _writeFrom(bytes);
+      return _file.writeFrom(bytes);
     }
 
     _buffer.setRange(_offset, _offset + length, bytes);
@@ -45,10 +45,6 @@ class BufferedFileWriter {
     if (_offset == 0) return null;
     final length = _offset;
     _offset = 0;
-    return _writeFrom(Uint8List.sublistView(_buffer, 0, length));
-  }
-
-  Future<void>? _writeFrom(List<int> bytes) {
-    return _file.writeFrom(bytes);
+    return _file.writeFrom(Uint8List.sublistView(_buffer, 0, length));
   }
 }
