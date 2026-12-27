@@ -4,6 +4,8 @@ library;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+import 'package:hive_ce/src/binary/frame.dart';
 import 'package:hive_ce/src/box/keystore.dart';
 import 'package:hive_ce/src/io/frame_io_helper.dart';
 import 'package:test/test.dart';
@@ -70,7 +72,31 @@ void main() {
         expectFrames(keystore.frames, testKeystore.frames);
       });
 
-      test('returns offset if problem occurs', () {});
+      test(
+        'returns offset if frame length is less than 8 or exceeds file length',
+        () async {
+          final writer = BinaryWriterImpl(testRegistry)
+            ..writeFrame(Frame('a', 1))
+            ..writeFrame(Frame('b', 2));
+          final validPrefix = writer.toBytes();
+          final offset = validPrefix.length;
+
+          for (final badLength in [0, 4, 7, 0x7FFFFFFF]) {
+            final tail = ByteData(8)..setUint32(0, badLength, Endian.little);
+            final bytes = Uint8List.fromList([
+              ...validPrefix,
+              ...tail.buffer.asUint8List(),
+            ]);
+
+            final keystore = Keystore.debug();
+            final ioHelper = _FrameIoHelperTest(bytes);
+            final recoveryOffset =
+                await ioHelper.keysFromFile('null', keystore, null, null);
+            expect(recoveryOffset, offset);
+            expect(keystore.length, 2);
+          }
+        },
+      );
     });
 
     group('.allFromFile()', () {
