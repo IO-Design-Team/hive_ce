@@ -15,21 +15,26 @@ void main() {
       final file = MockRandomAccessFile();
       final writer = BufferedFileWriter(file, 10);
 
-      await writer.write([]);
-      await writer.write([1, 2, 3, 4, 5, 6]);
-      await writer.write([7, 8, 9]);
+      expect(writer.write([]), isNull);
+      expect(writer.write([1, 2, 3, 4, 5, 6]), isNull);
+      expect(writer.write([7, 8, 9]), isNull);
       verifyZeroInteractions(file);
 
       when(() => file.writeFrom(any())).thenAnswer((i) => Future.value(file));
-      await writer.write([10]);
+      final fillFuture = writer.write([10]);
+      expect(fillFuture, isA<Future<void>>());
+      await fillFuture;
       verify(() => file.writeFrom([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
 
       reset(file);
-      await writer.flush();
+      expect(writer.flush(), isNull);
       verifyZeroInteractions(file);
 
       when(() => file.writeFrom(any())).thenAnswer((i) => Future.value(file));
-      await writer.write([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+      final oversizedFuture =
+          writer.write([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+      expect(oversizedFuture, isA<Future<void>>());
+      await oversizedFuture;
       verify(() => file.writeFrom([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]));
     });
 
@@ -38,14 +43,16 @@ void main() {
       when(() => file.writeFrom(any())).thenAnswer((i) => Future.value(file));
       final writer = BufferedFileWriter(file, 10);
 
-      await writer.flush();
+      expect(writer.flush(), isNull);
       verifyZeroInteractions(file);
 
-      await writer.write([1, 2, 3]);
-      await writer.flush();
+      expect(writer.write([1, 2, 3]), isNull);
+      final flushFuture = writer.flush();
+      expect(flushFuture, isA<Future<void>>());
+      await flushFuture;
       verify(() => file.writeFrom([1, 2, 3]));
 
-      await writer.flush();
+      expect(writer.flush(), isNull);
       verifyNoMoreInteractions(file);
     });
 
@@ -79,29 +86,6 @@ void main() {
           [29, 30, 31],
         ],
       );
-    });
-
-    test('returns null synchronously when buffered and a Future when flushing',
-        () async {
-      final file = MockRandomAccessFile();
-      when(() => file.writeFrom(any())).thenAnswer((_) => Future.value(file));
-      final writer = BufferedFileWriter(file, 10);
-
-      expect(writer.flush(), isNull);
-      expect(writer.write([]), isNull);
-      expect(writer.write([1, 2, 3]), isNull);
-      verifyZeroInteractions(file);
-
-      final flushFuture = writer.flush();
-      expect(flushFuture, isA<Future<void>>());
-      await flushFuture;
-      verify(() => file.writeFrom([1, 2, 3])).called(1);
-
-      expect(writer.write([1, 2, 3, 4, 5]), isNull);
-      final fillFuture = writer.write([6, 7, 8, 9, 10]);
-      expect(fillFuture, isA<Future<void>>());
-      await fillFuture;
-      verify(() => file.writeFrom([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).called(1);
     });
   });
 }
