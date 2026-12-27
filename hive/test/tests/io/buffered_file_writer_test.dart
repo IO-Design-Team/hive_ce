@@ -15,22 +15,21 @@ void main() {
       final file = MockRandomAccessFile();
       final writer = BufferedFileWriter(file, 10);
 
-      await writer.write([]);
-      await writer.write([1, 2, 3, 4, 5, 6]);
-      await writer.write([7, 8, 9]);
+      expect(writer.write([]), isNull);
+      expect(writer.write([1, 2, 3, 4, 5, 6]), isNull);
+      expect(writer.write([7, 8, 9]), isNull);
       verifyZeroInteractions(file);
 
       when(() => file.writeFrom(any())).thenAnswer((i) => Future.value(file));
-      await writer.write([10]);
+      await expectLater(writer.write([10]), completes);
       verify(() => file.writeFrom([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
 
-      reset(file);
-      await writer.flush();
-      verifyZeroInteractions(file);
+      expect(writer.flush(), isNull);
+      verifyNoMoreInteractions(file);
 
-      when(() => file.writeFrom(any())).thenAnswer((i) => Future.value(file));
-      await writer.write([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
-      verify(() => file.writeFrom([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]));
+      final oversized = Uint8List(11);
+      await expectLater(writer.write(oversized), completes);
+      verify(() => file.writeFrom(oversized));
     });
 
     test('flush()', () async {
@@ -38,14 +37,14 @@ void main() {
       when(() => file.writeFrom(any())).thenAnswer((i) => Future.value(file));
       final writer = BufferedFileWriter(file, 10);
 
-      await writer.flush();
+      expect(writer.flush(), isNull);
       verifyZeroInteractions(file);
 
-      await writer.write([1, 2, 3]);
-      await writer.flush();
+      expect(writer.write([1, 2, 3]), isNull);
+      await expectLater(writer.flush(), completes);
       verify(() => file.writeFrom([1, 2, 3]));
 
-      await writer.flush();
+      expect(writer.flush(), isNull);
       verifyNoMoreInteractions(file);
     });
 
