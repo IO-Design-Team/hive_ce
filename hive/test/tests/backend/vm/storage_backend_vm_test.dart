@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -387,6 +388,154 @@ void main() {
 
         expect(written, [getFrameBytes(first), getFrameBytes(second)]);
         expect(buffers.last, buffers.first);
+      });
+
+      test('coalesces concurrent writes into a single writeFrom call',
+          () async {
+        final firstGate = Completer<void>();
+        final written = <Uint8List>[];
+        final writeRaf = MockRandomAccessFile();
+        when(() => writeRaf.writeFrom(any())).thenAnswer((i) async {
+          final bytes = Uint8List.fromList(
+            i.positionalArguments.first as Uint8List,
+          );
+          written.add(bytes);
+          if (written.length == 1) await firstGate.future;
+          return writeRaf;
+        });
+
+        final backend = _getBackend(writeRaf: writeRaf)
+          ..registry = TypeRegistryImpl();
+
+        final f1 = Frame('k1', 'one');
+        final f2 = Frame('k2', 'two');
+        final f3 = Frame('k3', 'three');
+
+        final p1 = backend.writeFrames([f1]);
+        final p2 = backend.writeFrames([f2]);
+        final p3 = backend.writeFrames([f3]);
+
+        firstGate.complete();
+        await Future.wait([p1, p2, p3]);
+
+        final len1 = getFrameBytes([f1]).length;
+        final len2 = getFrameBytes([f2]).length;
+        final len3 = getFrameBytes([f3]).length;
+        expect(written, [
+          getFrameBytes([f1]),
+          getFrameBytes([f2, f3]),
+        ]);
+        expect(f1.offset, 0);
+        expect(f2.offset, len1);
+        expect(f3.offset, len1 + len2);
+        expect(backend.writeOffset, len1 + len2 + len3);
+      });
+
+      test('isolates serialization errors inside a coalesced batch', () async {
+        final firstGate = Completer<void>();
+        final written = <Uint8List>[];
+        final writeRaf = MockRandomAccessFile();
+        when(() => writeRaf.writeFrom(any())).thenAnswer((i) async {
+          written.add(
+            Uint8List.fromList(i.positionalArguments.first as Uint8List),
+          );
+          if (written.length == 1) await firstGate.future;
+          return writeRaf;
+        });
+
+        final backend = _getBackend(writeRaf: writeRaf)
+          ..registry = TypeRegistryImpl();
+
+        final f1 = Frame('k1', 'one');
+        final fGood = Frame('k2', 'good');
+
+        final p1 = backend.writeFrames([f1]);
+        final pBad = backend.writeFrames([Frame('bad', Object())]);
+        final pGood = backend.writeFrames([fGood]);
+
+        firstGate.complete();
+        await p1;
+        await expectLater(pBad, throwsA(isA<HiveError>()));
+        await pGood;
+
+        expect(written, [
+          getFrameBytes([f1]),
+          getFrameBytes([fGood]),
+        ]);
+        expect(fGood.offset, f1.length);
+      });
+
+      test('fails all entries in a coalesced batch on disk write error',
+          () async {
+        final firstGate = Completer<void>();
+        var calls = 0;
+        final writeRaf = MockRandomAccessFile();
+        when(() => writeRaf.setPosition(any()))
+            .thenAnswer((_) => Future.value(writeRaf));
+        when(() => writeRaf.writeFrom(any())).thenAnswer((_) async {
+          calls++;
+          if (calls == 1) {
+            await firstGate.future;
+            return writeRaf;
+          }
+          throw const FileSystemException('disk full');
+        });
+
+        final backend = _getBackend(writeRaf: writeRaf)
+          ..registry = TypeRegistryImpl();
+
+        final f1 = Frame('k1', 'one');
+        final p1 = backend.writeFrames([f1]);
+        final p2 = backend.writeFrames([Frame('k2', 'two')]);
+        final p3 = backend.writeFrames([Frame('k3', 'three')]);
+
+        firstGate.complete();
+        await p1;
+        await expectLater(p2, throwsA(isA<FileSystemException>()));
+        await expectLater(p3, throwsA(isA<FileSystemException>()));
+
+        final len1 = getFrameBytes([f1]).length;
+        verify(() => writeRaf.setPosition(len1)).called(1);
+        expect(backend.writeOffset, len1);
+      });
+
+      test('seals pending batch at flush barrier', () async {
+        final firstGate = Completer<void>();
+        final events = <String>[];
+        final writeRaf = MockRandomAccessFile();
+        when(() => writeRaf.writeFrom(any())).thenAnswer((i) async {
+          events.add(
+            'write:${(i.positionalArguments.first as Uint8List).length}',
+          );
+          if (events.length == 1) await firstGate.future;
+          return writeRaf;
+        });
+        when(writeRaf.flush).thenAnswer((_) async {
+          events.add('flush');
+          return writeRaf;
+        });
+
+        final backend = _getBackend(writeRaf: writeRaf)
+          ..registry = TypeRegistryImpl();
+
+        final f1 = Frame('k1', 'one');
+        final f2 = Frame('k2', 'two');
+        final f3 = Frame('k3', 'three');
+
+        final p1 = backend.writeFrames([f1]);
+        final p2 = backend.writeFrames([f2]);
+        final pFlush = backend.flush();
+        final p3 = backend.writeFrames([f3]);
+
+        firstGate.complete();
+        await Future.wait([p1, p2, pFlush, p3]);
+
+        expect(events, [
+          'write:${getFrameBytes([f1]).length}',
+          'write:${getFrameBytes([f2]).length}',
+          'flush',
+          'write:${getFrameBytes([f3]).length}',
+        ]);
       });
     });
 

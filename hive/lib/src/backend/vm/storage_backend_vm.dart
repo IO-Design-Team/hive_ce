@@ -65,6 +65,8 @@ class StorageBackendVm extends StorageBackend {
   var _compactionScheduled = false;
 
   ReusableBinaryWriter? _writer;
+  var _activeWriteTasks = 0;
+  List<_PendingWrite>? _pendingWrites;
 
   /// Not part of public API
   StorageBackendVm(
@@ -213,6 +215,21 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> writeFrames(List<Frame> frames, {bool verbatim = false}) {
+    if (_activeWriteTasks > 0) {
+      final entry = _PendingWrite(frames, verbatim: verbatim);
+      final pending = _pendingWrites;
+      if (pending != null) {
+        pending.add(entry);
+      } else {
+        final batch = [entry];
+        _pendingWrites = batch;
+        _activeWriteTasks++;
+        unawaited(_sync.syncWrite(() => _flushWriteBatch(batch)));
+      }
+      return entry.completer.future;
+    }
+
+    _activeWriteTasks++;
     return _sync.syncWrite(() async {
       final writerPool = _writer ??= ReusableBinaryWriter(registry);
       final writer = writerPool.acquire();
@@ -240,14 +257,74 @@ class StorageBackendVm extends StorageBackend {
         }
       } finally {
         writerPool.release(writer);
+        _activeWriteTasks--;
       }
     });
+  }
+
+  Future<void> _flushWriteBatch(List<_PendingWrite> batch) async {
+    if (identical(_pendingWrites, batch)) {
+      _pendingWrites = null;
+    }
+
+    final writerPool = _writer ??= ReusableBinaryWriter(registry);
+    final writer = writerPool.acquire();
+    final valid = <_PendingWrite>[];
+    try {
+      for (final entry in batch) {
+        final startOffset = writer.offset;
+        try {
+          for (final frame in entry.frames) {
+            frame.length = writer.writeFrame(
+              frame,
+              cipher: _cipher,
+              keyCrc: _keyCrc,
+              verbatim: entry.verbatim,
+            );
+          }
+          valid.add(entry);
+        } catch (e, st) {
+          writer.truncateTo(startOffset);
+          entry.completer.completeError(e, st);
+        }
+      }
+
+      if (valid.isEmpty) return;
+
+      try {
+        if (_isolated) {
+          writeRaf.writeFromSync(writer.toBytes());
+        } else {
+          await writeRaf.writeFrom(writer.toBytes());
+        }
+      } catch (e, st) {
+        try {
+          await writeRaf.setPosition(writeOffset);
+        } catch (_) {}
+        for (final entry in valid) {
+          entry.completer.completeError(e, st);
+        }
+        return;
+      }
+
+      for (final entry in valid) {
+        for (final frame in entry.frames) {
+          frame.offset = writeOffset;
+          writeOffset += frame.requireLength;
+        }
+        entry.completer.complete();
+      }
+    } finally {
+      writerPool.release(writer);
+      _activeWriteTasks--;
+    }
   }
 
   @override
   Future<void> compact(Iterable<Frame> frames) {
     if (_compactionScheduled) return Future.value();
     _compactionScheduled = true;
+    _pendingWrites = null;
 
     return _sync.syncReadWrite(() async {
       _readOffset = -1;
@@ -315,6 +392,7 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> clear() {
+    _pendingWrites = null;
     return _sync.syncReadWrite(() async {
       await fileIo.truncate(writeRaf, 0);
       await fileIo.setPosition(writeRaf, 0);
@@ -336,11 +414,13 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> close() {
+    _pendingWrites = null;
     return _sync.syncReadWrite(_closeInternal);
   }
 
   @override
   Future<void> deleteFromDisk() {
+    _pendingWrites = null;
     return _sync.syncReadWrite(() async {
       await _closeInternal();
       await fileIo.delete(_file);
@@ -349,8 +429,18 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> flush() {
+    _pendingWrites = null;
     return _sync.syncWrite(() async {
       await fileIo.flush(writeRaf);
     });
   }
+}
+
+@immutable
+class _PendingWrite {
+  final List<Frame> frames;
+  final bool verbatim;
+  final completer = Completer<void>();
+
+  _PendingWrite(this.frames, {required this.verbatim});
 }
