@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'dart:typed_data';
@@ -43,20 +42,9 @@ class BufferedFileReader {
   }
 
   /// Not part of public API
-  Future<void>? seekTo(int offset) {
+  Future<void> seekTo(int offset) async {
     assert(offset >= 0);
-    final seek = fileIo.setPosition(file, offset);
-    if (seek is Future) return _finishSeek(seek, offset);
-    _resetBuffer(offset);
-    return null;
-  }
-
-  Future<void> _finishSeek(FutureOr<RandomAccessFile> seek, int offset) async {
-    await seek;
-    _resetBuffer(offset);
-  }
-
-  void _resetBuffer(int offset) {
+    await fileIo.setPosition(file, offset);
     _bufferOffset = 0;
     _bufferSize = 0;
     _fileOffset = offset;
@@ -81,32 +69,25 @@ class BufferedFileReader {
   }
 
   /// Not part of public API
-  FutureOr<int> loadBytes(int bytes) {
+  Future<int> loadBytes(int bytes) async {
     assert(bytes > 0);
     final remaining = remainingInBuffer;
     if (remaining >= bytes) {
       return remaining;
+    } else {
+      final oldBuffer = buffer;
+      if (buffer.length < bytes) {
+        buffer = Uint8List(bytes);
+      }
+
+      buffer.setRange(0, remaining, oldBuffer, _bufferOffset);
+
+      _bufferOffset = 0;
+      final readBytes = await fileIo.readInto(file, buffer, remaining);
+      _bufferSize = remaining + readBytes;
+      _fileOffset += readBytes;
+
+      return _bufferSize;
     }
-
-    final oldBuffer = buffer;
-    if (buffer.length < bytes) {
-      buffer = Uint8List(bytes);
-    }
-
-    buffer.setRange(0, remaining, oldBuffer, _bufferOffset);
-    _bufferOffset = 0;
-
-    final read = fileIo.readInto(file, buffer, remaining);
-    if (read is Future) return _finishLoad(read, remaining);
-    return _recordRead(read, remaining);
-  }
-
-  Future<int> _finishLoad(FutureOr<int> read, int remaining) async =>
-      _recordRead(await read, remaining);
-
-  int _recordRead(int readBytes, int remaining) {
-    _bufferSize = remaining + readBytes;
-    _fileOffset += readBytes;
-    return _bufferSize;
   }
 }

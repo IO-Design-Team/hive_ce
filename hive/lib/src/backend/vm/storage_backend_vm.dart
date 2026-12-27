@@ -263,16 +263,13 @@ class StorageBackendVm extends StorageBackend {
             if (skip > 0 && reader.remainingInBuffer >= skip) {
               reader.skip(skip);
             } else {
-              final seek = reader.seekTo(frame.offset);
-              if (seek != null) await seek;
+              await reader.seekTo(frame.offset);
             }
           }
 
           final length = frame.requireLength;
           if (reader.remainingInBuffer < length) {
-            final loaded = reader.loadBytes(length);
-            final available = loaded is Future ? await loaded : loaded;
-            if (available < length) {
+            if (await reader.loadBytes(length) < length) {
               throw HiveError('Could not compact box: Unexpected EOF.');
             }
           }

@@ -2,7 +2,6 @@
 library;
 
 import 'package:hive_ce/src/io/buffered_file_reader.dart';
-import 'package:hive_ce/src/io/file_io.dart';
 import 'package:test/test.dart';
 
 import '../common.dart';
@@ -138,35 +137,6 @@ void main() {
 
         await reader.file.close();
       });
-    });
-
-    test('BufferedFileReader with FileIo.sync loads and seeks synchronously',
-        () async {
-      addTearDown(() => fileIo = FileIo.async);
-      fileIo = FileIo.sync;
-      final file = await getTempFile(List.generate(20, (i) => i));
-      final raf = file.openSync();
-      final reader = BufferedFileReader(raf, 4);
-
-      final loaded1 = reader.loadBytes(4);
-      expect(loaded1, isA<int>());
-      expect(loaded1, 4);
-      expect(reader.viewBytes(2), [0, 1]);
-
-      // Grows buffer and preserves unused bytes synchronously
-      final loaded2 = reader.loadBytes(6);
-      expect(loaded2, isA<int>());
-      expect(loaded2, 6);
-      expect(reader.viewBytes(6), [2, 3, 4, 5, 6, 7]);
-
-      // Seek returns null synchronously and resets buffer
-      expect(reader.seekTo(15), isNull);
-      expect(reader.offset, 15);
-      expect(reader.remainingInBuffer, 0);
-      expect(reader.loadBytes(5), 5);
-      expect(reader.viewBytes(5), [15, 16, 17, 18, 19]);
-
-      raf.closeSync();
     });
   });
 }
