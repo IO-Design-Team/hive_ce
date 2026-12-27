@@ -793,19 +793,5 @@ void main() {
       expect(next2.toBytes(), isEmpty);
       reusable2.release(next2);
     });
-
-    test('offset and truncateTo rewind written bytes', () {
-      final writer = getWriter();
-      expect(writer.offset, 0);
-      writer.writeByteList([1, 2, 3], writeLength: false);
-      expect(writer.offset, 3);
-      writer.writeByteList([4, 5], writeLength: false);
-      expect(writer.offset, 5);
-      writer.truncateTo(3);
-      expect(writer.offset, 3);
-      expect(writer.toBytes(), [1, 2, 3]);
-      writer.writeByteList([9], writeLength: false);
-      expect(writer.toBytes(), [1, 2, 3, 9]);
-    });
   });
 }

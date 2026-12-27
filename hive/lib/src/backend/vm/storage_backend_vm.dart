@@ -67,7 +67,6 @@ class StorageBackendVm extends StorageBackend {
   var _compactionScheduled = false;
 
   ReusableBinaryWriter? _writer;
-  var _activeWriteTasks = 0;
   List<_PendingWrite>? _pendingWrites;
 
   /// Not part of public API
@@ -217,63 +216,14 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> writeFrames(List<Frame> frames, {bool verbatim = false}) {
-    if (_activeWriteTasks > 0) {
-      final entry = _PendingWrite(frames, verbatim: verbatim);
-      final pending = _pendingWrites;
-      if (pending != null) {
-        pending.add(entry);
-      } else {
-        final batch = [entry];
-        _pendingWrites = batch;
-        _activeWriteTasks++;
-        unawaited(_sync.syncWrite(() => _flushWriteBatch(batch)));
-      }
-      return entry.completer.future;
+    final entry = _PendingWrite(frames, verbatim: verbatim);
+    final batch = _pendingWrites ??= [];
+    batch.add(entry);
+    if (batch.length == 1) {
+      // syncWrite waits for the lock, so other calls can join this batch.
+      unawaited(_sync.syncWrite(() => _flushWriteBatch(batch)));
     }
-
-    _activeWriteTasks++;
-    return _sync.syncWrite(() async {
-      final writerPool = _writer ??= ReusableBinaryWriter(registry);
-      final writer = writerPool.acquire();
-      try {
-        _serializeFrames(writer, frames, verbatim: verbatim);
-
-        try {
-          final write = fileIo.writeFrom(writeRaf, writer.toBytes());
-          if (write is Future) await write;
-        } catch (e) {
-          await writeRaf.setPosition(writeOffset);
-          rethrow;
-        }
-
-        _updateOffsets(frames);
-      } finally {
-        writerPool.release(writer);
-        _activeWriteTasks--;
-      }
-    });
-  }
-
-  void _serializeFrames(
-    BinaryWriterImpl writer,
-    List<Frame> frames, {
-    required bool verbatim,
-  }) {
-    for (final frame in frames) {
-      frame.length = writer.writeFrame(
-        frame,
-        cipher: _cipher,
-        keyCrc: _keyCrc,
-        verbatim: verbatim,
-      );
-    }
-  }
-
-  void _updateOffsets(List<Frame> frames) {
-    for (final frame in frames) {
-      frame.offset = writeOffset;
-      writeOffset += frame.requireLength;
-    }
+    return entry.completer.future;
   }
 
   Future<void> _flushWriteBatch(List<_PendingWrite> batch) async {
@@ -293,7 +243,14 @@ class StorageBackendVm extends StorageBackend {
           final entry = batch[end++];
           final startOffset = writer.offset;
           try {
-            _serializeFrames(writer, entry.frames, verbatim: entry.verbatim);
+            for (final frame in entry.frames) {
+              frame.length = writer.writeFrame(
+                frame,
+                cipher: _cipher,
+                keyCrc: _keyCrc,
+                verbatim: entry.verbatim,
+              );
+            }
           } catch (e, st) {
             writer.truncateTo(startOffset);
             entry.error = AsyncError(e, st);
@@ -322,14 +279,16 @@ class StorageBackendVm extends StorageBackend {
           if (error != null) {
             entry.completer.completeError(error.error, error.stackTrace);
           } else {
-            _updateOffsets(entry.frames);
+            for (final frame in entry.frames) {
+              frame.offset = writeOffset;
+              writeOffset += frame.requireLength;
+            }
             entry.completer.complete();
           }
         }
       }
     } finally {
       writerPool.release(writer);
-      _activeWriteTasks--;
     }
   }
 
