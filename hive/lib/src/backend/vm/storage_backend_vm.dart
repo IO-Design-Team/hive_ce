@@ -27,6 +27,8 @@ extension on Frame {
 
 /// Storage backend for the Dart VM
 class StorageBackendVm extends StorageBackend {
+  static const _writeBatchThreshold = 64 * 1024;
+
   final File _file;
   final File _lockFile;
   final bool _crashRecovery;
@@ -65,6 +67,7 @@ class StorageBackendVm extends StorageBackend {
   var _compactionScheduled = false;
 
   ReusableBinaryWriter? _writer;
+  List<_PendingWrite>? _pendingWrites;
 
   /// Not part of public API
   StorageBackendVm(
@@ -213,41 +216,87 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> writeFrames(List<Frame> frames, {bool verbatim = false}) {
-    return _sync.syncWrite(() async {
-      final writerPool = _writer ??= ReusableBinaryWriter(registry);
-      final writer = writerPool.acquire();
-      try {
-        for (final frame in frames) {
-          frame.length = writer.writeFrame(
-            frame,
-            cipher: _cipher,
-            keyCrc: _keyCrc,
-            verbatim: verbatim,
-          );
+    final entry = _PendingWrite(frames, verbatim: verbatim);
+    final batch = _pendingWrites ??= [];
+    batch.add(entry);
+    if (batch.length == 1) {
+      // syncWrite waits for the lock, so other calls can join this batch.
+      unawaited(_sync.syncWrite(() => _flushWriteBatch(batch)));
+    }
+    return entry.completer.future;
+  }
+
+  Future<void> _flushWriteBatch(List<_PendingWrite> batch) async {
+    if (identical(_pendingWrites, batch)) {
+      _pendingWrites = null;
+    }
+
+    final writerPool = _writer ??= ReusableBinaryWriter(registry);
+    final writer = writerPool.acquire();
+    try {
+      var start = 0;
+      while (start < batch.length) {
+        writer.truncateTo(0);
+        var end = start;
+        // Only split between requests so a putAll stays together.
+        while (end < batch.length && writer.offset < _writeBatchThreshold) {
+          final entry = batch[end++];
+          final startOffset = writer.offset;
+          try {
+            for (final frame in entry.frames) {
+              frame.length = writer.writeFrame(
+                frame,
+                cipher: _cipher,
+                keyCrc: _keyCrc,
+                verbatim: entry.verbatim,
+              );
+            }
+          } catch (e, st) {
+            writer.truncateTo(startOffset);
+            entry.error = AsyncError(e, st);
+          }
         }
 
-        try {
-          final write = fileIo.writeFrom(writeRaf, writer.toBytes());
-          if (write is Future) await write;
-        } catch (e) {
-          await writeRaf.setPosition(writeOffset);
-          rethrow;
+        AsyncError? writeError;
+        if (writer.offset > 0) {
+          try {
+            final write = fileIo.writeFrom(writeRaf, writer.toBytes());
+            if (write is Future) await write;
+          } catch (e, st) {
+            writeError = AsyncError(e, st);
+            // Fail all remaining requests without appending after a failed write.
+            end = batch.length;
+            try {
+              await writeRaf.setPosition(writeOffset);
+            } catch (_) {}
+          }
         }
 
-        for (final frame in frames) {
-          frame.offset = writeOffset;
-          writeOffset += frame.requireLength;
+        // Keystore commits or cancels the oldest pending transaction first.
+        while (start < end) {
+          final entry = batch[start++];
+          final error = entry.error ?? writeError;
+          if (error != null) {
+            entry.completer.completeError(error.error, error.stackTrace);
+          } else {
+            for (final frame in entry.frames) {
+              frame.offset = writeOffset;
+              writeOffset += frame.requireLength;
+            }
+            entry.completer.complete();
+          }
         }
-      } finally {
-        writerPool.release(writer);
       }
-    });
+    } finally {
+      writerPool.release(writer);
+    }
   }
 
   @override
   Future<void> compact(Iterable<Frame> frames) {
     if (_compactionScheduled) return Future.value();
     _compactionScheduled = true;
+    _pendingWrites = null;
 
     return _sync.syncReadWrite(() async {
       _readOffset = -1;
@@ -315,6 +364,7 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> clear() {
+    _pendingWrites = null;
     return _sync.syncReadWrite(() async {
       await fileIo.truncate(writeRaf, 0);
       await fileIo.setPosition(writeRaf, 0);
@@ -336,11 +386,13 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> close() {
+    _pendingWrites = null;
     return _sync.syncReadWrite(_closeInternal);
   }
 
   @override
   Future<void> deleteFromDisk() {
+    _pendingWrites = null;
     return _sync.syncReadWrite(() async {
       await _closeInternal();
       await fileIo.delete(_file);
@@ -349,8 +401,18 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> flush() {
+    _pendingWrites = null;
     return _sync.syncWrite(() async {
       await fileIo.flush(writeRaf);
     });
   }
+}
+
+final class _PendingWrite {
+  final List<Frame> frames;
+  final bool verbatim;
+  final completer = Completer<void>();
+  AsyncError? error;
+
+  _PendingWrite(this.frames, {required this.verbatim});
 }

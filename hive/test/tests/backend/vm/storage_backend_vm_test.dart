@@ -388,6 +388,82 @@ void main() {
         expect(written, [getFrameBytes(first), getFrameBytes(second)]);
         expect(buffers.last, buffers.first);
       });
+
+      test('coalesces writes and reports serialization errors in order',
+          () async {
+        final file = MockRandomAccessFile();
+        when(() => file.writeFrom(any())).thenAnswer((_) async => file);
+        final backend = _getBackend(writeRaf: file)
+          ..registry = TypeRegistryImpl();
+        final first = Frame('k1', 'one');
+        final last = Frame('k3', 'three');
+        final completed = <String>[];
+
+        await Future.wait([
+          backend
+              .writeFrames([first]).whenComplete(() => completed.add('first')),
+          expectLater(
+            backend.writeFrames([Frame('bad', Object())]).whenComplete(
+              () => completed.add('bad'),
+            ),
+            throwsA(isA<HiveError>()),
+          ),
+          backend.writeFrames([last]).whenComplete(() => completed.add('last')),
+        ]);
+
+        expect(completed, ['first', 'bad', 'last']);
+        final bytes = getFrameBytes([first, last]);
+        verify(() => file.writeFrom(bytes)).called(1);
+        verifyNoMoreInteractions(file);
+        expect(first.offset, 0);
+        expect(last.offset, first.length);
+        expect(backend.writeOffset, bytes.length);
+      });
+
+      test('a disk error fails only the remaining writes', () async {
+        final file = MockRandomAccessFile();
+        when(() => file.setPosition(any())).thenAnswer((_) async => file);
+        var calls = 0;
+        when(() => file.writeFrom(any())).thenAnswer((_) async {
+          if (calls++ == 0) return file;
+          throw const FileSystemException('disk full');
+        });
+
+        final backend = _getBackend(writeRaf: file)
+          ..registry = TypeRegistryImpl();
+        final first = Frame('k1', Uint8List(64 * 1024));
+        final second = Frame('k2', Uint8List(64 * 1024));
+        final diskError = throwsA(isA<FileSystemException>());
+        await Future.wait([
+          backend.writeFrames([first]),
+          expectLater(backend.writeFrames([second]), diskError),
+          expectLater(backend.writeFrames([Frame('k3', 'three')]), diskError),
+        ]);
+
+        expect(calls, 2);
+        expect(backend.writeOffset, first.length);
+        verify(() => file.setPosition(backend.writeOffset)).called(1);
+      });
+
+      test('keeps flush between queued writes', () async {
+        final file = MockRandomAccessFile();
+        when(() => file.writeFrom(any())).thenAnswer((_) async => file);
+        when(file.flush).thenAnswer((_) async => file);
+        final backend = _getBackend(writeRaf: file)
+          ..registry = TypeRegistryImpl();
+
+        await Future.wait([
+          backend.writeFrames([Frame('k1', 'one')]),
+          backend.flush(),
+          backend.writeFrames([Frame('k2', 'two')]),
+        ]);
+
+        verifyInOrder([
+          () => file.writeFrom(any()),
+          file.flush,
+          () => file.writeFrom(any()),
+        ]);
+      });
     });
 
     /*group('.compact()', () {

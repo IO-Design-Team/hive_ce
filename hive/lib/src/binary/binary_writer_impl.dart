@@ -478,6 +478,18 @@ class BinaryWriterImpl extends BinaryWriter {
     }
   }
 
+  /// Current write offset in bytes.
+  ///
+  /// Not part of public API
+  int get offset => _offset;
+
+  /// Rewinds the write offset to [offset].
+  ///
+  /// Not part of public API
+  void truncateTo(int offset) {
+    _offset = offset;
+  }
+
   /// Not part of public API
   Uint8List toBytes() {
     return Uint8List.view(_buffer.buffer, 0, _offset);
