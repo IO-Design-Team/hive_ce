@@ -362,6 +362,32 @@ void main() {
         verify(() => writeRaf.setPosition(123));
         expect(backend.writeOffset, 123);
       });
+
+      test('reuses the writer buffer after a serialization error', () async {
+        final buffers = <ByteBuffer>[];
+        final written = <Uint8List>[];
+        final writeRaf = MockRandomAccessFile();
+        when(() => writeRaf.writeFrom(any())).thenAnswer((i) async {
+          final bytes = i.positionalArguments.first as Uint8List;
+          buffers.add(bytes.buffer);
+          written.add(Uint8List.fromList(bytes));
+          return writeRaf;
+        });
+
+        final backend = _getBackend(writeRaf: writeRaf)
+          ..registry = TypeRegistryImpl();
+        final first = [Frame('k1', 'first')];
+        final second = [Frame('k2', 'second')];
+        await backend.writeFrames(first);
+        await expectLater(
+          backend.writeFrames([Frame('bad', Object())]),
+          throwsA(isA<HiveError>()),
+        );
+        await backend.writeFrames(second);
+
+        expect(written, [getFrameBytes(first), getFrameBytes(second)]);
+        expect(buffers.last, buffers.first);
+      });
     });
 
     /*group('.compact()', () {

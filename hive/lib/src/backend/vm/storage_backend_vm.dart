@@ -64,6 +64,8 @@ class StorageBackendVm extends StorageBackend {
 
   var _compactionScheduled = false;
 
+  ReusableBinaryWriter? _writer;
+
   /// Not part of public API
   StorageBackendVm(
     this._file,
@@ -212,28 +214,32 @@ class StorageBackendVm extends StorageBackend {
   @override
   Future<void> writeFrames(List<Frame> frames, {bool verbatim = false}) {
     return _sync.syncWrite(() async {
-      final writer = BinaryWriterImpl(registry);
-
-      for (final frame in frames) {
-        frame.length = writer.writeFrame(
-          frame,
-          cipher: _cipher,
-          keyCrc: _keyCrc,
-          verbatim: verbatim,
-        );
-      }
-
+      final writerPool = _writer ??= ReusableBinaryWriter(registry);
+      final writer = writerPool.acquire();
       try {
-        final write = fileIo.writeFrom(writeRaf, writer.toBytes());
-        if (write is Future) await write;
-      } catch (e) {
-        await writeRaf.setPosition(writeOffset);
-        rethrow;
-      }
+        for (final frame in frames) {
+          frame.length = writer.writeFrame(
+            frame,
+            cipher: _cipher,
+            keyCrc: _keyCrc,
+            verbatim: verbatim,
+          );
+        }
 
-      for (final frame in frames) {
-        frame.offset = writeOffset;
-        writeOffset += frame.requireLength;
+        try {
+          final write = fileIo.writeFrom(writeRaf, writer.toBytes());
+          if (write is Future) await write;
+        } catch (e) {
+          await writeRaf.setPosition(writeOffset);
+          rethrow;
+        }
+
+        for (final frame in frames) {
+          frame.offset = writeOffset;
+          writeOffset += frame.requireLength;
+        }
+      } finally {
+        writerPool.release(writer);
       }
     });
   }
@@ -317,6 +323,7 @@ class StorageBackendVm extends StorageBackend {
   }
 
   Future _closeInternal() async {
+    _writer?.clear();
     await fileIo.close(readRaf);
     await fileIo.close(writeRaf);
 
