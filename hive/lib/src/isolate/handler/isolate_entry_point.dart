@@ -1,6 +1,7 @@
 import 'dart:isolate';
 
 import 'package:hive_ce/src/crypto/crc32.dart';
+import 'package:hive_ce/src/io/file_io.dart';
 import 'package:hive_ce/src/isolate/handler/isolated_box_handler.dart';
 import 'package:hive_ce/src/isolate/handler/isolated_hive_handler.dart';
 import 'package:isolate_channel/isolate_channel.dart';
@@ -17,6 +18,7 @@ IsolateEntryPoint createIsolateEntryPoint() {
 
 /// The entry point for the Hive isolate
 void isolateEntryPoint(SendPort? send) {
+  fileIo = FileIo.sync;
   final connection = setupIsolate(send);
 
   final hiveChannel = IsolateMethodChannel('hive', connection);

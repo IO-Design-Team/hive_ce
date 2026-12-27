@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'dart:typed_data';
 
+import 'package:hive_ce/src/io/file_io.dart';
 import 'package:meta/meta.dart';
 
 /// Not part of public API
@@ -41,9 +43,20 @@ class BufferedFileReader {
   }
 
   /// Not part of public API
-  Future<void> seekTo(int offset) async {
+  Future<void>? seekTo(int offset) {
     assert(offset >= 0);
-    await file.setPosition(offset);
+    final seek = fileIo.setPosition(file, offset);
+    if (seek is Future) return _finishSeek(seek, offset);
+    _resetBuffer(offset);
+    return null;
+  }
+
+  Future<void> _finishSeek(FutureOr<RandomAccessFile> seek, int offset) async {
+    await seek;
+    _resetBuffer(offset);
+  }
+
+  void _resetBuffer(int offset) {
     _bufferOffset = 0;
     _bufferSize = 0;
     _fileOffset = offset;
@@ -68,25 +81,32 @@ class BufferedFileReader {
   }
 
   /// Not part of public API
-  Future<int> loadBytes(int bytes) async {
+  FutureOr<int> loadBytes(int bytes) {
     assert(bytes > 0);
     final remaining = remainingInBuffer;
     if (remaining >= bytes) {
       return remaining;
-    } else {
-      final oldBuffer = buffer;
-      if (buffer.length < bytes) {
-        buffer = Uint8List(bytes);
-      }
-
-      buffer.setRange(0, remaining, oldBuffer, _bufferOffset);
-
-      _bufferOffset = 0;
-      final readBytes = await file.readInto(buffer, remaining);
-      _bufferSize = remaining + readBytes;
-      _fileOffset += readBytes;
-
-      return _bufferSize;
     }
+
+    final oldBuffer = buffer;
+    if (buffer.length < bytes) {
+      buffer = Uint8List(bytes);
+    }
+
+    buffer.setRange(0, remaining, oldBuffer, _bufferOffset);
+    _bufferOffset = 0;
+
+    final read = fileIo.readInto(file, buffer, remaining);
+    if (read is Future) return _finishLoad(read, remaining);
+    return _recordRead(read, remaining);
+  }
+
+  Future<int> _finishLoad(FutureOr<int> read, int remaining) async =>
+      _recordRead(await read, remaining);
+
+  int _recordRead(int readBytes, int remaining) {
+    _bufferSize = remaining + readBytes;
+    _fileOffset += readBytes;
+    return _bufferSize;
   }
 }

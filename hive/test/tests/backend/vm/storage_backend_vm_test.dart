@@ -9,9 +9,12 @@ import 'package:hive_ce/src/backend/vm/read_write_sync.dart';
 import 'package:hive_ce/src/backend/vm/storage_backend_vm.dart';
 import 'package:hive_ce/src/binary/binary_writer_impl.dart';
 import 'package:hive_ce/src/binary/frame.dart';
+import 'package:hive_ce/src/box/keystore.dart';
+import 'package:hive_ce/src/io/file_io.dart';
 import 'package:hive_ce/src/io/frame_io_helper.dart';
 import 'package:hive_ce/src/registry/type_registry_impl.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:path/path.dart' as path;
 import 'package:test/test.dart';
 
 import '../../common.dart';
@@ -547,6 +550,52 @@ void main() {
         lockFile.delete,
         file.delete,
       ]);
+    });
+
+    test('isolated sync lifecycle (open, initialize, compact, clear, delete)',
+        () async {
+      addTearDown(() => fileIo = FileIo.async);
+      fileIo = FileIo.sync;
+      final dir = await getTempDir();
+      final file = File(path.join(dir.path, 'iso.hive'))..createSync();
+      final lockFile = File(path.join(dir.path, 'iso.lock'));
+
+      Future<(StorageBackendVm, Keystore)> open({bool lazy = false}) async {
+        final backend = StorageBackendVm(file, lockFile, true, null, null);
+        await backend.open();
+        final keystore = Keystore.debug();
+        await backend.initialize(
+          TypeRegistryImpl.nullImpl,
+          keystore,
+          lazy,
+          isolated: true,
+        );
+        return (backend, keystore);
+      }
+
+      final (backend, store) = await open();
+      final live = Frame('k2', 'v2');
+      final frames = [Frame('k1', 'v1'), live, Frame.deleted('k1')];
+      await backend.writeFrames(frames);
+      for (final frame in frames) {
+        store.insert(frame);
+      }
+      await backend.flush();
+      await backend.compact(store.frames);
+      expect(await backend.readValue(live), 'v2');
+      await backend.close();
+
+      final (lazyBackend, lazyStore) = await open(lazy: true);
+      expect(lazyStore.getKeys(), ['k2']);
+      await lazyBackend.close();
+
+      final (reopened, reopenedStore) = await open();
+      final k2 = reopenedStore.get('k2') ?? fail('Missing k2 after reopen');
+      expect(await reopened.readValue(k2), 'v2');
+      await reopened.clear();
+      expect(reopened.writeOffset, 0);
+      await reopened.deleteFromDisk();
+      expect(file.existsSync(), isFalse);
     });
   });
 }

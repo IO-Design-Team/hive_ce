@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:hive_ce/src/binary/binary_reader_impl.dart';
 import 'package:hive_ce/src/binary/frame_helper.dart';
 import 'package:hive_ce/src/box/keystore.dart';
 import 'package:hive_ce/src/io/buffered_file_reader.dart';
+import 'package:hive_ce/src/io/file_io.dart';
 import 'package:hive_ce/src/registry/type_registry_impl.dart';
 import 'package:meta/meta.dart';
 
@@ -13,15 +15,11 @@ import 'package:meta/meta.dart';
 class FrameIoHelper extends FrameHelper {
   /// Not part of public API
   @visibleForTesting
-  Future<RandomAccessFile> openFile(String path) {
-    return File(path).open();
-  }
+  FutureOr<RandomAccessFile> openFile(String path) => fileIo.open(File(path));
 
   /// Not part of public API
   @visibleForTesting
-  Future<List<int>> readFile(String path) {
-    return File(path).readAsBytes();
-  }
+  FutureOr<Uint8List> readFile(String path) => fileIo.readAsBytes(File(path));
 
   /// Not part of public API
   Future<int> keysFromFile(
@@ -32,12 +30,12 @@ class FrameIoHelper extends FrameHelper {
   ) async {
     final raf = await openFile(path);
     try {
-      final fileReader = await raf.length() > _bigBoxChunkSize
+      final fileReader = await fileIo.length(raf) > _bigBoxChunkSize
           ? BufferedFileReader(raf, _bigBoxChunkSize)
           : BufferedFileReader(raf);
       return await _KeyReader(fileReader).readKeys(keystore, cipher, keyCrc);
     } finally {
-      await raf.close();
+      await fileIo.close(raf);
     }
   }
 
@@ -54,7 +52,7 @@ class FrameIoHelper extends FrameHelper {
   }) async {
     final bytes = await readFile(path);
     return framesFromBytes(
-      bytes as Uint8List,
+      bytes,
       keystore,
       registry,
       cipher,

@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:hive_ce/src/io/file_io.dart';
+
 /// Not part of public API
 class BufferedFileWriter {
   static const _defaultMaxBufferSize = 64000;
@@ -26,7 +28,7 @@ class BufferedFileWriter {
     }
 
     if (length >= _buffer.length) {
-      return _file.writeFrom(bytes);
+      return _writeFrom(bytes);
     }
 
     _buffer.setRange(_offset, _offset + length, bytes);
@@ -45,6 +47,11 @@ class BufferedFileWriter {
     if (_offset == 0) return null;
     final length = _offset;
     _offset = 0;
-    return _file.writeFrom(Uint8List.sublistView(_buffer, 0, length));
+    return _writeFrom(Uint8List.sublistView(_buffer, 0, length));
+  }
+
+  Future<void>? _writeFrom(List<int> bytes) {
+    final write = fileIo.writeFrom(_file, bytes);
+    return write is Future<RandomAccessFile> ? write : null;
   }
 }
