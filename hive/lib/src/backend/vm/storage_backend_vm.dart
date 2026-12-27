@@ -125,11 +125,14 @@ class StorageBackendVm extends StorageBackend {
       }
     }
 
-    final raf = await fileIo.open(_lockFile, mode: FileMode.write);
+    final raf = await fileIo.open(_lockFile, mode: FileMode.append);
     try {
-      raf.writeStringSync(jsonEncode(LockProps(isolated: isolated)));
-      raf.flushSync();
       await raf.lock();
+      raf
+        ..truncateSync(0)
+        ..setPositionSync(0)
+        ..writeStringSync(jsonEncode(LockProps(isolated: isolated)))
+        ..flushSync();
     } catch (_) {
       await raf.close();
       rethrow;

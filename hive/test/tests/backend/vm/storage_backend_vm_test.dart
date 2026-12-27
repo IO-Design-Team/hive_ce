@@ -121,7 +121,7 @@ void main() {
     group('.initialize()', () {
       File getLockFile() {
         final lockMockFile = MockFile();
-        when(() => lockMockFile.open(mode: FileMode.write))
+        when(() => lockMockFile.open(mode: FileMode.append))
             .thenAnswer((i) => Future.value(MockRandomAccessFile()));
         return lockMockFile;
       }
@@ -152,7 +152,7 @@ void main() {
         test('opens lock file and acquires lock', () async {
           final lockFile = MockFile();
           final lockRaf = MockRandomAccessFile();
-          when(() => lockFile.open(mode: FileMode.write))
+          when(() => lockFile.open(mode: FileMode.append))
               .thenAnswer((i) => Future.value(lockRaf));
           when(lockRaf.lock).thenAnswer((i) => Future.value(lockRaf));
 
@@ -167,7 +167,41 @@ void main() {
             MockKeystore(),
             lazy,
           );
-          verify(lockRaf.lock);
+          verifyInOrder([
+            lockRaf.lock,
+            () => lockRaf.truncateSync(0),
+            () => lockRaf.setPositionSync(0),
+            () => lockRaf.writeStringSync(any()),
+            lockRaf.flushSync,
+          ]);
+        });
+
+        test('closes lockRaf if lock fails', () async {
+          final lockFile = MockFile();
+          final lockRaf = MockRandomAccessFile();
+          when(() => lockFile.open(mode: FileMode.append))
+              .thenAnswer((i) => Future.value(lockRaf));
+          when(lockRaf.lock)
+              .thenThrow(const FileSystemException('lock failed'));
+          returnFutureVoid(when(lockRaf.close));
+
+          final backend = _getBackend(
+            lockFile: lockFile,
+            ioHelper: getFrameIoHelper(-1),
+          );
+          when(() => backend.path).thenReturn('nullPath');
+
+          await expectLater(
+            () => backend.initialize(
+              TypeRegistryImpl.nullImpl,
+              MockKeystore(),
+              lazy,
+            ),
+            throwsA(isA<FileSystemException>()),
+          );
+          verify(lockRaf.close).called(1);
+          verifyNever(() => lockRaf.truncateSync(any()));
+          verifyNever(() => lockRaf.writeStringSync(any()));
         });
 
         test('recoveryOffset with crash recovery', () async {
@@ -182,7 +216,7 @@ void main() {
             writeRaf: writeRaf,
           );
           when(() => backend.path).thenReturn('nullPath');
-          when(() => lockFile.open(mode: FileMode.write))
+          when(() => lockFile.open(mode: FileMode.append))
               .thenAnswer((i) => Future.value(lockRaf));
           when(lockRaf.lock).thenAnswer((i) => Future.value(lockRaf));
           when(() => writeRaf.truncate(20))
@@ -209,7 +243,7 @@ void main() {
             crashRecovery: false,
           );
           when(() => backend.path).thenReturn('nullPath');
-          when(() => lockFile.open(mode: FileMode.write))
+          when(() => lockFile.open(mode: FileMode.append))
               .thenAnswer((i) => Future.value(lockRaf));
           when(lockRaf.lock).thenAnswer((i) => Future.value(lockRaf));
 
