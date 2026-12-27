@@ -27,21 +27,17 @@ class RawObjectWriter extends BinaryWriterImpl {
           'Did you forget to register an adapter?');
     }
 
-    final nested = RawObjectWriter(typeRegistry);
-    resolved.adapter.write(nested, value);
-    final bytes = nested.toBytes();
-
     final typeId = resolved.typeId;
     final isEnum = value is Enum;
     final isInternal = TypeRegistryImpl.isInternalTypeId(typeId);
 
     if (withTypeId) writeTypeId(typeId);
 
-    if (!isInternal) {
+    if (isInternal) {
+      resolved.adapter.write(this, value);
+    } else {
       writeByte(isEnum ? 1 : 0);
-      writeInt32(bytes.length);
+      writeLengthPrefixedBytes(() => resolved.adapter.write(this, value));
     }
-
-    writeBytes(bytes);
   }
 }

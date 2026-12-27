@@ -329,19 +329,29 @@ class BinaryWriterImpl extends BinaryWriter {
     return length;
   }
 
+  /// Writes bytes produced by [action] prefixed with their uint32 byte length.
+  ///
+  /// Not part of public API
+  @protected
+  void writeLengthPrefixedBytes(void Function() action) {
+    final startOffset = _offset;
+    _reserveBytes(4);
+    _offset += 4;
+    action();
+    _buffer.writeUint32(startOffset, _offset - startOffset - 4);
+  }
+
   /// Writes [value] prefixed with its uint32 byte length.
   ///
   /// Not part of public API
   void writeLengthPrefixed(dynamic value, {HiveCipher? cipher}) {
-    final startOffset = _offset;
-    _reserveBytes(4);
-    _offset += 4;
-    if (cipher != null) {
-      writeEncrypted(value, cipher);
-    } else {
-      write(value);
-    }
-    _buffer.writeUint32(startOffset, _offset - startOffset - 4);
+    writeLengthPrefixedBytes(() {
+      if (cipher != null) {
+        writeEncrypted(value, cipher);
+      } else {
+        write(value);
+      }
+    });
   }
 
   @override

@@ -131,6 +131,50 @@ void main() {
       final raw = br.read() as String;
       expect(raw, '$hour:$minute');
     });
+
+    test('nested external RawObject round-trips cleanly', () {
+      final typeRegistry = TypeRegistryImpl()
+        ..registerAdapter(TestAdapter())
+        ..registerAdapter(NestedTestAdapter());
+      final types = {
+        'TestObject': HiveSchemaType(
+          typeId: 100,
+          nextIndex: 2,
+          fields: {
+            'field1': HiveSchemaField(index: 0),
+            'field2': HiveSchemaField(index: 1),
+          },
+        ),
+        'NestedTestObject': HiveSchemaType(
+          typeId: 101,
+          nextIndex: 2,
+          fields: {
+            'label': HiveSchemaField(index: 0),
+            'child': HiveSchemaField(index: 1),
+          },
+        ),
+      };
+
+      final bw = RawObjectWriter(typeRegistry);
+      bw.write(const NestedTestObject('outer', TestObject('inner', 42)));
+      bw.write('trailing');
+
+      final br = RawObjectReader(types, bw.toBytes());
+      final raw = br.read() as RawObject;
+      expect(raw.name, 'NestedTestObject');
+      expect(raw.fields[0].name, 'label');
+      expect(raw.fields[0].value, 'outer');
+      expect(raw.fields[1].name, 'child');
+
+      final child = raw.fields[1].value as RawObject;
+      expect(child.name, 'TestObject');
+      expect(child.fields[0].name, 'field1');
+      expect(child.fields[0].value, 'inner');
+      expect(child.fields[1].name, 'field2');
+      expect(child.fields[1].value, 42);
+
+      expect(br.read(), 'trailing');
+    });
   });
 }
 
@@ -186,5 +230,31 @@ class TestEnumAdapter extends TypeAdapter<TestEnum> {
   @override
   void write(BinaryWriter writer, TestEnum obj) {
     writer.writeByte(obj.index);
+  }
+}
+
+@immutable
+class NestedTestObject {
+  final String label;
+  final TestObject child;
+
+  const NestedTestObject(this.label, this.child);
+}
+
+class NestedTestAdapter extends TypeAdapter<NestedTestObject> {
+  @override
+  final typeId = 101;
+
+  @override
+  NestedTestObject read(BinaryReader reader) => throw UnimplementedError();
+
+  @override
+  void write(BinaryWriter writer, NestedTestObject obj) {
+    writer
+      ..writeByte(2)
+      ..writeByte(0)
+      ..write(obj.label)
+      ..writeByte(1)
+      ..write(obj.child);
   }
 }
