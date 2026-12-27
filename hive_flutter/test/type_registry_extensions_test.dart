@@ -10,15 +10,7 @@ import 'package:test/test.dart';
 
 final _documentsPath = p.absolute('documents');
 
-class _RecordingWidgetsFlutterBinding extends WidgetsFlutterBinding {
-  final observers = <WidgetsBindingObserver>[];
-
-  @override
-  void addObserver(WidgetsBindingObserver observer) {
-    observers.add(observer);
-    super.addObserver(observer);
-  }
-
+class _TestWidgetsFlutterBinding extends WidgetsFlutterBinding {
   void dispatchLifecycleState(AppLifecycleState state) =>
       handleAppLifecycleStateChanged(state);
 }
@@ -34,11 +26,11 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 }
 
 void main() {
-  late _RecordingWidgetsFlutterBinding binding;
+  late _TestWidgetsFlutterBinding binding;
   late _FakePathProviderPlatform pathProvider;
 
   setUpAll(() {
-    binding = _RecordingWidgetsFlutterBinding();
+    binding = _TestWidgetsFlutterBinding();
   });
 
   setUp(() {
@@ -72,55 +64,37 @@ void main() {
       expect(pathProvider.documentsPathCalls, 0);
     });
 
-    test(
-      'registers lifecycle observer only once across multiple calls',
-      () async {
-        await initPath(null);
-        await initPath(null);
-        await initPath(null);
+    test('flushes open boxes on hidden and detached without errors', () async {
+      await initPath(null);
 
-        expect(binding.observers, hasLength(1));
-      },
-    );
+      final tempDir = await Directory.systemTemp.createTemp(
+        'hive_flutter_flush_test_',
+      );
+      final box = await Hive.openBox<String>('flush_test', path: tempDir.path);
+      final flutterErrors = <FlutterErrorDetails>[];
+      final previousOnError = FlutterError.onError;
+      FlutterError.onError = flutterErrors.add;
 
-    test(
-      'flushes open boxes on paused, hidden, and detached without errors',
-      () async {
-        await initPath(null);
+      addTearDown(() async {
+        FlutterError.onError = previousOnError;
+        if (box.isOpen) await box.close();
+        if (tempDir.existsSync()) await tempDir.delete(recursive: true);
+      });
 
-        final tempDir = await Directory.systemTemp.createTemp(
-          'hive_flutter_flush_test_',
-        );
-        final box = await Hive.openBox<String>(
-          'flush_test',
-          path: tempDir.path,
-        );
-        final flutterErrors = <FlutterErrorDetails>[];
-        final previousOnError = FlutterError.onError;
-        FlutterError.onError = flutterErrors.add;
+      await box.put('key', 'value');
 
-        addTearDown(() async {
-          FlutterError.onError = previousOnError;
-          if (box.isOpen) await box.close();
-          if (tempDir.existsSync()) await tempDir.delete(recursive: true);
-        });
+      for (final state in const [
+        AppLifecycleState.hidden,
+        AppLifecycleState.detached,
+      ]) {
+        binding.dispatchLifecycleState(state);
+      }
 
-        await box.put('key', 'value');
+      // Allow unawaited flush futures to settle so any unhandled errors surface.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-        for (final state in const [
-          AppLifecycleState.paused,
-          AppLifecycleState.hidden,
-          AppLifecycleState.detached,
-        ]) {
-          binding.dispatchLifecycleState(state);
-        }
-
-        // Allow unawaited flush futures to settle so any unhandled errors surface.
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-
-        expect(flutterErrors, isEmpty);
-        expect(box.get('key'), 'value');
-      },
-    );
+      expect(flutterErrors, isEmpty);
+      expect(box.get('key'), 'value');
+    });
   });
 }

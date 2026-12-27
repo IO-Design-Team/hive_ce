@@ -9,24 +9,12 @@ import 'package:hive_ce_flutter/src/zlib/zlib.dart'
     if (dart.library.js_interop) 'package:hive_ce_flutter/src/zlib/stub/zlib.dart';
 
 class _FlushOnPause extends WidgetsBindingObserver {
-  static final _instance = _FlushOnPause._();
-  static var _registered = false;
-
-  _FlushOnPause._();
-
-  static void ensureRegistered() {
-    if (_registered) return;
-    WidgetsBinding.instance.addObserver(_instance);
-    _registered = true;
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden ||
+    if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
-      unawaited(Hive.flush().catchError((_) {}));
-      unawaited(IsolatedHive.flush().catchError((_) {}));
+      unawaited(Hive.flush());
+      unawaited(IsolatedHive.flush());
     }
   }
 }
@@ -43,7 +31,7 @@ extension TypeRegistryX on TypeRegistry {
   }) async {
     try {
       WidgetsFlutterBinding.ensureInitialized();
-      _FlushOnPause.ensureRegistered();
+      WidgetsBinding.instance.addObserver(_FlushOnPause());
     } catch (_) {
       // This will fail if the Flutter engine is not available
     }
