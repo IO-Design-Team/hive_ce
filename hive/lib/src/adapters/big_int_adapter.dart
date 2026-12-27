@@ -16,6 +16,11 @@ class BigIntAdapter extends TypeAdapter<BigInt> {
   @override
   void write(BinaryWriter writer, BigInt obj) {
     final intStr = obj.toString();
+    if (intStr.length > 0xFF) {
+      throw HiveError(
+        'BigInt value is too large to serialize (${intStr.length} characters, max 255).',
+      );
+    }
     writer.writeByte(intStr.length);
     writer.writeString(intStr, writeByteCount: false);
   }
