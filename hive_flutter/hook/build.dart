@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:native_toolchain_c/native_toolchain_c.dart';
@@ -21,9 +23,14 @@ Future<void> _buildZlib(
   OS targetOS,
 ) async {
   if (targetOS == OS.windows) {
-    // Fall back to Dart CRC32 when no C compiler is configured (e.g.
-    // `flutter test` on Windows without Visual Studio installed).
-    if (input.config.code.cCompiler == null) return;
+    if (input.config.code.cCompiler == null) {
+      stderr.writeln(
+        'Warning: hive_ce_flutter is using Dart CRC32 on $targetOS '
+        'because no C compiler is configured. Configure the target C '
+        'toolchain to enable native acceleration.',
+      );
+      return;
+    }
     await CBuilder.library(
       name: 'hive_ce_zlib',
       assetName: _zlibAssetName,
@@ -55,7 +62,7 @@ Future<void> _buildAes(
   BuildOutputBuilder output,
   OS targetOS,
 ) async {
-  if (targetOS == OS.iOS || targetOS == OS.macOS) {
+  if ({OS.iOS, OS.macOS}.contains(targetOS)) {
     output.assets.code.add(
       CodeAsset(
         package: input.packageName,
@@ -63,19 +70,19 @@ Future<void> _buildAes(
         linkMode: DynamicLoadingSystem(Uri.file('/usr/lib/libSystem.B.dylib')),
       ),
     );
-    return;
+  } else if ({OS.android, OS.linux, OS.windows}.contains(targetOS)) {
+    if (input.config.code.cCompiler == null) {
+      stderr.writeln(
+        'Warning: hive_ce_flutter is using Dart AES-256-CBC on $targetOS '
+        'because no C compiler is configured. Configure the target C '
+        'toolchain to enable native acceleration.',
+      );
+    } else {
+      await CBuilder.library(
+        name: 'hive_ce_aes',
+        assetName: _aesAssetName,
+        sources: ['src/aes/aes256_cbc.c'],
+      ).run(input: input, output: output);
+    }
   }
-
-  if (targetOS != OS.android &&
-      targetOS != OS.linux &&
-      targetOS != OS.windows) {
-    return;
-  }
-  if (input.config.code.cCompiler == null) return;
-
-  await CBuilder.library(
-    name: 'hive_ce_aes',
-    assetName: _aesAssetName,
-    sources: ['src/aes/aes256_cbc.c'],
-  ).run(input: input, output: output);
 }
