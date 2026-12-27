@@ -190,13 +190,16 @@ class StorageBackendJs extends StorageBackend {
     return decodeValue(value);
   }
 
-  Future<T> _serializeWrite<T>(Future<T> Function() action) {
+  Future<T> _serializeWrite<T>(Future<T> Function() action) async {
     final prev = _writeQueue;
     final completer = Completer<void>();
     _writeQueue = completer.future;
-    return prev
-        .then((_) => Future.sync(action))
-        .whenComplete(completer.complete);
+    await prev;
+    try {
+      return await action();
+    } finally {
+      completer.complete();
+    }
   }
 
   @override
@@ -233,13 +236,14 @@ class StorageBackendJs extends StorageBackend {
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
+    await _writeQueue;
     _db.close();
-    return Future.value();
   }
 
   @override
   Future<void> deleteFromDisk() async {
+    await _writeQueue;
     final indexDB = window.self.indexedDB;
     final dbName = _db.name;
     final storeCount = _db.objectStoreNames.length;
@@ -270,5 +274,5 @@ class StorageBackendJs extends StorageBackend {
   }
 
   @override
-  Future<void> flush() => Future.value();
+  Future<void> flush() => _writeQueue;
 }
