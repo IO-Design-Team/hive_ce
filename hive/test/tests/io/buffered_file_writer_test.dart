@@ -80,5 +80,28 @@ void main() {
         ],
       );
     });
+
+    test('returns null synchronously when buffered and a Future when flushing',
+        () async {
+      final file = MockRandomAccessFile();
+      when(() => file.writeFrom(any())).thenAnswer((_) => Future.value(file));
+      final writer = BufferedFileWriter(file, 10);
+
+      expect(writer.flush(), isNull);
+      expect(writer.write([]), isNull);
+      expect(writer.write([1, 2, 3]), isNull);
+      verifyZeroInteractions(file);
+
+      final flushFuture = writer.flush();
+      expect(flushFuture, isA<Future<void>>());
+      await flushFuture;
+      verify(() => file.writeFrom([1, 2, 3])).called(1);
+
+      expect(writer.write([1, 2, 3, 4, 5]), isNull);
+      final fillFuture = writer.write([6, 7, 8, 9, 10]);
+      expect(fillFuture, isA<Future<void>>());
+      await fillFuture;
+      verify(() => file.writeFrom([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).called(1);
+    });
   });
 }

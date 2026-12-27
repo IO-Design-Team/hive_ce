@@ -284,9 +284,11 @@ class StorageBackendVm extends StorageBackend {
               throw HiveError('Could not compact box: Unexpected EOF.');
             }
           }
-          await writer.write(reader.viewBytes(length));
+          final write = writer.write(reader.viewBytes(length));
+          if (write != null) await write;
         }
-        await writer.flush();
+        final flushWriter = writer.flush();
+        if (flushWriter != null) await flushWriter;
         // Flush to the storage device before the file replaces the box file,
         // otherwise the box can be empty after a power loss
         await compactRaf.flush();
