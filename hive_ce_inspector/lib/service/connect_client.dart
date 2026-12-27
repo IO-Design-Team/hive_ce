@@ -45,9 +45,9 @@ class ConnectClient {
 
     final uris = <Uri>[];
     for (final root in rootsResponse.uris ?? <Uri>[]) {
-      final contents = await dtd
-          .listDirectoryContentsRecursive(root.resolve('lib'))
-          .toList();
+      final contents = await dtd.listDirectoryContentsRecursive(
+        root.resolve('lib'),
+      );
       uris.addAll(contents);
     }
 
