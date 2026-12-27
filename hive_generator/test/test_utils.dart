@@ -40,8 +40,10 @@ Future<void> expectGeneration({
   String? run,
   bool migrate = false,
   bool debug = false,
+  void Function(Directory project)? onPrepared,
 }) async {
   final project = _prepare(input);
+  onPrepared?.call(project);
   if (migrate) {
     Object? error;
     try {

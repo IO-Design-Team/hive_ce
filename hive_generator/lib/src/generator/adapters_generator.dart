@@ -37,11 +37,13 @@ class AdaptersGenerator extends GeneratorForAnnotation<GenerateAdapters> {
     final revived = RevivedGenerateAdapters(annotation);
 
     final schemaAsset = buildStep.inputId.changeExtension('.g.yaml');
+    String? existingSchemaContent;
     final HiveSchema schema;
     if (await buildStep.canRead(schemaAsset)) {
-      final schemaContent = await buildStep.readAsString(schemaAsset);
-      schema =
-          HiveSchema.fromJson(jsonDecode(jsonEncode(loadYaml(schemaContent))));
+      existingSchemaContent = await buildStep.readAsString(schemaAsset);
+      schema = HiveSchema.fromJson(
+        jsonDecode(jsonEncode(loadYaml(existingSchemaContent))),
+      );
     } else {
       schema = HiveSchema(nextTypeId: revived.firstTypeId, types: {});
     }
@@ -108,10 +110,11 @@ class AdaptersGenerator extends GeneratorForAnnotation<GenerateAdapters> {
     // Do not output the schema file through the buildStep since conflicting
     // output handling will delete it before this generator runs
     // Not the safest thing to do, but there doesn't seem to be a better way
-    buildStep.forceWriteAsString(
-      schemaAsset,
-      writeSchema(HiveSchema(nextTypeId: typeId + 1, types: newTypes)),
-    );
+    final newSchemaContent =
+        writeSchema(HiveSchema(nextTypeId: typeId + 1, types: newTypes));
+    if (newSchemaContent != existingSchemaContent) {
+      buildStep.forceWriteAsString(schemaAsset, newSchemaContent);
+    }
 
     return content.toString();
   }

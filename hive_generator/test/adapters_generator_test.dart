@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as path;
 import 'package:test/test.dart';
 
 import 'test_utils.dart';
@@ -536,6 +539,33 @@ types:
 ''',
         },
       );
+    });
+
+    test('skips rewriting unchanged schema file', () async {
+      late File schemaFile;
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/hive/hive_adapters.dart': '''
+$directives
+
+@GenerateAdapters([AdapterSpec<Person>()])
+class Person {
+  const Person({required this.name, required this.age});
+
+  final String name;
+  final int age;
+}
+''',
+          'lib/hive/hive_adapters.g.yaml': personSchema,
+        },
+        onPrepared: (project) {
+          schemaFile =
+              File(path.join(project.path, 'lib/hive/hive_adapters.g.yaml'))
+                ..deleteSync();
+        },
+      );
+      expect(schemaFile.existsSync(), isFalse);
     });
   });
 }
