@@ -40,6 +40,7 @@ class LazyBoxImpl<E> extends BoxBaseImpl<E> implements LazyBox<E> {
 
   @override
   Future<E?> getAt(int index) {
+    checkOpen();
     return get(keystore.keyAt(index));
   }
 

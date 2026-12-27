@@ -138,11 +138,13 @@ abstract class BoxBaseImpl<E> implements BoxBase<E>, InspectableBox {
 
   @override
   Future<void> putAt(int index, E value) {
+    checkOpen();
     return putAll({keystore.keyAt(index): value});
   }
 
   @override
   Future<void> deleteAt(int index) {
+    checkOpen();
     return delete(keystore.keyAt(index));
   }
 

@@ -96,6 +96,7 @@ class BoxImpl<E> extends BoxBaseImpl<E> implements Box<E> {
 
   @override
   Map<dynamic, E> toMap() {
+    checkOpen();
     final map = <dynamic, E>{};
     for (final frame in keystore.frames) {
       map[frame.key] = frame.value as E;
