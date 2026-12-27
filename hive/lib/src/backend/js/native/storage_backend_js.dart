@@ -117,6 +117,17 @@ class StorageBackendJs extends StorageBackend {
         .objectStore(objectStoreName);
   }
 
+  Object? _decodeKey(JSAny? key) {
+    if (key.isA<JSNumber>()) {
+      key as JSNumber;
+      return key.toDartInt;
+    } else if (key.isA<JSString>()) {
+      key as JSString;
+      return key.toDart;
+    }
+    return null;
+  }
+
   /// Not part of public API
   @visibleForTesting
   Future<List<Object>> getKeys({bool cursor = false}) async {
@@ -124,18 +135,7 @@ class StorageBackendJs extends StorageBackend {
 
     if (store.has('getAllKeys') && !cursor) {
       final result = await store.getAllKeys(null).asFuture<JSArray>();
-      return result.toDart
-          .map((e) {
-            if (e.isA<JSNumber>()) {
-              e as JSNumber;
-              return e.toDartInt;
-            } else if (e.isA<JSString>()) {
-              e as JSString;
-              return e.toDart;
-            }
-          })
-          .whereType<Object>()
-          .toList();
+      return result.toDart.map(_decodeKey).whereType<Object>().toList();
     } else {
       return await store
           .iterate()
@@ -167,17 +167,24 @@ class StorageBackendJs extends StorageBackend {
     bool isolated = false,
   }) async {
     _registry = registry;
-    final keys = await getKeys();
-    if (!lazy) {
-      var i = 0;
-      final values = await getValues();
-      for (final value in values) {
-        final key = keys[i++];
-        keystore.insert(Frame(key, value), notify: false);
-      }
-    } else {
+    if (lazy) {
+      final keys = await getKeys();
       for (final key in keys) {
         keystore.insert(Frame.lazy(key), notify: false);
+      }
+      return 0;
+    }
+
+    final store = getStore(false);
+    final keysFuture = store.getAllKeys(null).asFuture<JSArray>();
+    final valuesFuture = store.getAll(null).asFuture<JSArray>();
+    final results = await Future.wait([keysFuture, valuesFuture]);
+    final keys = results[0].toDart;
+    final values = results[1].toDart;
+    for (var i = 0; i < keys.length; i++) {
+      final key = _decodeKey(keys[i]);
+      if (key != null) {
+        keystore.insert(Frame(key, decodeValue(values[i])), notify: false);
       }
     }
 
