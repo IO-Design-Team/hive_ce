@@ -319,31 +319,53 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - test-platform: vm
+          - sdk: 3.4.0
+            test-platform: vm
             compiler: kernel
             shard: 0
             total-shards: 4
-          - test-platform: vm
+          - sdk: 3.4.0
+            test-platform: vm
             compiler: kernel
             shard: 1
             total-shards: 4
-          - test-platform: vm
+          - sdk: 3.4.0
+            test-platform: vm
             compiler: kernel
             shard: 2
             total-shards: 4
-          - test-platform: vm
+          - sdk: 3.4.0
+            test-platform: vm
             compiler: kernel
             shard: 3
             total-shards: 4
-          - test-platform: chrome
+          - sdk: 3.4.0
+            test-platform: chrome
             compiler: dart2js
             shard: 0
             total-shards: 1
-          - test-platform: chrome
+          - sdk: 3.4.0
+            test-platform: chrome
             compiler: dart2wasm
             shard: 0
             total-shards: 2
-          - test-platform: chrome
+          - sdk: 3.4.0
+            test-platform: chrome
+            compiler: dart2wasm
+            shard: 1
+            total-shards: 2
+          - sdk: stable
+            test-platform: chrome
+            compiler: dart2js
+            shard: 0
+            total-shards: 1
+          - sdk: stable
+            test-platform: chrome
+            compiler: dart2wasm
+            shard: 0
+            total-shards: 2
+          - sdk: stable
+            test-platform: chrome
             compiler: dart2wasm
             shard: 1
             total-shards: 2
@@ -354,15 +376,16 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: 3.4.0
+          sdk: ${{ matrix.sdk }}
       - uses: actions/cache@v5
         with:
           path: ~/.pub-cache
-          key: ${{ runner.os }}-dart-3.4.0-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
+          key: ${{ runner.os }}-dart-${{ matrix.sdk }}-pub-${{ hashFiles('hive*/pubspec.yaml', 'hive*/example/pubspec.yaml', 'benchmarks/common/pubspec.yaml', 'benchmarks/drift/pubspec.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-dart-3.4.0-pub-
+            ${{ runner.os }}-dart-${{ matrix.sdk }}-pub-
       # These dev dependencies require a newer SDK, but are not needed for testing
-      - name: Remove rexios_lints
+      - name: Remove dev_dependencies incompatible with Dart 3.4
+        if: matrix.sdk == '3.4.0'
         run: |
           sed -i '/rexios_lints:/d' pubspec.yaml
           sed -i '/build_runner:/d' pubspec.yaml
