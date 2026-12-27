@@ -1,6 +1,6 @@
 name: hive_ce
 description: Fast, lightweight NoSQL key-value database written in pure Dart with AES-256 encryption, isolates, and WASM support. Community continuation of Hive v2.
-version: 2.26.7
+version: 2.27.0
 documentation: https://docs.hive.isar.community
 repository: https://github.com/IO-Design-Team/hive_ce/tree/main/hive
 issue_tracker: https://github.com/IO-Design-Team/hive_ce/issues

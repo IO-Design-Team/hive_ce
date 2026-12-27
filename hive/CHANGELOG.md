@@ -1,3 +1,11 @@
+## 2.27.0
+
+- Adds support for AES-256-CBC acceleration via `installAes256CbcAccelerator` and `Aes256CbcAccelerator`
+- Fixes `HiveAesCipher.encrypt` and `HiveAesCipher.decrypt` ignoring non-zero `inpOff` and `outOff` offsets
+- Speeds up concurrent VM writes by coalescing queued writes and reusing binary write buffers
+- Speeds up sequential VM lazy reads and box compaction, including synchronous file I/O in `IsolatedHive`
+- Updates README benchmark charts and API deprecation comments
+
 ## 2.26.7
 
 - Polishes Hive CE Inspector UI branding with the Hive CE logo, loading and empty states, and amber search highlights
