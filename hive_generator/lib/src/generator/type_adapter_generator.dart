@@ -20,6 +20,9 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     ConstantReader annotation,
     BuildStep buildStep,
   ) async {
+    // Deprecated: https://docs.hive.isar.community/deprecated/hive_type_annotations
+    // Avoid `@HiveType`-specific work here; static helpers below are still used
+    // by `AdaptersGenerator`.
     final result = generateTypeAdapter(
       element: element,
       library: await buildStep.inputLibrary,

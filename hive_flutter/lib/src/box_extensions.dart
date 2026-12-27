@@ -1,3 +1,6 @@
+// Deprecated: https://docs.hive.isar.community/deprecated/value_listenable
+// Kept for backwards compatibility only; avoid new work here.
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';

@@ -1,3 +1,6 @@
+// Deprecated: https://docs.hive.isar.community/deprecated/hive_list
+// Used only by HiveList; kept for backwards compatibility, avoid new work.
+
 import 'package:hive_ce/hive_ce.dart';
 
 /// List containing [HiveObjectMixin]s.
