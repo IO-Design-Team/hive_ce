@@ -65,6 +65,8 @@ void main() {
       }
       final box1 = await collection.openBox('cats');
       expect(box1.name, expectedBoxName);
+      final box2 = await collection.openBox('cats');
+      expect(identical(box2, box1), isTrue);
     });
 
     for (final preload in [false, true]) {

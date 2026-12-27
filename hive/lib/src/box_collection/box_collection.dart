@@ -54,11 +54,11 @@ class BoxCollection implements implementation.BoxCollection {
         'Box with name $name is not in the known box names of this collection.',
       );
     }
-    final i = _openBoxes.indexWhere((box) => box.name == name);
+    final boxIdentifier = '${this.name}_$name';
+    final i = _openBoxes.indexWhere((box) => box.name == boxIdentifier);
     if (i != -1) {
       return _openBoxes[i] as CollectionBox<V>;
     }
-    final boxIdentifier = '${this.name}_$name';
     final box = boxCreator?.call(boxIdentifier, this) as CollectionBox<V>? ??
         CollectionBox<V>(boxIdentifier, this);
     if (preload) {
