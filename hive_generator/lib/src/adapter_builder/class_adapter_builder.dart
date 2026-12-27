@@ -209,7 +209,12 @@ class ClassAdapterBuilder extends AdapterBuilder {
       final nullable = type != nonNullable;
       final input = nullable ? 'v' : value;
       final source = read ? input : '$code.toHive($input)';
-      final mapped = _map(stored, source, read, {...path, nonNullable});
+      final mapped = _convert(
+        stored,
+        source,
+        read: read,
+        path: {...path, nonNullable},
+      );
       result = read
           ? '$code.fromHive(${mapped ?? _cast(stored, input)})'
           : mapped ?? source;

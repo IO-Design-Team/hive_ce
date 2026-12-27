@@ -583,5 +583,76 @@ void main() {
         run: 'lib/hive_adapters.dart',
       );
     });
+
+    test('round trips chained HiveConverters', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/hive_adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+
+part 'hive_adapters.g.dart';
+
+class B {
+  const B(this.raw);
+  final String raw;
+}
+
+class A {
+  const A(this.b);
+  final B b;
+}
+
+class AToBConverter implements HiveConverter<A, B> {
+  const AToBConverter();
+  @override
+  A fromHive(B value) => A(value);
+  @override
+  B toHive(A value) => value.b;
+}
+
+class BToStringConverter implements HiveConverter<B, String> {
+  const BToStringConverter();
+  @override
+  B fromHive(String value) => B(value);
+  @override
+  String toHive(B value) => value.raw;
+}
+
+@GenerateAdapters(
+  [AdapterSpec<Holder>()],
+  converters: [AToBConverter(), BToStringConverter()],
+)
+class Holder {
+  const Holder(this.required, this.optional);
+
+  final A required;
+  final A? optional;
+}
+
+void main() {
+  final adapter = HolderAdapter();
+  final writer = BinaryWriterImpl(Hive);
+  adapter.write(writer, const Holder(A(B('hello')), null));
+  final bytes = writer.toBytes();
+
+  final reader = BinaryReaderImpl(bytes, Hive);
+  final fields = {
+    for (var i = reader.readByte(); i > 0; i--) reader.readByte(): reader.read(),
+  };
+  assert(fields[0] == 'hello');
+  assert(fields[1] == null);
+
+  final copy = adapter.read(BinaryReaderImpl(bytes, Hive));
+  assert(copy.required.b.raw == 'hello');
+  assert(copy.optional == null);
+}
+''',
+        },
+        run: 'lib/hive_adapters.dart',
+      );
+    });
   });
 }
