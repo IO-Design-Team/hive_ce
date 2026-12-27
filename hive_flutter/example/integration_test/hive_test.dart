@@ -43,8 +43,11 @@ void main() {
 
   testWidgets('initFlutter accelerates AES-256-CBC natively', (tester) async {
     await Hive.initFlutter();
-    final nativeCrypt = AesCbcPkcs7.nativeCrypt!;
+    final nativeCrypt = AesCbcPkcs7.nativeCrypt;
     addTearDown(() => AesCbcPkcs7.nativeCrypt = nativeCrypt);
+    if (nativeCrypt == null) {
+      fail('Expected initFlutter to install native AES-256-CBC');
+    }
 
     final key = Uint8List.fromList(List.generate(32, (i) => i));
     final iv = Uint8List.fromList(List.generate(16, (i) => i + 32));

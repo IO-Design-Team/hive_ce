@@ -100,7 +100,7 @@ int _computeApple(
 
   final end = outOff + written;
   final pad = out[end - 1];
-  if (pad == 0 || pad > 16 || pad > written) {
+  if (pad == 0 || pad > 16) {
     throw ArgumentError('Invalid or corrupted pad block');
   }
   for (var i = 1; i < pad; i++) {
