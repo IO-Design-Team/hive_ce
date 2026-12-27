@@ -167,15 +167,15 @@ abstract class BoxBaseImpl<E> implements BoxBase<E>, InspectableBox {
 
   /// Not part of public API
   @protected
-  Future<void> performCompactionIfNeeded() {
+  Future<void>? performCompactionIfNeeded() {
     // The box can be closed while a write is pending
-    if (!_open) return Future.value();
+    if (!_open) return null;
 
     if (_compactionStrategy(keystore.length, keystore.deletedEntries)) {
       return compact();
     }
 
-    return Future.value();
+    return null;
   }
 
   @override

@@ -11,7 +11,6 @@ import 'package:meta/meta.dart';
 import 'package:hive_ce/src/box/box_base_impl.dart';
 
 /// Not part of public API
-@immutable
 class KeyTransaction<E> {
   /// The frames written by this transaction
   final List<Frame> frames;
@@ -19,8 +18,10 @@ class KeyTransaction<E> {
   /// The values that have been added
   final List<dynamic> added = [];
 
+  Map<dynamic, Frame>? _deleted;
+
   /// The frames that have been deleted
-  final Map<dynamic, Frame> deleted = HashMap();
+  Map<dynamic, Frame> get deleted => _deleted ??= HashMap();
 
   /// Not part of public API
   @visibleForTesting
@@ -87,7 +88,9 @@ class Keystore<E> {
     // An unwritten overwrite or delete holds the persisted frame for rollback.
     for (final transaction in transactions) {
       if (transaction.frames.first.offset != -1) continue;
-      for (final frame in transaction.deleted.values) {
+      final deleted = transaction._deleted;
+      if (deleted == null) continue;
+      for (final frame in deleted.values) {
         if (frame.offset != -1) yield frame;
       }
     }
@@ -218,7 +221,8 @@ class Keystore<E> {
       }
     }
 
-    if (transaction.added.isNotEmpty || transaction.deleted.isNotEmpty) {
+    if (transaction.added.isNotEmpty ||
+        (transaction._deleted?.isNotEmpty ?? false)) {
       transactions.add(transaction);
       return true;
     } else {
@@ -233,7 +237,7 @@ class Keystore<E> {
 
   KeyTransaction<E>? _findPendingTransaction(dynamic key) {
     for (final t in transactions) {
-      if (t.deleted.containsKey(key) || t.added.contains(key)) {
+      if ((t._deleted?.containsKey(key) ?? false) || t.added.contains(key)) {
         return t;
       }
     }
@@ -243,35 +247,38 @@ class Keystore<E> {
   /// Not part of public API
   void cancelTransaction() {
     final canceled = transactions.removeFirst();
+    final canceledDeleted = canceled._deleted;
 
-    for (final entry in canceled.deleted.entries) {
-      final key = entry.key;
-      final deletedFrame = entry.value;
-      final next = _findPendingTransaction(key);
-      if (next != null) {
-        next.deleted[key] = deletedFrame;
-        continue;
-      }
+    if (canceledDeleted != null) {
+      for (final entry in canceledDeleted.entries) {
+        final key = entry.key;
+        final deletedFrame = entry.value;
+        final next = _findPendingTransaction(key);
+        if (next != null) {
+          next.deleted[key] = deletedFrame;
+          continue;
+        }
 
-      final restoredValue = deletedFrame.value;
-      final replacedValue = _store.insert(key, deletedFrame)?.value;
-      if (replacedValue is HiveObjectMixin &&
-          !identical(replacedValue, restoredValue)) {
-        replacedValue.dispose();
+        final restoredValue = deletedFrame.value;
+        final replacedValue = _store.insert(key, deletedFrame)?.value;
+        if (replacedValue is HiveObjectMixin &&
+            !identical(replacedValue, restoredValue)) {
+          replacedValue.dispose();
+        }
+        // Restore the object's binding before publishing the rollback.
+        if (restoredValue is HiveObjectMixin && restoredValue.box == null) {
+          restoredValue.init(key, _box);
+        }
+        _notifier.notify(deletedFrame);
       }
-      // Restore the object's binding before publishing the rollback.
-      if (restoredValue is HiveObjectMixin && restoredValue.box == null) {
-        restoredValue.init(key, _box);
-      }
-      _notifier.notify(deletedFrame);
     }
 
     for (final key in canceled.added) {
-      if (canceled.deleted.containsKey(key)) continue;
+      if (canceledDeleted?.containsKey(key) ?? false) continue;
 
       final next = _findPendingTransaction(key);
       if (next != null) {
-        next.deleted.remove(key);
+        next._deleted?.remove(key);
         continue;
       }
 
@@ -295,10 +302,13 @@ class Keystore<E> {
     if (transactions.isNotEmpty) {
       final pending = HashSet<Frame>.identity();
       for (final transaction in transactions) {
+        final deleted = transaction._deleted;
         // Undo the effect of queued writes on the number of entries cleared.
-        cleared += transaction.deleted.length - transaction.added.length;
-        transaction.deleted.removeWhere((_, frame) => !pending.contains(frame));
-        _deletedEntries += transaction.deleted.length;
+        cleared += (deleted?.length ?? 0) - transaction.added.length;
+        if (deleted != null) {
+          deleted.removeWhere((_, frame) => !pending.contains(frame));
+          _deletedEntries += deleted.length;
+        }
         pending.addAll(transaction.frames);
         transaction.added.whereType<int>().forEach(updateAutoIncrement);
       }

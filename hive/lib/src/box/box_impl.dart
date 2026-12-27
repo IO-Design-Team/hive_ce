@@ -57,13 +57,24 @@ class BoxImpl<E> extends BoxBaseImpl<E> implements Box<E> {
   }
 
   @override
+  Future<void> put(dynamic key, E value) {
+    return _writeFrames([Frame(key, value)]);
+  }
+
+  @override
   Future<void> putAll(Map<dynamic, E> kvPairs) {
-    final frames = <Frame>[];
-    for (final key in kvPairs.keys) {
-      frames.add(Frame(key, kvPairs[key]));
-    }
+    final frames = [
+      for (final entry in kvPairs.entries) Frame(entry.key, entry.value),
+    ];
 
     return _writeFrames(frames);
+  }
+
+  @override
+  Future<void> delete(dynamic key) {
+    checkOpen();
+    if (!keystore.containsKey(key)) return Future.value();
+    return _writeFrames([Frame.deleted(key)]);
   }
 
   @override
@@ -91,7 +102,8 @@ class BoxImpl<E> extends BoxBaseImpl<E> implements Box<E> {
       rethrow;
     }
 
-    await performCompactionIfNeeded();
+    final compaction = performCompactionIfNeeded();
+    if (compaction != null) await compaction;
   }
 
   @override
