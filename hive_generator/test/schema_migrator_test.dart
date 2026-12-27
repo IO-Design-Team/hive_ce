@@ -209,6 +209,63 @@ part 'hive_adapters.g.dart';
       );
     });
 
+    test('handles empty project with no HiveType classes', () async {
+      await expectGeneration(
+        migrate: true,
+        input: {
+          ...pubspec(),
+          'lib/empty.dart': '',
+        },
+        output: {
+          'lib/hive/hive_adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+
+
+@GenerateAdapters([])
+part 'hive_adapters.g.dart';
+''',
+          'lib/hive/hive_adapters.g.yaml': '''
+$schemaComment
+nextTypeId: 0
+types: {}
+''',
+        },
+      );
+    });
+
+    test('excludes private fields and sorts ignored fields', () async {
+      await expectGeneration(
+        migrate: true,
+        input: {
+          ...pubspec(),
+          'lib/adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+
+@HiveType(typeId: 0)
+class Class {
+  @HiveField(0)
+  int? value;
+
+  int? zebra;
+  int? alpha;
+  int? _secret;
+}
+''',
+        },
+        output: {
+          'lib/hive/hive_adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce_generator_test/adapters.dart';
+
+@GenerateAdapters([
+  AdapterSpec<Class>(ignoredFields: {'alpha', 'zebra'}),
+])
+part 'hive_adapters.g.dart';
+''',
+        },
+      );
+    });
+
     test(
       'works with freezed classes',
       () async {
