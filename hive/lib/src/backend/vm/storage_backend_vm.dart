@@ -292,11 +292,8 @@ class StorageBackendVm extends StorageBackend {
       if (valid.isEmpty) return;
 
       try {
-        if (_isolated) {
-          writeRaf.writeFromSync(writer.toBytes());
-        } else {
-          await writeRaf.writeFrom(writer.toBytes());
-        }
+        final write = fileIo.writeFrom(writeRaf, writer.toBytes());
+        if (write is Future) await write;
       } catch (e, st) {
         try {
           await writeRaf.setPosition(writeOffset);

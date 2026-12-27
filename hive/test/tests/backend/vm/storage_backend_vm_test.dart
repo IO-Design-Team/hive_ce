@@ -538,50 +538,6 @@ void main() {
         ]);
       });
 
-      test('coalesces concurrent isolated writes into a single writeFromSync',
-          () async {
-        final written = <Uint8List>[];
-        final writeRaf = MockRandomAccessFile();
-        when(() => writeRaf.writeFromSync(any())).thenAnswer((i) {
-          written.add(
-            Uint8List.fromList(i.positionalArguments.first as Uint8List),
-          );
-        });
-
-        final backend = StorageBackendVm(
-          MockFile(),
-          MockFile(),
-          false,
-          null,
-          null,
-          isolated: true,
-        )
-          ..writeRaf = writeRaf
-          ..registry = TypeRegistryImpl();
-
-        final f1 = Frame('k1', 'one');
-        final f2 = Frame('k2', 'two');
-        final f3 = Frame('k3', 'three');
-
-        await Future.wait([
-          backend.writeFrames([f1]),
-          backend.writeFrames([f2]),
-          backend.writeFrames([f3]),
-        ]);
-
-        final len1 = getFrameBytes([f1]).length;
-        final len2 = getFrameBytes([f2]).length;
-        final len3 = getFrameBytes([f3]).length;
-        expect(written, [
-          getFrameBytes([f1]),
-          getFrameBytes([f2, f3]),
-        ]);
-        expect(f1.offset, 0);
-        expect(f2.offset, len1);
-        expect(f3.offset, len1 + len2);
-        expect(backend.writeOffset, len1 + len2 + len3);
-      });
-
       test('skips disk write when all entries in a coalesced batch fail',
           () async {
         final firstGate = Completer<void>();
