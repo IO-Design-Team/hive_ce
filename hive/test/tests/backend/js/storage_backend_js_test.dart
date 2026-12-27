@@ -27,6 +27,33 @@ StorageBackendJs _getBackend({
   return StorageBackendJs(db ?? _nullDatabase, cipher, 'box', registry);
 }
 
+var _testId = 0;
+
+String _uniqueName(String prefix) =>
+    '$prefix-${DateTime.timestamp().millisecondsSinceEpoch}-${_testId++}';
+
+Future<IDBDatabase> _openMultiStoreDb(
+  String name,
+  List<String> storeNames,
+) async {
+  late IDBDatabase db;
+  for (var i = 0; i < storeNames.length; i++) {
+    final request = window.self.indexedDB.open(name, i + 1);
+    final storeName = storeNames[i];
+    request.onupgradeneeded = (IDBVersionChangeEvent e) {
+      final upgradeDb = (e.target as IDBOpenDBRequest).result as IDBDatabase;
+      if (!upgradeDb.objectStoreNames.contains(storeName)) {
+        upgradeDb.createObjectStore(storeName);
+      }
+    }.toJS;
+    db = await request.asFuture<IDBDatabase>();
+    if (i < storeNames.length - 1) {
+      db.close();
+    }
+  }
+  return db;
+}
+
 Future<IDBDatabase> _openDb([String name = 'testBox']) async {
   final request = window.self.indexedDB.open(name, 1);
   request.onupgradeneeded = (IDBVersionChangeEvent e) {
@@ -400,6 +427,68 @@ void main() async {
       await backend.close();
 
       await expectLater(() async => await backend.getKeys(), throwsA(anything));
+    });
+
+    group('.deleteFromDisk()', () {
+      test('deletes only its own store in a multi-store DB and closes handles',
+          () async {
+        final dbName = _uniqueName('delete-multi');
+        final db = await _openMultiStoreDb(dbName, ['box1', 'box2']);
+        final box2 = StorageBackendJs(db, null, 'box2');
+        await box2.writeFrames([Frame('key', 'value')]);
+
+        final box1 = StorageBackendJs(db, null, 'box1');
+        await box1.deleteFromDisk().timeout(const Duration(seconds: 5));
+
+        final reopened = await window.self.indexedDB
+            .open(dbName)
+            .asFuture<IDBDatabase>()
+            .timeout(const Duration(seconds: 5));
+        expect(reopened.objectStoreNames.contains('box1'), isFalse);
+        expect(reopened.objectStoreNames.contains('box2'), isTrue);
+        expect(
+          await StorageBackendJs(reopened, null, 'box2')
+              .readValue(Frame('key', null)),
+          'value',
+        );
+        final nextVersion = reopened.version + 1;
+        reopened.close();
+
+        final upgradeRequest = window.self.indexedDB.open(dbName, nextVersion);
+        upgradeRequest.onupgradeneeded = (IDBVersionChangeEvent e) {
+          final upgradeDb =
+              (e.target as IDBOpenDBRequest).result as IDBDatabase;
+          upgradeDb.createObjectStore('box3');
+        }.toJS;
+        final upgraded = await upgradeRequest
+            .asFuture<IDBDatabase>()
+            .timeout(const Duration(seconds: 5));
+        expect(upgraded.objectStoreNames.contains('box3'), isTrue);
+        upgraded.close();
+      });
+
+      test('deletes the entire database for a single-store DB', () async {
+        final dbName = _uniqueName('delete-single');
+        final db = await _openDb(dbName);
+        final backend = StorageBackendJs(db, null, 'box');
+        await backend.writeFrames([Frame('key', 'value')]);
+
+        await backend.deleteFromDisk().timeout(const Duration(seconds: 5));
+
+        var createdNewDb = false;
+        final checkRequest = window.self.indexedDB.open(dbName);
+        checkRequest.onupgradeneeded = (IDBVersionChangeEvent e) {
+          createdNewDb = e.oldVersion == 0;
+          (e.target as IDBOpenDBRequest).transaction?.abort();
+        }.toJS;
+        await expectLater(
+          checkRequest
+              .asFuture<IDBDatabase>()
+              .timeout(const Duration(seconds: 5)),
+          throwsA(anything),
+        );
+        expect(createdNewDb, isTrue);
+      });
     });
   });
 }
