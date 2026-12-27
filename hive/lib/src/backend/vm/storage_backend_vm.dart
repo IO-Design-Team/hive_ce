@@ -27,6 +27,8 @@ extension on Frame {
 
 /// Storage backend for the Dart VM
 class StorageBackendVm extends StorageBackend {
+  static const _writeBatchThreshold = 64 * 1024;
+
   final File _file;
   final File _lockFile;
   final bool _crashRecovery;
@@ -282,37 +284,47 @@ class StorageBackendVm extends StorageBackend {
     final writerPool = _writer ??= ReusableBinaryWriter(registry);
     final writer = writerPool.acquire();
     try {
-      for (final entry in batch) {
-        final startOffset = writer.offset;
-        try {
-          _serializeFrames(writer, entry.frames, verbatim: entry.verbatim);
-        } catch (e, st) {
-          writer.truncateTo(startOffset);
-          entry.error = AsyncError(e, st);
-        }
-      }
-
-      AsyncError? writeError;
-      if (writer.offset > 0) {
-        try {
-          final write = fileIo.writeFrom(writeRaf, writer.toBytes());
-          if (write is Future) await write;
-        } catch (e, st) {
-          writeError = AsyncError(e, st);
+      var start = 0;
+      while (start < batch.length) {
+        writer.truncateTo(0);
+        var end = start;
+        // Only split between requests so a putAll stays together.
+        while (end < batch.length && writer.offset < _writeBatchThreshold) {
+          final entry = batch[end++];
+          final startOffset = writer.offset;
           try {
-            await writeRaf.setPosition(writeOffset);
-          } catch (_) {}
+            _serializeFrames(writer, entry.frames, verbatim: entry.verbatim);
+          } catch (e, st) {
+            writer.truncateTo(startOffset);
+            entry.error = AsyncError(e, st);
+          }
         }
-      }
 
-      // Keystore commits or cancels the oldest pending transaction first.
-      for (final entry in batch) {
-        final error = entry.error ?? writeError;
-        if (error != null) {
-          entry.completer.completeError(error.error, error.stackTrace);
-        } else {
-          _updateOffsets(entry.frames);
-          entry.completer.complete();
+        AsyncError? writeError;
+        if (writer.offset > 0) {
+          try {
+            final write = fileIo.writeFrom(writeRaf, writer.toBytes());
+            if (write is Future) await write;
+          } catch (e, st) {
+            writeError = AsyncError(e, st);
+            // Fail all remaining requests without appending after a failed write.
+            end = batch.length;
+            try {
+              await writeRaf.setPosition(writeOffset);
+            } catch (_) {}
+          }
+        }
+
+        // Keystore commits or cancels the oldest pending transaction first.
+        while (start < end) {
+          final entry = batch[start++];
+          final error = entry.error ?? writeError;
+          if (error != null) {
+            entry.completer.completeError(error.error, error.stackTrace);
+          } else {
+            _updateOffsets(entry.frames);
+            entry.completer.complete();
+          }
         }
       }
     } finally {
