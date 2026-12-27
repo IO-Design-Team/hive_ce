@@ -36,10 +36,15 @@ Workloads:
   `DateTime`, a `List<String>`, and a `Map<String, String>`). Speed benchmarks
   measure 10,000-record batch writes, reopening and reading all 10,000 records,
   1,000 deterministic pseudo-random `get` lookups on the open 10,000-record
-  database, and 1,000 individual `put` writes. Opening a lazy box reads its
-  keys; memory read measurements read all values for every database. Each memory
-  measurement runs in a fresh process and measures peak RSS above its starting
-  RSS. Write measurements include constructing the input values.
+  database, and 1,000 individual `put` writes. Batch and individual writes
+  include a flush where needed; Hive v4, sqflite, drift, and ObjectBox commit
+  each individual write. Hive CE and Hive v2 each use their respective generated
+  `TypeAdapter` style (Hive CE reads fields into local variables via a `switch`,
+  while Hive v2 collects fields into a temporary `Map<int, dynamic>`). Opening a
+  lazy box reads its keys; memory read measurements read all values for every
+  database. Each memory measurement runs in a fresh process and measures peak
+  RSS above its starting peak RSS. Batch write memory measurements include
+  constructing the input values.
 - **Encrypted storage** (`encrypted.svg`): Tests AES-256 encrypted batch writes
   and reopen-and-read on 10,000 structured objects across the ten configurations
   supporting encryption (`Hive CE`, `Hive CE (lazy)`, `IsolatedHive`,
@@ -54,7 +59,9 @@ Workloads:
   measures explicit `compact()` / `VACUUM` time and fresh-process peak RSS across
   the nine configurations supporting explicit compaction (`Hive CE`,
   `Hive CE (lazy)`, `IsolatedHive`, `IsolatedHive (lazy)`, `Hive v2`,
-  `Hive v2 (lazy)`, `sqflite`, `drift`, and `sembast`).
+  `Hive v2 (lazy)`, `sqflite`, `drift`, and `sembast`). Note that `sembast` has
+  no option to disable auto-compaction and auto-compacts on open during the
+  compaction benchmark.
 - **Large binary values** (`large_values.svg`): All eleven configurations
   batch-write 32 values of 1 MiB each, flush where needed, and reopen the
   database. The reopen timer stops before reading the values back for

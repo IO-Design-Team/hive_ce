@@ -73,7 +73,7 @@ Future<void> runMemoryWorker(List<Target> targets, String spec) async {
   }
   final [scenario, indexStr, directory] = parts;
   final target = targets[int.parse(indexStr)];
-  final baseline = ProcessInfo.currentRss;
+  final baseline = ProcessInfo.maxRss;
   await target.initialize?.call();
 
   try {
