@@ -653,7 +653,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          npx --yes embedme **/*.md
+          shopt -s globstar
+          files=()
+          for f in **/*.md; do
+            [[ -L "$f" ]] || files+=("$f")
+          done
+          npx --yes embedme@1.22.1 "${files[@]}"
           git diff --exit-code
 
   integration-test-hive_flutter:
