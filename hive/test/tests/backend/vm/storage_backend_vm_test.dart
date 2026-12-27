@@ -362,6 +362,41 @@ void main() {
         verify(() => writeRaf.setPosition(123));
         expect(backend.writeOffset, 123);
       });
+
+      test('reuses writer buffer across writes and releases on error',
+          () async {
+        final written = <Uint8List>[];
+        final writeRaf = MockRandomAccessFile();
+        final readRaf = MockRandomAccessFile();
+        returnFutureVoid(when(readRaf.close));
+        returnFutureVoid(when(writeRaf.close));
+        when(() => writeRaf.writeFrom(any())).thenAnswer((i) {
+          final bytes = i.positionalArguments.first as Uint8List;
+          written.add(Uint8List.fromList(bytes));
+          return Future.value(writeRaf);
+        });
+
+        final backend = _getBackend(readRaf: readRaf, writeRaf: writeRaf)
+          ..registry = TypeRegistryImpl();
+
+        final f1 = [Frame('k1', 'first')];
+        final f2 = [Frame('k2', 'second')];
+        final f3 = [Frame('k3', 'third')];
+        await backend.writeFrames(f1);
+        await expectLater(
+          () => backend.writeFrames([Frame('bad', Object())]),
+          throwsA(isA<HiveError>()),
+        );
+        await backend.writeFrames(f2);
+        await backend.close();
+        await backend.writeFrames(f3);
+
+        expect(written, [
+          getFrameBytes(f1),
+          getFrameBytes(f2),
+          getFrameBytes(f3),
+        ]);
+      });
     });
 
     /*group('.compact()', () {
