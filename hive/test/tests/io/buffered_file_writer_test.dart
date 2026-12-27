@@ -4,6 +4,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:hive_ce/src/io/buffered_file_writer.dart';
+import 'package:hive_ce/src/io/file_io.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
@@ -78,6 +79,24 @@ void main() {
           [29, 30, 31],
         ],
       );
+    });
+
+    test('flushes overflow and writes large chunks synchronously', () {
+      addTearDown(() => fileIo = FileIo.async);
+      fileIo = FileIo.sync;
+      final file = MockRandomAccessFile();
+      final writer = BufferedFileWriter(file, 3);
+
+      expect(writer.write([1, 2]), isNull);
+      verifyZeroInteractions(file);
+      expect(writer.write([3, 4, 5, 6]), isNull);
+      expect(writer.flush(), isNull);
+
+      verifyInOrder([
+        () => file.writeFromSync([1, 2]),
+        () => file.writeFromSync([3, 4, 5, 6]),
+      ]);
+      verifyNoMoreInteractions(file);
     });
   });
 }

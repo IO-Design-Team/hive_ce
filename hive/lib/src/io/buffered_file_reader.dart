@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'dart:typed_data';
 
+import 'package:hive_ce/src/io/file_io.dart';
 import 'package:meta/meta.dart';
 
 /// Not part of public API
@@ -43,7 +44,7 @@ class BufferedFileReader {
   /// Not part of public API
   Future<void> seekTo(int offset) async {
     assert(offset >= 0);
-    await file.setPosition(offset);
+    await fileIo.setPosition(file, offset);
     _bufferOffset = 0;
     _bufferSize = 0;
     _fileOffset = offset;
@@ -82,7 +83,7 @@ class BufferedFileReader {
       buffer.setRange(0, remaining, oldBuffer, _bufferOffset);
 
       _bufferOffset = 0;
-      final readBytes = await file.readInto(buffer, remaining);
+      final readBytes = await fileIo.readInto(file, buffer, remaining);
       _bufferSize = remaining + readBytes;
       _fileOffset += readBytes;
 

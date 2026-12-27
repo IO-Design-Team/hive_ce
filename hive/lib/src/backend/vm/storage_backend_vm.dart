@@ -13,6 +13,7 @@ import 'package:hive_ce/src/binary/frame.dart';
 import 'package:hive_ce/src/box/keystore.dart';
 import 'package:hive_ce/src/io/buffered_file_reader.dart';
 import 'package:hive_ce/src/io/buffered_file_writer.dart';
+import 'package:hive_ce/src/io/file_io.dart';
 import 'package:hive_ce/src/io/frame_io_helper.dart';
 import 'package:hive_ce/src/util/extensions.dart';
 import 'package:hive_ce/src/util/logger.dart';
@@ -63,9 +64,6 @@ class StorageBackendVm extends StorageBackend {
 
   var _compactionScheduled = false;
 
-  /// Blocking IO is fine in the Hive isolate and avoids async IO overhead
-  var _isolated = false;
-
   /// Not part of public API
   StorageBackendVm(
     this._file,
@@ -95,10 +93,10 @@ class StorageBackendVm extends StorageBackend {
 
   /// Not part of public API
   Future open() async {
-    readRaf = await _file.open();
+    readRaf = await fileIo.open(_file);
     _readOffset = 0;
-    writeRaf = await _file.open(mode: FileMode.writeOnlyAppend);
-    writeOffset = await writeRaf.length();
+    writeRaf = await fileIo.open(_file, mode: FileMode.writeOnlyAppend);
+    writeOffset = await fileIo.length(writeRaf);
   }
 
   @override
@@ -109,7 +107,6 @@ class StorageBackendVm extends StorageBackend {
     bool isolated = false,
   }) async {
     this.registry = registry;
-    _isolated = isolated;
 
     if (_lockFile.existsSync()) {
       late final LockProps props;
@@ -123,7 +120,7 @@ class StorageBackendVm extends StorageBackend {
       }
     }
 
-    final raf = await _lockFile.open(mode: FileMode.write);
+    final raf = await fileIo.open(_lockFile, mode: FileMode.write);
     try {
       raf.writeStringSync(jsonEncode(LockProps(isolated: isolated)));
       raf.flushSync();
@@ -182,17 +179,12 @@ class StorageBackendVm extends StorageBackend {
       final offset = frame.offset;
       final Uint8List bytes;
       try {
-        if (_isolated) {
-          if (_readOffset != offset) {
-            readRaf.setPositionSync(offset);
-          }
-          bytes = readRaf.readSync(length);
-        } else {
-          if (_readOffset != offset) {
-            await readRaf.setPosition(offset);
-          }
-          bytes = await readRaf.read(length);
+        if (_readOffset != offset) {
+          final seek = fileIo.setPosition(readRaf, offset);
+          if (seek is Future) await seek;
         }
+        final result = fileIo.read(readRaf, length);
+        bytes = result is Future ? await result : result;
         _readOffset = offset + bytes.length;
       } catch (_) {
         _readOffset = -1;
@@ -232,11 +224,8 @@ class StorageBackendVm extends StorageBackend {
       }
 
       try {
-        if (_isolated) {
-          writeRaf.writeFromSync(writer.toBytes());
-        } else {
-          await writeRaf.writeFrom(writer.toBytes());
-        }
+        final write = fileIo.writeFrom(writeRaf, writer.toBytes());
+        if (write is Future) await write;
       } catch (e) {
         await writeRaf.setPosition(writeOffset);
         rethrow;
@@ -256,12 +245,12 @@ class StorageBackendVm extends StorageBackend {
 
     return _sync.syncReadWrite(() async {
       _readOffset = -1;
-      await readRaf.setPosition(0);
+      await fileIo.setPosition(readRaf, 0);
       final reader = BufferedFileReader(readRaf);
 
       final fileDirectory = path.substring(0, path.length - 5);
       final compactFile = File('$fileDirectory.hivec');
-      final compactRaf = await compactFile.open(mode: FileMode.write);
+      final compactRaf = await fileIo.open(compactFile, mode: FileMode.write);
       final writer = BufferedFileWriter(compactRaf);
 
       final sortedFrames = frames.toList();
@@ -291,17 +280,17 @@ class StorageBackendVm extends StorageBackend {
         if (flushWriter != null) await flushWriter;
         // Flush to the storage device before the file replaces the box file,
         // otherwise the box can be empty after a power loss
-        await compactRaf.flush();
+        await fileIo.flush(compactRaf);
       } finally {
-        await compactRaf.close();
+        await fileIo.close(compactRaf);
       }
 
-      await readRaf.close();
-      await writeRaf.close();
+      await fileIo.close(readRaf);
+      await fileIo.close(writeRaf);
 
       try {
         // This can fail on some systems
-        await compactFile.rename(path);
+        await fileIo.rename(compactFile, path);
       } catch (e) {
         await compactFile.delete();
         rethrow;
@@ -321,20 +310,20 @@ class StorageBackendVm extends StorageBackend {
   @override
   Future<void> clear() {
     return _sync.syncReadWrite(() async {
-      await writeRaf.truncate(0);
-      await writeRaf.setPosition(0);
+      await fileIo.truncate(writeRaf, 0);
+      await fileIo.setPosition(writeRaf, 0);
       writeOffset = 0;
     });
   }
 
   Future _closeInternal() async {
-    await readRaf.close();
-    await writeRaf.close();
+    await fileIo.close(readRaf);
+    await fileIo.close(writeRaf);
 
     final lockRaf = this.lockRaf;
     if (lockRaf != null) {
-      await lockRaf.close();
-      await _lockFile.delete();
+      await fileIo.close(lockRaf);
+      await fileIo.delete(_lockFile);
     }
   }
 
@@ -347,14 +336,14 @@ class StorageBackendVm extends StorageBackend {
   Future<void> deleteFromDisk() {
     return _sync.syncReadWrite(() async {
       await _closeInternal();
-      await _file.delete();
+      await fileIo.delete(_file);
     });
   }
 
   @override
   Future<void> flush() {
     return _sync.syncWrite(() async {
-      await writeRaf.flush();
+      await fileIo.flush(writeRaf);
     });
   }
 }
