@@ -537,5 +537,51 @@ types:
         },
       );
     });
+
+    test('round trips prefixed class and enum types', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/models.dart': '''
+class MyClass {
+  const MyClass(this.value);
+
+  final String value;
+}
+
+enum MyEnum { first, second }
+''',
+          'lib/hive_adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+import 'models.dart' as prefix;
+
+part 'hive_adapters.g.dart';
+
+@GenerateAdapters([
+  AdapterSpec<prefix.MyClass>(),
+  AdapterSpec<prefix.MyEnum>(),
+])
+void main() {
+  final classAdapter = MyClassAdapter();
+  final classWriter = BinaryWriterImpl(Hive);
+  classAdapter.write(classWriter, const prefix.MyClass('hi'));
+  final classCopy =
+      classAdapter.read(BinaryReaderImpl(classWriter.toBytes(), Hive));
+  assert(classCopy.value == 'hi');
+
+  final enumAdapter = MyEnumAdapter();
+  final enumWriter = BinaryWriterImpl(Hive);
+  enumAdapter.write(enumWriter, prefix.MyEnum.second);
+  final enumCopy =
+      enumAdapter.read(BinaryReaderImpl(enumWriter.toBytes(), Hive));
+  assert(enumCopy == prefix.MyEnum.second);
+}
+''',
+        },
+        run: 'lib/hive_adapters.dart',
+      );
+    });
   });
 }
