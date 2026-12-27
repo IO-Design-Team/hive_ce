@@ -19,11 +19,10 @@ class ColorAdapter extends TypeAdapter<Color> {
   Color read(BinaryReader reader) {
     final firstByte = reader.peekBytes(1)[0];
 
-    // `color.value` is 4 bytes long
-    // ints are written as 8 bytes
-    // Therefore the first byte of old color data is 0
-    // The first byte of new color data is the field count which is not 0
-    // Therefore if the first byte is 0, this is old color data
+    // Legacy ColorAdapter wrote `color.value` (uint32) via `writeInt`, which
+    // encodes ints as little-endian IEEE 754 float64. For any uint32 value,
+    // mantissa bits 0..20 are always 0, so the first byte is always 0.
+    // The new format starts with the non-zero field count (5).
     if (firstByte == 0) {
       // Support for reading data created by the old ColorAdapter
       return Color(reader.readInt());
@@ -35,6 +34,16 @@ class ColorAdapter extends TypeAdapter<Color> {
   @override
   void write(BinaryWriter writer, Color obj) =>
       _adapter.write(writer, HiveColor.fromColor(obj));
+
+  @override
+  int get hashCode => typeId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ColorAdapter &&
+          runtimeType == other.runtimeType &&
+          typeId == other.typeId;
 }
 
 /// Hive wrapper for the fields in [Color]
