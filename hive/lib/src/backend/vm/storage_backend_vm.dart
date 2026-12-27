@@ -100,8 +100,13 @@ class StorageBackendVm extends StorageBackend {
   Future open() async {
     readRaf = await fileIo.open(_file);
     _readOffset = 0;
-    writeRaf = await fileIo.open(_file, mode: FileMode.writeOnlyAppend);
-    writeOffset = await fileIo.length(writeRaf);
+    try {
+      writeRaf = await fileIo.open(_file, mode: FileMode.writeOnlyAppend);
+      writeOffset = await fileIo.length(writeRaf);
+    } catch (_) {
+      await fileIo.close(readRaf);
+      rethrow;
+    }
   }
 
   @override

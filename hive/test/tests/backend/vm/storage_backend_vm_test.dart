@@ -116,6 +116,22 @@ void main() {
         await backend.open();
         expect(backend.writeOffset, 123);
       });
+
+      test('closes readRaf if opening writeRaf fails', () async {
+        final file = MockFile();
+        final readRaf = MockRandomAccessFile();
+        when(file.open).thenAnswer((i) => Future.value(readRaf));
+        when(() => file.open(mode: FileMode.writeOnlyAppend))
+            .thenThrow(const FileSystemException('open failed'));
+        returnFutureVoid(when(readRaf.close));
+
+        final backend = _getBackend(file: file);
+        await expectLater(
+          backend.open,
+          throwsA(isA<FileSystemException>()),
+        );
+        verify(readRaf.close).called(1);
+      });
     });
 
     group('.initialize()', () {
