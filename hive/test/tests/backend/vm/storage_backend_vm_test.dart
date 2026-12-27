@@ -441,8 +441,8 @@ void main() {
         ]);
 
         expect(calls, 2);
-        verify(() => file.setPosition(first.length!)).called(1);
         expect(backend.writeOffset, first.length);
+        verify(() => file.setPosition(backend.writeOffset)).called(1);
       });
 
       test('keeps flush between queued writes', () async {
