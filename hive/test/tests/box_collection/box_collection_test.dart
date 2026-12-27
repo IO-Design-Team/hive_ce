@@ -106,6 +106,30 @@ void main() {
       expect(await catsBox.get('fluffy'), {'name': 'Fluffy', 'age': 4});
       expect(await catsBox.get('loki'), {'name': 'Loki', 'age': 2});
     });
+
+    test('concurrent .transaction() calls do not interfere', () async {
+      final collection = await _openCollection();
+      final catsBox = await collection.openBox<String>('cats');
+      await catsBox.clear();
+
+      await Future.wait([
+        collection.transaction(() async {
+          await catsBox.put('a1', 'v1');
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await catsBox.put('a2', 'v2');
+        }),
+        collection.transaction(() async {
+          await catsBox.put('b1', 'v3');
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await catsBox.put('b2', 'v4');
+        }),
+      ]);
+
+      expect(await catsBox.get('a1'), 'v1');
+      expect(await catsBox.get('a2'), 'v2');
+      expect(await catsBox.get('b1'), 'v3');
+      expect(await catsBox.get('b2'), 'v4');
+    });
   });
 
   group('CollectionBox', () {
