@@ -92,6 +92,10 @@ void main() {
 
     final badOut = Uint8List(32);
     expect(
+      () => nativeCrypt(key, iv, Uint8List(0), 0, 0, badOut, 0, encrypt: false),
+      throwsArgumentError,
+    );
+    expect(
       () =>
           nativeCrypt(key, iv, Uint8List(15), 0, 15, badOut, 0, encrypt: false),
       throwsArgumentError,
@@ -99,6 +103,23 @@ void main() {
     expect(
       () =>
           nativeCrypt(key, iv, Uint8List(16), 0, 16, badOut, 0, encrypt: false),
+      throwsArgumentError,
+    );
+    expect(
+      () => nativeCrypt(key, iv, Uint8List(5), 0, 6, badOut, 0, encrypt: true),
+      throwsRangeError,
+    );
+    expect(
+      () => nativeCrypt(
+        key,
+        iv,
+        Uint8List(5),
+        0,
+        5,
+        Uint8List(15),
+        0,
+        encrypt: true,
+      ),
       throwsArgumentError,
     );
     // Change a padding byte while keeping the final length byte intact.
@@ -112,6 +133,34 @@ void main() {
       validEnc,
       0,
       encrypt: true,
+    );
+    expect(
+      () => nativeCrypt(
+        key,
+        iv,
+        validEnc,
+        0,
+        16,
+        Uint8List(4),
+        0,
+        encrypt: false,
+      ),
+      throwsArgumentError,
+    );
+    final multiEnc = Uint8List(32);
+    nativeCrypt(key, iv, Uint8List(20), 0, 20, multiEnc, 0, encrypt: true);
+    expect(
+      () => nativeCrypt(
+        key,
+        iv,
+        multiEnc,
+        0,
+        32,
+        Uint8List(15),
+        0,
+        encrypt: false,
+      ),
+      throwsArgumentError,
     );
     final corruptedIv = Uint8List.fromList(iv)..[14] ^= 1;
     expect(
