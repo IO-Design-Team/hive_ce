@@ -25,47 +25,39 @@ extension LazyBoxX<T> on LazyBox<T> {
       _BoxListenable(this, keys?.toSet());
 }
 
-class _BoxListenable<T, B extends BoxBase<T>> extends ValueListenable<B> {
+class _BoxListenable<T, B extends BoxBase<T>> extends ChangeNotifier
+    implements ValueListenable<B> {
   final B box;
 
   final Set<dynamic>? keys;
 
-  final List<VoidCallback> _listeners = [];
-
-  StreamSubscription? _subscription;
+  StreamSubscription<BoxEvent>? _subscription;
 
   _BoxListenable(this.box, this.keys);
 
   @override
   void addListener(VoidCallback listener) {
-    if (_listeners.isEmpty) {
-      final keys = this.keys;
-      if (keys != null) {
-        _subscription = box.watch().listen((event) {
-          if (keys.contains(event.key)) {
-            for (final listener in _listeners) {
-              listener();
-            }
-          }
-        });
-      } else {
-        _subscription = box.watch().listen((_) {
-          for (final listener in _listeners) {
-            listener();
-          }
-        });
-      }
-    }
+    final hadListeners = hasListeners;
+    super.addListener(listener);
 
-    _listeners.add(listener);
+    if (!hadListeners) {
+      final keys = this.keys;
+      if (keys != null && keys.isEmpty) return;
+
+      _subscription = box.watch().listen((event) {
+        if (keys == null || keys.contains(event.key)) {
+          notifyListeners();
+        }
+      });
+    }
   }
 
   @override
   void removeListener(VoidCallback listener) {
-    _listeners.remove(listener);
+    super.removeListener(listener);
 
-    if (_listeners.isEmpty) {
-      _subscription?.cancel();
+    if (!hasListeners) {
+      unawaited(_subscription?.cancel());
       _subscription = null;
     }
   }
