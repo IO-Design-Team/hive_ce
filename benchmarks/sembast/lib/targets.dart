@@ -87,9 +87,10 @@ class _AesSembastCodec extends Codec<Object?, String> {
 @immutable
 class _AesSembastEncoder extends Converter<Object?, String> {
   static final _ivRandom = Random.secure();
-  final KeyParameter _key;
+  final PaddedBlockCipherImpl _cipher;
 
-  const _AesSembastEncoder(this._key);
+  _AesSembastEncoder(KeyParameter key)
+    : _cipher = _createAesCbcCipher(key, forEncryption: true);
 
   @override
   String convert(Object? input) {
@@ -100,7 +101,7 @@ class _AesSembastEncoder extends Converter<Object?, String> {
     }
 
     final encrypted = _processAesCbc(
-      _key,
+      _cipher,
       iv,
       utf8.encode(jsonEncode(input)),
       encrypt: true,
@@ -114,33 +115,81 @@ class _AesSembastEncoder extends Converter<Object?, String> {
 
 @immutable
 class _AesSembastDecoder extends Converter<String, Object?> {
-  final KeyParameter _key;
+  final PaddedBlockCipherImpl _cipher;
 
-  const _AesSembastDecoder(this._key);
+  _AesSembastDecoder(KeyParameter key)
+    : _cipher = _createAesCbcCipher(key, forEncryption: false);
 
   @override
   Object? convert(String input) {
     final bytes = base64Decode(input);
     final iv = Uint8List.sublistView(bytes, 0, 16);
     final ciphertext = Uint8List.sublistView(bytes, 16);
-    final decrypted = _processAesCbc(_key, iv, ciphertext, encrypt: false);
+    final decrypted = _processAesCbc(_cipher, iv, ciphertext, encrypt: false);
     return jsonDecode(utf8.decode(decrypted));
   }
 }
 
+PaddedBlockCipherImpl _createAesCbcCipher(
+  KeyParameter key, {
+  required bool forEncryption,
+}) => PaddedBlockCipherImpl(
+  PKCS7Padding(),
+  CBCBlockCipher(
+    _CachedKeyBlockCipher(
+      AESEngine(),
+      forEncryption: forEncryption,
+      params: key,
+    ),
+  ),
+);
+
 Uint8List _processAesCbc(
-  KeyParameter key,
+  PaddedBlockCipherImpl cipher,
   Uint8List iv,
   Uint8List input, {
   required bool encrypt,
 }) {
-  final cipher =
-      PaddedBlockCipherImpl(PKCS7Padding(), CBCBlockCipher(AESEngine()))..init(
-        encrypt,
-        PaddedBlockCipherParameters<ParametersWithIV<KeyParameter>, Null>(
-          ParametersWithIV<KeyParameter>(key, iv),
-          null,
-        ),
-      );
+  cipher.init(
+    encrypt,
+    PaddedBlockCipherParameters<ParametersWithIV<Null>, Null>(
+      ParametersWithIV<Null>(null, iv),
+      null,
+    ),
+  );
   return cipher.process(input);
+}
+
+class _CachedKeyBlockCipher implements BlockCipher {
+  final BlockCipher _cipher;
+  final bool _forEncryption;
+
+  _CachedKeyBlockCipher(
+    this._cipher, {
+    required bool forEncryption,
+    required CipherParameters params,
+  }) : _forEncryption = forEncryption {
+    _cipher.init(forEncryption, params);
+  }
+
+  @override
+  String get algorithmName => _cipher.algorithmName;
+
+  @override
+  int get blockSize => _cipher.blockSize;
+
+  @override
+  void init(bool forEncryption, CipherParameters? params) {
+    assert(forEncryption == _forEncryption);
+  }
+
+  @override
+  Uint8List process(Uint8List data) => _cipher.process(data);
+
+  @override
+  int processBlock(Uint8List inp, int inpOff, Uint8List out, int outOff) =>
+      _cipher.processBlock(inp, inpOff, out, outOff);
+
+  @override
+  void reset() => _cipher.reset();
 }
