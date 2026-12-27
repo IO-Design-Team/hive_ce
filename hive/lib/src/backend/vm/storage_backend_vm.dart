@@ -204,7 +204,7 @@ class StorageBackendVm extends StorageBackend {
         verbatim: verbatim,
       );
 
-      if (readFrame == null) {
+      if (readFrame == null || readFrame.key != frame.key) {
         throw HiveError(
           'Could not read value from box. Maybe your box is corrupted.',
         );

@@ -268,6 +268,22 @@ void main() {
         await readRaf.close();
       });
 
+      test('throws exception when read frame key does not match', () async {
+        final frameBytes = getFrameBytes([Frame('other', 123)]);
+        final readRaf = await getTempRaf(frameBytes);
+        final backend = _getBackend(readRaf: readRaf)
+          ..registry = TypeRegistryImpl.nullImpl;
+
+        final frame =
+            Frame('expected', 123, length: frameBytes.length, offset: 0);
+        await expectLater(
+          () => backend.readValue(frame),
+          throwsHiveError(['corrupted']),
+        );
+
+        await readRaf.close();
+      });
+
       test('skips sequential seeks but seeks again after a read error',
           () async {
         final first = getFrameBytes([Frame('k1', 123)]);
