@@ -54,10 +54,8 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     );
 
     final getters = getAccessorsResult.getters;
-    _verifyFieldIndices(getters);
-
     final setters = getAccessorsResult.setters;
-    _verifyFieldIndices(setters);
+    _verifyFieldIndices(getters, setters);
 
     adapterName ??= generateAdapterName(cls.displayName);
     final builder = cls.thisType.isEnum
@@ -241,20 +239,43 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     return GetAccessorsResult(getters, setters, newSchema);
   }
 
-  static void _verifyFieldIndices(List<AdapterField> fields) {
-    for (final field in fields) {
-      if (field.index < 0 || field.index > 255) {
-        throw 'Field numbers can only be in the range 0-255.';
-      }
+  static void _verifyFieldIndices(
+    List<AdapterField> getters,
+    List<AdapterField> setters,
+  ) {
+    if (getters.length > 255 || setters.length > 255) {
+      throw HiveError('A HiveType cannot have more than 255 fields.');
+    }
 
-      for (final otherField in fields) {
-        if (otherField == field) continue;
-        if (otherField.index == field.index) {
-          throw HiveError(
-            'Duplicate field number: ${field.index}. Fields "${field.name}" '
-            'and "${otherField.name}" have the same number.',
-          );
+    void verifyList(List<AdapterField> fields) {
+      for (final field in fields) {
+        if (field.index < 0 || field.index > 255) {
+          throw 'Field numbers can only be in the range 0-255.';
         }
+
+        for (final otherField in fields) {
+          if (otherField == field) continue;
+          if (otherField.index == field.index) {
+            throw HiveError(
+              'Duplicate field number: ${field.index}. Fields "${field.name}" '
+              'and "${otherField.name}" have the same number.',
+            );
+          }
+        }
+      }
+    }
+
+    verifyList(getters);
+    verifyList(setters);
+
+    final getterIndices = {for (final g in getters) g.name: g.index};
+    for (final setter in setters) {
+      final getterIndex = getterIndices[setter.name];
+      if (getterIndex != null && getterIndex != setter.index) {
+        throw HiveError(
+          'Mismatched field numbers for "${setter.name}": '
+          'getter has $getterIndex, setter has ${setter.index}.',
+        );
       }
     }
   }

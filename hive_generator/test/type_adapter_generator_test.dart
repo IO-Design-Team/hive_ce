@@ -232,5 +232,48 @@ void main() {
         );
       },
     );
+
+    test('throws when a type has more than 255 fields', () async {
+      final fields = List.generate(256, (i) => 'int f$i = 0;').join('\n  ');
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/too_many.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+
+part 'too_many.g.dart';
+
+@GenerateAdapters([AdapterSpec<TooMany>()])
+class TooMany {
+  $fields
+}
+''',
+        },
+        throws: 'A HiveType cannot have more than 255 fields.',
+      );
+    });
+
+    test('throws on mismatched getter and setter field indices', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/mismatched.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+
+part 'mismatched.g.dart';
+
+@HiveType(typeId: 0)
+class Mismatched {
+  @HiveField(0)
+  int get x => 0;
+
+  @HiveField(1)
+  set x(int value) {}
+}
+''',
+        },
+        throws: 'Mismatched field numbers for "x": getter has 0, setter has 1.',
+      );
+    });
   });
 }
