@@ -1,3 +1,10 @@
+## 2.7.0
+
+- `initFlutter` installs native AES-256-CBC acceleration using CommonCrypto on Apple platforms and a bundled C implementation on Android, Linux, and Windows
+- Flushes open boxes on `hidden` and `detached` app lifecycle states instead of `paused`, and deduplicates the lifecycle observer across `initFlutter` calls
+- Requires `hive_ce` `^2.27.0`
+- Updates README and API deprecation comments
+
 ## 2.6.4
 
 - Updates pub.dev metadata, README, library-level API documentation, and example app branding
