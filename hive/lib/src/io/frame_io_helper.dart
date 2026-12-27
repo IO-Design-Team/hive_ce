@@ -30,10 +30,12 @@ class FrameIoHelper extends FrameHelper {
   ) async {
     final raf = await openFile(path);
     try {
-      final fileReader = await fileIo.length(raf) > _bigBoxChunkSize
+      final fileLength = await fileIo.length(raf);
+      final fileReader = fileLength > _bigBoxChunkSize
           ? BufferedFileReader(raf, _bigBoxChunkSize)
           : BufferedFileReader(raf);
-      return await _KeyReader(fileReader).readKeys(keystore, cipher, keyCrc);
+      return await _KeyReader(fileReader, fileLength)
+          .readKeys(keystore, cipher, keyCrc);
     } finally {
       await fileIo.close(raf);
     }
@@ -64,10 +66,11 @@ class FrameIoHelper extends FrameHelper {
 
 class _KeyReader {
   final BufferedFileReader fileReader;
+  final int fileLength;
 
   late BinaryReaderImpl _reader;
 
-  _KeyReader(this.fileReader);
+  _KeyReader(this.fileReader, this.fileLength);
 
   Future<int> readKeys(
     Keystore keystore,
@@ -88,6 +91,9 @@ class _KeyReader {
       }
 
       final frameLength = _reader.peekUint32();
+      if (frameLength < 8 || frameOffset + frameLength > fileLength) {
+        return frameOffset;
+      }
       if (_reader.availableBytes < frameLength) {
         final available = await _load(frameLength);
         if (available < frameLength) return frameOffset;
