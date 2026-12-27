@@ -5,7 +5,7 @@ import 'package:hive_ce/src/crypto/aes_cbc_pkcs7.dart';
 import 'package:hive_ce/src/crypto/crc32.dart';
 
 export 'package:hive_ce/src/crypto/aes_cbc_pkcs7.dart'
-    show Aes256CbcAccelerator;
+    show Aes256CbcAccelerator, Aes256CbcOperation;
 export 'package:hive_ce/src/crypto/crc32.dart' show Crc32Accelerator;
 
 /// Installs [accelerator] in the current isolate for unsigned 32-bit seeds.
@@ -21,8 +21,8 @@ void installCrc32Accelerator(Crc32Accelerator accelerator) {
 /// and decryption with PKCS7 padding.
 ///
 /// The default `IsolatedHive` worker inherits the installed accelerator when
-/// it starts. Pass a top-level or static function and install it before
-/// initializing `IsolatedHive`.
+/// it starts. Pass an accelerator with top-level or static functions and
+/// install it before initializing `IsolatedHive`.
 void installAes256CbcAccelerator(Aes256CbcAccelerator accelerator) {
   AesCbcPkcs7.nativeCrypt = accelerator;
 }

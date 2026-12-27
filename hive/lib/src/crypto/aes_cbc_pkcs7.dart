@@ -3,24 +3,48 @@ import 'dart:typed_data';
 import 'package:hive_ce/src/crypto/aes_engine.dart';
 import 'package:meta/meta.dart';
 
-/// Native AES-256-CBC with PKCS7 padding accelerator.
+/// Native AES-256-CBC with PKCS7 padding encrypt or decrypt operation.
 ///
 /// [key] is 32 bytes and [iv] is 16 bytes. Processes [inpLength] bytes from
 /// [inp] starting at [inpOff], writes the result into [out] starting at
 /// [outOff], and returns the number of bytes written.
 ///
-/// Throws [ArgumentError] on invalid ciphertext length or padding when
-/// decrypting.
-typedef Aes256CbcAccelerator = int Function(
+/// The callback must treat [key], [iv], and [inp] as read-only. [inp] and
+/// [out] do not overlap. [out] has at least
+/// `inpLength + 16 - (inpLength % 16)` bytes available from [outOff] when
+/// encrypting, and at least [inpLength] bytes available when decrypting.
+///
+/// Decryption callbacks must throw [ArgumentError] on invalid ciphertext
+/// length or PKCS7 padding.
+typedef Aes256CbcOperation = int Function(
   Uint8List key,
   Uint8List iv,
   Uint8List inp,
   int inpOff,
   int inpLength,
   Uint8List out,
-  int outOff, {
-  required bool encrypt,
-});
+  int outOff,
+);
+
+/// Native AES-256-CBC with PKCS7 padding accelerator.
+///
+/// Pass top-level or static functions for [encrypt] and [decrypt] so the
+/// accelerator can be sent to the default `IsolatedHive` worker isolate.
+@immutable
+final class Aes256CbcAccelerator {
+  /// Creates an AES-256-CBC accelerator with [encrypt] and [decrypt]
+  /// callbacks.
+  const Aes256CbcAccelerator({
+    required this.encrypt,
+    required this.decrypt,
+  });
+
+  /// Encrypts plaintext with AES-256-CBC and PKCS7 padding.
+  final Aes256CbcOperation encrypt;
+
+  /// Decrypts ciphertext with AES-256-CBC and validates/strips PKCS7 padding.
+  final Aes256CbcOperation decrypt;
+}
 
 /// AES CBC implementation with PKCS7 padding
 @immutable
@@ -52,16 +76,7 @@ class AesCbcPkcs7 {
   ) {
     final native = nativeCrypt;
     if (native != null) {
-      return native(
-        _keyBytes,
-        iv,
-        inp,
-        inpOff,
-        inpLength,
-        out,
-        outOff,
-        encrypt: true,
-      );
+      return native.encrypt(_keyBytes, iv, inp, inpOff, inpLength, out, outOff);
     }
 
     final cbcV = Uint8List.fromList(iv);
@@ -106,16 +121,7 @@ class AesCbcPkcs7 {
   ) {
     final native = nativeCrypt;
     if (native != null) {
-      return native(
-        _keyBytes,
-        iv,
-        inp,
-        inpOff,
-        inpLength,
-        out,
-        outOff,
-        encrypt: false,
-      );
+      return native.decrypt(_keyBytes, iv, inp, inpOff, inpLength, out, outOff);
     }
 
     final inputBlocks = (inpLength + aesBlockSize - 1) ~/ aesBlockSize;

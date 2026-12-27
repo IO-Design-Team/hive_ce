@@ -537,21 +537,30 @@ class ZeroKeyCrcCipher extends HiveAesCipher {
   int calculateKeyCrc() => 0;
 }
 
-int _testAesAccelerator(
+const _testAesAccelerator = Aes256CbcAccelerator(
+  encrypt: _testAesOp,
+  decrypt: _testAesOp,
+);
+
+int _testAesOp(
   Uint8List key,
   Uint8List iv,
   Uint8List inp,
   int inpOff,
   int inpLength,
   Uint8List out,
-  int outOff, {
-  required bool encrypt,
-}) =>
+  int outOff,
+) =>
     0;
 
 void _runEntryCheck((IsolateEntryPoint, SendPort) args) {
   final (entry, out) = args;
   final port = ReceivePort();
   entry(port.sendPort);
-  out.send(identical(AesCbcPkcs7.nativeCrypt, _testAesAccelerator));
+  final native = AesCbcPkcs7.nativeCrypt;
+  out.send(
+    native != null &&
+        identical(native.encrypt, _testAesOp) &&
+        identical(native.decrypt, _testAesOp),
+  );
 }
