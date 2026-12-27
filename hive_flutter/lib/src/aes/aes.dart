@@ -58,6 +58,11 @@ external int _hiveAes256CbcCrypt(
 
 final _outLen = Uint64List(1);
 
+Uint8List _inputView(Uint8List bytes, int offset, int length) {
+  if (offset == 0 && length == bytes.length) return bytes;
+  return Uint8List.sublistView(bytes, offset, offset + length);
+}
+
 int _computeApple(
   Uint8List key,
   Uint8List iv,
@@ -81,8 +86,7 @@ int _computeApple(
     key.address,
     32,
     iv.address,
-    (inpOff == 0 ? inp : Uint8List.sublistView(inp, inpOff, inpOff + inpLength))
-        .address,
+    _inputView(inp, inpOff, inpLength).address,
     inpLength,
     (outOff == 0 ? out : Uint8List.sublistView(out, outOff)).address,
     out.length - outOff,
@@ -121,8 +125,7 @@ int _computeC(
     encrypt ? 1 : 0,
     key.address,
     iv.address,
-    (inpOff == 0 ? inp : Uint8List.sublistView(inp, inpOff, inpOff + inpLength))
-        .address,
+    _inputView(inp, inpOff, inpLength).address,
     inpLength,
     (outOff == 0 ? out : Uint8List.sublistView(out, outOff)).address,
     out.length - outOff,

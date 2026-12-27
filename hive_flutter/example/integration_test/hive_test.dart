@@ -43,10 +43,8 @@ void main() {
 
   testWidgets('initFlutter accelerates AES-256-CBC natively', (tester) async {
     await Hive.initFlutter();
-    final nativeCrypt = AesCbcPkcs7.nativeCrypt;
+    final nativeCrypt = AesCbcPkcs7.nativeCrypt!;
     addTearDown(() => AesCbcPkcs7.nativeCrypt = nativeCrypt);
-    expect(nativeCrypt, isNotNull);
-    if (nativeCrypt == null) return;
 
     final key = Uint8List.fromList(List.generate(32, (i) => i));
     final iv = Uint8List.fromList(List.generate(16, (i) => i + 32));
@@ -69,10 +67,7 @@ void main() {
       );
       final dEncLen = dartCipher.encrypt(iv, inp, 5, len, dartEnc, 3);
       expect(nEncLen, dEncLen);
-      expect(
-        Uint8List.sublistView(nativeEnc, 3, 3 + nEncLen),
-        Uint8List.sublistView(dartEnc, 3, 3 + dEncLen),
-      );
+      expect(nativeEnc, dartEnc);
 
       final nativeDec = Uint8List(len + 32);
       final nDecLen = nativeCrypt(
@@ -92,7 +87,6 @@ void main() {
       );
     }
 
-    // Invalid ciphertext length and corrupted padding throw ArgumentError
     final badOut = Uint8List(32);
     expect(
       () =>
@@ -104,7 +98,7 @@ void main() {
           nativeCrypt(key, iv, Uint8List(16), 0, 16, badOut, 0, encrypt: false),
       throwsArgumentError,
     );
-    // Corrupted internal PKCS7 padding byte must also throw
+    // Change a padding byte while keeping the final length byte intact.
     final validEnc = Uint8List(16);
     nativeCrypt(
       key,

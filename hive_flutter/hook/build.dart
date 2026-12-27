@@ -12,77 +12,52 @@ void main(List<String> args) async {
     if (!input.config.buildCodeAssets) return;
 
     final targetOS = input.config.code.targetOS;
-    await _buildZlib(input, output, targetOS);
-    await _buildAes(input, output, targetOS);
+
+    void addSystemLibrary(String assetName, String library) {
+      output.assets.code.add(
+        CodeAsset(
+          package: input.packageName,
+          name: assetName,
+          linkMode: DynamicLoadingSystem(Uri.file(library)),
+        ),
+      );
+    }
+
+    if ({OS.iOS, OS.macOS}.contains(targetOS)) {
+      addSystemLibrary(_zlibAssetName, '/usr/lib/libz.1.dylib');
+      addSystemLibrary(_aesAssetName, '/usr/lib/libSystem.B.dylib');
+    } else if ({OS.android, OS.linux, OS.windows}.contains(targetOS)) {
+      if (targetOS != OS.windows) {
+        addSystemLibrary(
+          _zlibAssetName,
+          targetOS == OS.android ? 'libz.so' : 'libz.so.1',
+        );
+      }
+
+      if (input.config.code.cCompiler == null) {
+        final algorithms = targetOS == OS.windows
+            ? 'CRC32 and AES-256-CBC'
+            : 'AES-256-CBC';
+        stderr.writeln(
+          'Warning: hive_ce_flutter is using Dart $algorithms on $targetOS '
+          'because no C compiler is configured. Configure the target C '
+          'toolchain to enable native acceleration.',
+        );
+      } else {
+        if (targetOS == OS.windows) {
+          await CBuilder.library(
+            name: 'hive_ce_zlib',
+            assetName: _zlibAssetName,
+            sources: ['src/zlib/crc32.c'],
+            defines: {'ZLIB_DLL': null},
+          ).run(input: input, output: output);
+        }
+        await CBuilder.library(
+          name: 'hive_ce_aes',
+          assetName: _aesAssetName,
+          sources: ['src/aes/aes256_cbc.c'],
+        ).run(input: input, output: output);
+      }
+    }
   });
-}
-
-Future<void> _buildZlib(
-  BuildInput input,
-  BuildOutputBuilder output,
-  OS targetOS,
-) async {
-  if (targetOS == OS.windows) {
-    if (input.config.code.cCompiler == null) {
-      stderr.writeln(
-        'Warning: hive_ce_flutter is using Dart CRC32 on $targetOS '
-        'because no C compiler is configured. Configure the target C '
-        'toolchain to enable native acceleration.',
-      );
-      return;
-    }
-    await CBuilder.library(
-      name: 'hive_ce_zlib',
-      assetName: _zlibAssetName,
-      sources: ['src/zlib/crc32.c'],
-      defines: {'ZLIB_DLL': null},
-    ).run(input: input, output: output);
-    return;
-  }
-
-  final library = switch (targetOS) {
-    OS.iOS || OS.macOS => '/usr/lib/libz.1.dylib',
-    OS.android => 'libz.so',
-    OS.linux => 'libz.so.1',
-    _ => null,
-  };
-  if (library == null) return;
-
-  output.assets.code.add(
-    CodeAsset(
-      package: input.packageName,
-      name: _zlibAssetName,
-      linkMode: DynamicLoadingSystem(Uri.file(library)),
-    ),
-  );
-}
-
-Future<void> _buildAes(
-  BuildInput input,
-  BuildOutputBuilder output,
-  OS targetOS,
-) async {
-  if ({OS.iOS, OS.macOS}.contains(targetOS)) {
-    output.assets.code.add(
-      CodeAsset(
-        package: input.packageName,
-        name: _aesAssetName,
-        linkMode: DynamicLoadingSystem(Uri.file('/usr/lib/libSystem.B.dylib')),
-      ),
-    );
-  } else if ({OS.android, OS.linux, OS.windows}.contains(targetOS)) {
-    if (input.config.code.cCompiler == null) {
-      stderr.writeln(
-        'Warning: hive_ce_flutter is using Dart AES-256-CBC on $targetOS '
-        'because no C compiler is configured. Configure the target C '
-        'toolchain to enable native acceleration.',
-      );
-    } else {
-      await CBuilder.library(
-        name: 'hive_ce_aes',
-        assetName: _aesAssetName,
-        sources: ['src/aes/aes256_cbc.c'],
-      ).run(input: input, output: output);
-    }
-  }
 }
