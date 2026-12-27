@@ -13,14 +13,18 @@ import 'package:sembast_storage_benchmark/targets.dart' as sembast_db;
 import 'package:sqflite_storage_benchmark/targets.dart' as sqlite;
 import 'package:storage_benchmark/runner.dart';
 
-Future<void> _initHive() async {
-  await Hive.initFlutter(Directory.current.absolute.path);
+void _checkNativeAccelerators() {
   if (Crc32.nativeCompute == null) {
     throw StateError('initFlutter did not install zlib');
   }
   if (AesCbcPkcs7.nativeCrypt == null) {
     throw StateError('initFlutter did not install native AES');
   }
+}
+
+Future<void> _initHive() async {
+  await Hive.initFlutter(Directory.current.absolute.path);
+  _checkNativeAccelerators();
   if (!Hive.isAdapterRegistered(0)) {
     Hive.registerAdapter(TestModelAdapter());
   }
@@ -28,12 +32,7 @@ Future<void> _initHive() async {
 
 Future<void> _initIsolatedHive() async {
   await IsolatedHive.initFlutter(subDirectory: Directory.current.absolute.path);
-  if (Crc32.nativeCompute == null) {
-    throw StateError('initFlutter did not install zlib');
-  }
-  if (AesCbcPkcs7.nativeCrypt == null) {
-    throw StateError('initFlutter did not install native AES');
-  }
+  _checkNativeAccelerators();
   if (!IsolatedHive.isAdapterRegistered(0)) {
     IsolatedHive.registerAdapter(TestModelAdapter());
   }

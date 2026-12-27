@@ -135,7 +135,7 @@ Browse and search your open Hive boxes directly inside Flutter DevTools with the
 <summary>Measurement details</summary>
 
 - macOS release build on an Apple M3 Max. All results are averages of three runs.
-- Hive CE and IsolatedHive use native CRC32 (zlib) and AES-256 via `Hive.initFlutter()` from `package:hive_ce_flutter`.
+- Hive CE and IsolatedHive use native CRC32 (zlib) and AES-256-CBC through their respective `initFlutter()` calls from `package:hive_ce_flutter`.
 - Standard, encrypted, and memory workloads use 10,000 structured objects keyed by string ID (including integers, UTF-8 strings, a double, a boolean, a UTC `DateTime`, a `List<String>`, and a `Map<String, String>`). Random reads and individual writes measure 1,000 operations.
 - Batch and individual writes include a flush where needed. Hive v4, sqflite, drift, and ObjectBox commit each individual write.
 - The open-and-read timing loads keys for lazy boxes and values for other databases. The memory read measures loading values for every database. Batch write memory includes creating the input values.
