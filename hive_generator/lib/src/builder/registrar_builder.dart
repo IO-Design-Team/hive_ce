@@ -23,7 +23,7 @@ class RegistrarBuilder implements Builder {
     final adapters = <String>[];
     Uri? registrarUri;
     await for (final input
-        in buildStep.findAssets(Glob('**/*.hive_registrar.info'))) {
+        in buildStep.findAssets(Glob('lib/**/*.hive_registrar.info'))) {
       final content = await buildStep.readAsString(input);
       final data = RegistrarIntermediate.fromJson(jsonDecode(content));
       final uri = data.uri;
@@ -106,19 +106,21 @@ extension IsolatedHiveRegistrar on IsolatedHiveInterface {
 ''');
 
     if (registrarUri != null) {
-      var registrarLocation = 'lib';
-
       final segments = registrarUri.pathSegments;
       // Skip the package segment and remove the file segment
-      final registrarPath = segments.sublist(1, segments.length - 1).join('/');
-      registrarLocation += '/$registrarPath';
+      final subSegments = segments.sublist(1, segments.length - 1);
+      final registrarLocation = [
+        'lib',
+        ...subSegments,
+        'hive_registrar.g.dart',
+      ].join('/');
 
-      registrarLocation += '/hive_registrar.g.dart';
-
-      buildStep.forceWriteAsString(
-        buildStep.asset(registrarLocation),
-        buffer.toString(),
-      );
+      final outputAsset = buildStep.asset(registrarLocation);
+      if (outputAsset == buildStep.allowedOutputs.single) {
+        await buildStep.writeAsString(outputAsset, buffer.toString());
+      } else {
+        buildStep.forceWriteAsString(outputAsset, buffer.toString());
+      }
     } else {
       await buildStep.writeAsString(
         buildStep.allowedOutputs.single,
