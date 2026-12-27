@@ -1,4 +1,0 @@
-# TEMPORARY: remove before merging (once hive_ce is published with #493)
-dependency_overrides:
-  hive_ce:
-    path: ../hive
