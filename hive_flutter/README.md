@@ -20,8 +20,8 @@ Flutter extension for [hive_ce](https://pub.dev/packages/hive_ce).
 
 - `Hive.initFlutter()` and `IsolatedHive.initFlutter()` for automatic storage directory setup
 - Built-in `ColorAdapter` and `TimeOfDayAdapter` registration
-- Native zlib CRC32 acceleration for faster opening of large boxes
-- Automatic flushing of open boxes when the app is paused
+- Native zlib CRC32 and AES-256-CBC acceleration for faster box opens and encrypted operations
+- Automatic flushing of open boxes when the app is hidden or detached
 
 ## Usage
 
