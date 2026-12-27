@@ -49,18 +49,10 @@ class RegistrarBuilder implements Builder {
     uris.sort();
 
     final ignores = <String>[];
-    String? buildConfigContent;
-    final buildConfigAsset = buildStep.asset('build.yaml');
-    if (await buildStep.canRead(buildConfigAsset)) {
-      buildConfigContent = await buildStep.readAsString(buildConfigAsset);
-    } else {
-      final buildConfigFile =
-          File(path.join(buildPackageRoot ?? '', 'build.yaml'));
-      if (buildConfigFile.existsSync()) {
-        buildConfigContent = buildConfigFile.readAsStringSync();
-      }
-    }
-    if (buildConfigContent != null) {
+    final buildConfigFile =
+        File(path.join(buildPackageRoot ?? '', 'build.yaml'));
+    if (buildConfigFile.existsSync()) {
+      final buildConfigContent = buildConfigFile.readAsStringSync();
       final buildConfig = loadYaml(buildConfigContent);
       final configIgnores = buildConfig?['targets']?[r'$default']?['builders']
                   ?['source_gen|combining_builder']?['options']
