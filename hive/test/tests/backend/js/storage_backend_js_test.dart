@@ -362,6 +362,66 @@ void main() async {
         expect(await backend.getKeys(), ['existing']);
         expect(await backend.getValues(), ['before']);
       });
+
+      test('serializes overlapping writeFrames and clear calls in FIFO order',
+          () async {
+        final db = await _getDbWith({});
+        final events = <String>[];
+        var txIndex = 0;
+        final backend = _TestStorageBackendJs(
+          db,
+          onGetWriteStore: (store) {
+            final id = ++txIndex;
+            events.add('start:$id');
+            store.transaction.addEventListener(
+              'complete',
+              (Event _) {
+                events.add('complete:$id');
+              }.toJS,
+            );
+          },
+        );
+
+        final f1 = backend.writeFrames([Frame('a', 1)]);
+        final f2 = backend.clear();
+        final f3 = backend.writeFrames([Frame('b', 2)]);
+        await Future.wait([f1, f2, f3]);
+
+        expect(
+          events,
+          [
+            'start:1',
+            'complete:1',
+            'start:2',
+            'complete:2',
+            'start:3',
+            'complete:3',
+          ],
+        );
+        expect(await backend.getKeys(), ['b']);
+        expect(await backend.getValues(), [2]);
+      });
+
+      test('recovers write queue after a failing writeFrames call', () async {
+        final db = await _getDbWith({'existing': 'before'});
+        final backend = _getBackend(db: db, registry: TypeRegistryImpl());
+
+        final failingWrite = backend.writeFrames([
+          Frame('existing', 'after'),
+          Frame('bad', Object()),
+        ]);
+        final queuedWrite = backend.writeFrames([Frame('next', 'ok')]);
+
+        await expectLater(failingWrite, throwsA(isA<HiveError>()));
+        await queuedWrite.timeout(const Duration(seconds: 5));
+
+        await backend.writeFrames([Frame('after', 'also-ok')]).timeout(
+          const Duration(seconds: 5),
+        );
+
+        expect(await backend.getKeys(), ['after', 'existing', 'next']);
+        expect(await backend.getValues(), ['also-ok', 'before', 'ok']);
+      });
     });
 
     test('.compact()', () async {
@@ -489,6 +549,33 @@ void main() async {
         );
         expect(createdNewDb, isTrue);
       });
+    });
+
+    test('.flush() waits for pending writeFrames calls to complete', () async {
+      final db = await _getDbWith({});
+      var completedTransactions = 0;
+      final backend = _TestStorageBackendJs(
+        db,
+        onGetWriteStore: (store) {
+          store.transaction.addEventListener(
+            'complete',
+            (Event _) {
+              completedTransactions++;
+            }.toJS,
+          );
+        },
+      );
+
+      final firstWrite = backend.writeFrames([Frame('key1', 'v1')]);
+      final secondWrite = backend.writeFrames([Frame('key2', 'v2')]);
+      expect(completedTransactions, 0);
+
+      await backend.flush();
+      expect(completedTransactions, 2);
+
+      await Future.wait([firstWrite, secondWrite]);
+      expect(await backend.getKeys(), ['key1', 'key2']);
+      expect(await backend.getValues(), ['v1', 'v2']);
     });
   });
 }
