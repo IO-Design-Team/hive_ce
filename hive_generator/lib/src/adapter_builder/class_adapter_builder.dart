@@ -34,18 +34,6 @@ class ClassAdapterBuilder extends AdapterBuilder {
     inPackage: 'hive_ce',
   );
 
-  /// [TypeChecker] for [Map].
-  final mapChecker =
-      const TypeChecker.typeNamed(Map, inPackage: 'core', inSdk: true);
-
-  /// [TypeChecker] for [Set].
-  final setChecker =
-      const TypeChecker.typeNamed(Set, inPackage: 'core', inSdk: true);
-
-  /// [TypeChecker] for [Iterable].
-  final iterableChecker =
-      const TypeChecker.typeNamed(Iterable, inPackage: 'core', inSdk: true);
-
   /// [TypeChecker] for [Uint8List].
   final uint8ListChecker = const TypeChecker.typeNamed(
     Uint8List,
@@ -242,12 +230,12 @@ class ClassAdapterBuilder extends AdapterBuilder {
     final suffix = _suffixFromType(type);
     if (hiveListChecker.isAssignableFromType(type)) {
       return '($variable as HiveList$suffix)$suffix.castHiveList()';
-    } else if (setChecker.isAssignableFromType(type)) {
+    } else if (type.isDartCoreSet) {
       return '($variable as Set$suffix)${_castIterable(type)}';
-    } else if (iterableChecker.isAssignableFromType(type) &&
+    } else if ((type.isDartCoreList || type.isDartCoreIterable) &&
         !isUint8List(type)) {
       return '($variable as List$suffix)${_castIterable(type)}';
-    } else if (mapChecker.isAssignableFromType(type)) {
+    } else if (type.isDartCoreMap) {
       return '($variable as Map$suffix)${_castMap(type)}';
     } else if (type.isDartCoreInt) {
       return '($variable as num$suffix)$suffix.toInt()';
@@ -260,8 +248,10 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
   /// Whether [type] is a [Map] or [Iterable]
   bool isMapOrIterable(DartType type) {
-    return iterableChecker.isAssignableFromType(type) ||
-        mapChecker.isAssignableFromType(type);
+    return type.isDartCoreList ||
+        type.isDartCoreIterable ||
+        type.isDartCoreSet ||
+        type.isDartCoreMap;
   }
 
   /// Whether [type] is [Uint8List]
@@ -275,11 +265,9 @@ class ClassAdapterBuilder extends AdapterBuilder {
     final suffix = _suffixFromType(type);
     if (isMapOrIterable(arg) && !isUint8List(arg)) {
       var cast = '';
-      // Using assignable because Set? is not exactly Set
-      if (setChecker.isAssignableFromType(type)) {
+      if (type.isDartCoreSet) {
         cast = '.toSet()';
-        // Using assignable because Iterable? is not exactly Iterable
-      } else if (iterableChecker.isAssignableFromType(type)) {
+      } else if (type.isDartCoreList || type.isDartCoreIterable) {
         cast = '.toList()';
       }
 
@@ -311,9 +299,14 @@ class ClassAdapterBuilder extends AdapterBuilder {
     code.writeln('.writeByte(${getters.length})');
     for (final field in getters) {
       final value = 'obj.${field.name}';
+      final converted = _convert(field.type, value, read: false);
+      final writeValue = converted ??
+          (field.type.isDartCoreIterable
+              ? '$value${_suffixFromType(field.type)}.toList()'
+              : value);
       code.writeln('''
       ..writeByte(${field.index})
-      ..write(${_convert(field.type, value, read: false) ?? value})''');
+      ..write($writeValue)''');
     }
     code.writeln(';');
 
