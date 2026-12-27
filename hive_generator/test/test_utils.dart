@@ -108,8 +108,11 @@ Future<void> expectGeneration({
   );
   if (run != null) {
     final part = path.setExtension(run, '.g.dart');
-    File(path.join(project.path, part))
-        .writeAsStringSync(_read(project, part, result)!);
+    final generated = _read(project, part, result);
+    if (generated == null) {
+      fail('Expected generated file $part');
+    }
+    File(path.join(project.path, part)).writeAsStringSync(generated);
     final execution = await Process.run(
       'dart',
       ['--enable-asserts', run],
