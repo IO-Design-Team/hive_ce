@@ -339,5 +339,33 @@ void main() {
         run: 'lib/skipped_positional.dart',
       );
     });
+
+    test('formats record types with import prefixes', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/item.dart': 'class Item {}',
+          'lib/record_holder.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'item.dart' as prefix;
+
+part 'record_holder.g.dart';
+
+@GenerateAdapters([AdapterSpec<RecordHolder>()])
+class RecordHolder {
+  RecordHolder(this.single, this.named);
+
+  final (prefix.Item,) single;
+  final (int, {prefix.Item item})? named;
+}
+
+void main() {
+  RecordHolderAdapter();
+}
+''',
+        },
+        run: 'lib/record_holder.dart',
+      );
+    });
   });
 }

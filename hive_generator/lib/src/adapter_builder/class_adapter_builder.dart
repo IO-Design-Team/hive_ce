@@ -164,6 +164,20 @@ class ClassAdapterBuilder extends AdapterBuilder {
   }
 
   String _typeName(DartType type) {
+    if (type is RecordType) {
+      final positional = type.positionalFields.map((f) => _typeName(f.type));
+      final named =
+          type.namedFields.map((f) => '${_typeName(f.type)} ${f.name}');
+      final parts = [
+        ...positional,
+        if (named.isNotEmpty) '{${named.join(', ')}}',
+      ];
+      final trailing =
+          type.positionalFields.length == 1 && type.namedFields.isEmpty
+              ? ','
+              : '';
+      return '(${parts.join(', ')}$trailing)${_suffixFromType(type)}';
+    }
     if (type is! InterfaceType) return type.getDisplayString();
     var result = '${_prefix(type)}${type.element.displayName}';
     if (type.typeArguments.isNotEmpty) {
