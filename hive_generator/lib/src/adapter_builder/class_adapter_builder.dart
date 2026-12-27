@@ -60,7 +60,8 @@ class ClassAdapterBuilder extends AdapterBuilder {
     // The remaining fields to initialize.
     final fields = setters.toList();
 
-    final returnCode = StringBuffer('return ${cls.displayName}(\n');
+    final className = '${_prefix(cls.thisType)}${cls.displayName}';
+    final returnCode = StringBuffer('return $className(\n');
     final fieldIndices = <int>{};
 
     for (final param in constr.formalParameters) {
@@ -127,7 +128,10 @@ class ClassAdapterBuilder extends AdapterBuilder {
 
     final String? defaultValue;
     if (!annotationDefaultIsNull) {
-      defaultValue = constantToString(field.annotationDefault);
+      defaultValue = constantToString(
+        field.annotationDefault,
+        prefix: _prefix,
+      );
     } else if (!constructorDefaultIsNull) {
       defaultValue = field.constructorDefault;
     } else {

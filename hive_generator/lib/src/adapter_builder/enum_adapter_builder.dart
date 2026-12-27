@@ -3,8 +3,12 @@ import 'package:hive_ce_generator/src/adapter_builder/adapter_builder.dart';
 
 /// Generates `read` and `write` method bodies for enum `TypeAdapter`s
 class EnumAdapterBuilder extends AdapterBuilder {
+  /// The optionally prefixed type name to emit in generated code
+  final String _className;
+
   /// Creates an [EnumAdapterBuilder] for [cls]
-  const EnumAdapterBuilder(super.cls, super.getters);
+  EnumAdapterBuilder(super.cls, super.getters, {String? className})
+      : _className = className ?? cls.displayName;
 
   @override
   String buildRead() {
@@ -18,7 +22,7 @@ class EnumAdapterBuilder extends AdapterBuilder {
     for (final field in getters) {
       code.writeln('''
         case ${field.index}:
-          return ${cls.displayName}.${field.name};''');
+          return $_className.${field.name};''');
     }
 
     final defaultField = getters.firstWhere(
@@ -27,7 +31,7 @@ class EnumAdapterBuilder extends AdapterBuilder {
     );
     code.writeln('''
       default:
-        return ${cls.displayName}.${defaultField.name};
+        return $_className.${defaultField.name};
       }''');
 
     return code.toString();
@@ -40,7 +44,7 @@ class EnumAdapterBuilder extends AdapterBuilder {
 
     for (final field in getters) {
       code.writeln('''
-        case ${cls.displayName}.${field.name}:
+        case $_className.${field.name}:
           writer.writeByte(${field.index});''');
     }
 

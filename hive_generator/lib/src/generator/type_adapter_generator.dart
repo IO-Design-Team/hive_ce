@@ -1,5 +1,6 @@
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
+import 'package:analyzer/dart/element/type.dart';
 import 'package:build/build.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce_generator/src/adapter_builder/adapter_builder.dart';
@@ -58,22 +59,23 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     _verifyFieldIndices(getters, setters);
 
     adapterName ??= generateAdapterName(cls.displayName);
+    final className = '${_prefix(cls.thisType, library)}${cls.displayName}';
     final builder = cls.thisType.isEnum
-        ? EnumAdapterBuilder(cls, getters)
+        ? EnumAdapterBuilder(cls, getters, className: className)
         : ClassAdapterBuilder(cls, getters, setters, library, converters);
 
     final content = '''
-    class $adapterName extends TypeAdapter<${cls.displayName}> {
+    class $adapterName extends TypeAdapter<$className> {
       @override
       final typeId = $typeId;
 
       @override
-      ${cls.displayName} read(BinaryReader reader) {
+      $className read(BinaryReader reader) {
         ${builder.buildRead()}
       }
 
       @override
-      void write(BinaryWriter writer, ${cls.displayName} obj) {
+      void write(BinaryWriter writer, $className obj) {
         ${builder.buildWrite()}
       }
 
@@ -90,6 +92,19 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     ''';
 
     return GenerateTypeAdapterResult(content, getAccessorsResult.schema);
+  }
+
+  static String _prefix(InterfaceType type, LibraryElement library) {
+    final element = type.element;
+    final name = element.displayName;
+    final fragment = library.firstFragment;
+    if (fragment.scope.lookup(name).getter == element) return '';
+    for (final prefix in fragment.prefixes) {
+      if (prefix.scope.lookup(name).getter == element) {
+        return '${prefix.name}.';
+      }
+    }
+    return '';
   }
 
   static Set<String> _getAllAccessorNames(InterfaceElement cls) {
@@ -152,8 +167,10 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
       for (final param in constr.formalParameters) {
         final freezedDefault = getFreezedDefault(param);
         if (freezedDefault != null) {
-          parameterDefaults[param.displayName] =
-              constantToString(freezedDefault);
+          parameterDefaults[param.displayName] = constantToString(
+            freezedDefault,
+            prefix: (t) => _prefix(t, library),
+          );
         } else {
           parameterDefaults[param.displayName] = param.defaultValueCode;
         }

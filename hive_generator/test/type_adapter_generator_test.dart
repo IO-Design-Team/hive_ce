@@ -275,5 +275,34 @@ class Mismatched {
         throws: 'Mismatched field numbers for "x": getter has 0, setter has 1.',
       );
     });
+
+    test('handles empty set default values', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/set_default.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+
+part 'set_default.g.dart';
+
+@HiveType(typeId: 0)
+class SetDefault {
+  @HiveField(0, defaultValue: <int>{})
+  Set<int> tags = const {};
+}
+
+void main() {
+  final empty = BinaryWriterImpl(Hive)..writeByte(0);
+  final setDefault =
+      SetDefaultAdapter().read(BinaryReaderImpl(empty.toBytes(), Hive));
+  assert(setDefault.tags.isEmpty);
+}
+''',
+        },
+        run: 'lib/set_default.dart',
+      );
+    });
   });
 }
