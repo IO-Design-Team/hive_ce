@@ -1,3 +1,4 @@
+import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/binary/frame.dart';
 import 'package:hive_ce/src/box/keystore.dart';
 import 'package:mocktail/mocktail.dart';
@@ -72,6 +73,15 @@ void main() {
       keystore.updateAutoIncrement(7);
       expect(keystore.autoIncrement(), 8);
       expect(keystore.autoIncrement(), 9);
+    });
+
+    test('.autoIncrement() throws when uint32 key space is exhausted', () {
+      final keystore = Keystore.debug();
+      keystore.updateAutoIncrement(0xFFFFFFFF);
+      expect(
+        keystore.autoIncrement,
+        throwsA(isA<HiveError>()),
+      );
     });
 
     group('.updateAutoIncrement()', () {

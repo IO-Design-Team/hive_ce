@@ -100,6 +100,9 @@ class Keystore<E> {
 
   /// Not part of public API
   int autoIncrement() {
+    if (_autoIncrement >= 0xFFFFFFFF) {
+      throw HiveError('Integer keys need to be in the range 0 - 0xFFFFFFFF');
+    }
     return ++_autoIncrement;
   }
 
