@@ -63,12 +63,19 @@ class ClassAdapterBuilder extends AdapterBuilder {
     final className = '${_prefix(cls.thisType)}${cls.displayName}';
     final returnCode = StringBuffer('return $className(\n');
     final fieldIndices = <int>{};
+    final skippedPositionalDefaults = <String>[];
 
     for (final param in constr.formalParameters) {
       var field = fields.firstWhereOrNull((it) => it.name == param.displayName);
       // Final fields
       field ??= getters.firstWhereOrNull((it) => it.name == param.displayName);
       if (field != null) {
+        if (param.isPositional && skippedPositionalDefaults.isNotEmpty) {
+          for (final skippedDefault in skippedPositionalDefaults) {
+            returnCode.writeln('$skippedDefault,');
+          }
+          skippedPositionalDefaults.clear();
+        }
         fieldIndices.add(field.index);
         if (param.isNamed) {
           returnCode.write('${param.displayName}: ');
@@ -76,6 +83,8 @@ class ClassAdapterBuilder extends AdapterBuilder {
         returnCode.write(_value(param.type, field));
         returnCode.writeln(',');
         fields.remove(field);
+      } else if (param.isOptionalPositional) {
+        skippedPositionalDefaults.add(param.defaultValueCode ?? 'null');
       }
     }
 

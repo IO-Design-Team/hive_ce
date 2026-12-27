@@ -260,5 +260,40 @@ void main() {
         run: 'lib/set_default.dart',
       );
     });
+
+    test('preserves skipped optional positional constructor defaults',
+        () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/skipped_positional.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+
+part 'skipped_positional.g.dart';
+
+@GenerateAdapters([
+  AdapterSpec<SkippedPositional>(ignoredFields: {'ignored'}),
+])
+class SkippedPositional {
+  SkippedPositional([this.ignored = 'default', this.kept = 0]);
+
+  final String ignored;
+  final int kept;
+}
+
+void main() {
+  final adapter = SkippedPositionalAdapter();
+  final writer = BinaryWriterImpl(Hive);
+  adapter.write(writer, SkippedPositional('custom', 42));
+  final copy = adapter.read(BinaryReaderImpl(writer.toBytes(), Hive));
+  assert(copy.ignored == 'default' && copy.kept == 42);
+}
+''',
+        },
+        run: 'lib/skipped_positional.dart',
+      );
+    });
   });
 }
