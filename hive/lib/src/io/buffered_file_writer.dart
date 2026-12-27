@@ -20,36 +20,24 @@ class BufferedFileWriter {
     final length = bytes.length;
     if (length == 0) return null;
 
-    if (_offset + length < _buffer.length) {
-      _buffer.setRange(_offset, _offset + length, bytes);
-      _offset += length;
-      return null;
-    }
-
-    return _writeAsync(bytes);
-  }
-
-  Future<void> _writeAsync(List<int> bytes) async {
-    final length = bytes.length;
     if (_offset + length > _buffer.length) {
-      await flush();
+      final pending = flush();
+      if (pending != null) return _finishWrite(pending, bytes);
     }
 
     if (length >= _buffer.length) {
-      await _file.writeFrom(bytes);
-      return;
+      return _writeFrom(bytes);
     }
 
     _buffer.setRange(_offset, _offset + length, bytes);
     _offset += length;
-
-    if (_offset == _buffer.length) {
-      await flush();
-    }
+    return _offset == _buffer.length ? flush() : null;
   }
 
-  Future<void> _flushAsync(int length) async {
-    await _file.writeFrom(Uint8List.sublistView(_buffer, 0, length));
+  Future<void> _finishWrite(Future<void> pending, List<int> bytes) async {
+    await pending;
+    final write = this.write(bytes);
+    if (write != null) await write;
   }
 
   /// Not part of public API
@@ -57,6 +45,10 @@ class BufferedFileWriter {
     if (_offset == 0) return null;
     final length = _offset;
     _offset = 0;
-    return _flushAsync(length);
+    return _writeFrom(Uint8List.sublistView(_buffer, 0, length));
+  }
+
+  Future<void>? _writeFrom(List<int> bytes) {
+    return _file.writeFrom(bytes);
   }
 }
