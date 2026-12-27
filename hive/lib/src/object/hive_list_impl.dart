@@ -1,3 +1,6 @@
+// Deprecated: https://docs.hive.isar.community/deprecated/hive_list
+// Kept for backwards compatibility only; avoid new work here.
+
 import 'dart:collection';
 
 import 'package:hive_ce/hive_ce.dart';

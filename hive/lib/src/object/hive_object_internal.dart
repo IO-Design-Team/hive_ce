@@ -1,3 +1,6 @@
+// Deprecated: https://docs.hive.isar.community/deprecated/hive_object
+// Kept for backwards compatibility only; avoid new work here.
+
 part of 'hive_object.dart';
 
 /// Not part of public API

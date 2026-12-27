@@ -1,3 +1,6 @@
+// Deprecated: https://docs.hive.isar.community/deprecated/hive_type_annotations
+// Kept for backwards compatibility only; avoid new work here.
+
 import 'package:meta/meta_meta.dart';
 import 'package:meta/meta.dart';
 
