@@ -55,6 +55,43 @@ void main() {
         await _openCollection();
         expect(hive.homePath, 'MYPATH');
       });
+      test('adds new boxes when reopening an existing collection', () async {
+        final dir = isBrowser ? null : await getTempDir();
+        final name =
+            'UpgradeCollection-${DateTime.timestamp().millisecondsSinceEpoch}';
+
+        final first = await BoxCollection.open(name, {'cats'}, path: dir?.path);
+        final cats1 = await first.openBox<String>('cats');
+        await cats1.put('fluffy', 'Fluffy');
+        await Hive.close();
+        first.close();
+
+        final second = await BoxCollection.open(
+          name,
+          {'cats', 'birds'},
+          path: dir?.path,
+        );
+        final cats2 = await second.openBox<String>('cats');
+        final birds2 = await second.openBox<String>('birds');
+        expect(await cats2.get('fluffy'), 'Fluffy');
+        await birds2.put('kiwi', 'Kiwi');
+        await Hive.close();
+        second.close();
+
+        final third = await BoxCollection.open(
+          name,
+          {'cats', 'birds'},
+          path: dir?.path,
+        );
+        addTearDown(() async {
+          await Hive.close();
+          third.close();
+        });
+        final cats3 = await third.openBox<String>('cats');
+        final birds3 = await third.openBox<String>('birds');
+        expect(await cats3.get('fluffy'), 'Fluffy');
+        expect(await birds3.get('kiwi'), 'Kiwi');
+      });
     });
     test('.openBox', () async {
       final collection = await _openCollection();

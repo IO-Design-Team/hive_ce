@@ -27,17 +27,32 @@ class BoxCollection implements implementation.BoxCollection {
     String? path,
     HiveCipher? key,
   }) async {
-    final request = window.self.indexedDB.open(name, 1);
-    request.onupgradeneeded = (IDBVersionChangeEvent event) {
-      final db = (event.target as IDBOpenDBRequest).result as IDBDatabase;
-      for (final name in boxNames) {
-        db.createObjectStore(
-          name,
+    void onUpgrade(IDBVersionChangeEvent event, Iterable<String> stores) {
+      final upgradedDb =
+          (event.target as IDBOpenDBRequest).result as IDBDatabase;
+      for (final boxName in stores) {
+        upgradedDb.createObjectStore(
+          boxName,
           IDBObjectStoreParameters(autoIncrement: true),
         );
       }
-    }.toJS;
-    final db = await request.asFuture<IDBDatabase>();
+    }
+
+    final request = window.self.indexedDB.open(name);
+    request.onupgradeneeded =
+        ((IDBVersionChangeEvent event) => onUpgrade(event, boxNames)).toJS;
+    var db = await request.asFuture<IDBDatabase>();
+    final missingStores = boxNames
+        .where((boxName) => !db.objectStoreNames.contains(boxName))
+        .toList();
+    if (missingStores.isNotEmpty) {
+      final nextVersion = db.version + 1;
+      db.close();
+      final upgradeRequest = window.self.indexedDB.open(name, nextVersion);
+      upgradeRequest.onupgradeneeded = ((IDBVersionChangeEvent event) =>
+          onUpgrade(event, missingStores)).toJS;
+      db = await upgradeRequest.asFuture<IDBDatabase>();
+    }
     return BoxCollection(db, boxNames);
   }
 
