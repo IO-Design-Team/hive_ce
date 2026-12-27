@@ -13,12 +13,14 @@ import 'package:hive_ce/src/isolate/handler/isolated_box_handler.dart';
 import 'package:hive_ce/src/isolate/handler/isolated_hive_handler.dart';
 import 'package:hive_ce/src/isolate/isolate_transfer.dart';
 import 'package:hive_ce/src/isolate/isolated_hive_impl/hive_isolate_name.dart';
+import 'package:hive_ce/src/isolate/isolated_hive_impl/impl/isolated_hive_impl_vm.dart';
 import 'package:hive_ce/src/registry/type_registry_impl.dart';
 import 'package:hive_ce/src/util/logger.dart';
 import 'package:isolate_channel/isolate_channel.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
+import '../../integration/isolate_test.dart';
 import '../common.dart';
 import '../mocks.dart';
 
@@ -221,6 +223,48 @@ void main() {
         // Reopening succeeds without an explicit unregisterBox call
         await hiveChannel.invokeMethod('openBox', openArgs);
         expect(await boxChannel.invokeMethod('length', {'name': boxName}), 0);
+      },
+    );
+  });
+
+  group('IsolatedHiveImpl VM lifecycle', () {
+    test(
+      'retries init cleanly after spawnHiveIsolate fails and deduplicates concurrent init',
+      () async {
+        final hive = IsolatedHiveImpl();
+        addTearDown(hive.close);
+        final dir = await getTempDir();
+
+        var attempts = 0;
+        hive.spawnHiveIsolate = () {
+          attempts++;
+          if (attempts == 1) {
+            return Future.error(StateError('spawn failed'));
+          }
+          return spawnIsolate(
+            createIsolateEntryPoint(),
+            debugName: hiveIsolateName,
+            onConnect: hive.onConnect,
+            onExit: hive.onExit,
+          );
+        };
+
+        final ins = StubIns();
+        await expectLater(
+          hive.init(dir.path, isolateNameServer: ins),
+          throwsStateError,
+        );
+
+        // Concurrent retry calls should share one spawn call
+        await Future.wait([
+          hive.init(dir.path, isolateNameServer: ins),
+          hive.init(dir.path, isolateNameServer: ins),
+        ]);
+        expect(attempts, 2);
+
+        final box = await hive.openBox(generateBoxName());
+        await box.put('a', 1);
+        expect(await box.get('a'), 1);
       },
     );
   });

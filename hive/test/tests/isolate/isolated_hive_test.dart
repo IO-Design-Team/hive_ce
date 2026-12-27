@@ -36,14 +36,54 @@ void main() {
 
     test('.init()', () async {
       final hive = IsolatedHiveImpl();
+      addTearDown(hive.close);
+      final dir = isBrowser ? null : await getTempDir();
       await expectLater(
-        hive.init('MYPATH', isolateNameServer: StubIns()),
+        hive.init(dir?.path, isolateNameServer: StubIns()),
         completes,
       );
 
       // Multiple init calls should work
-      expect(hive.init('MYPATH', isolateNameServer: StubIns()), completes);
+      await expectLater(
+        hive.init(dir?.path, isolateNameServer: StubIns()),
+        completes,
+      );
     });
+
+    test('concurrent .init() calls succeed', () async {
+      final hive = IsolatedHiveImpl();
+      addTearDown(hive.close);
+      final dir = isBrowser ? null : await getTempDir();
+      final ins = StubIns();
+      await Future.wait([
+        hive.init(dir?.path, isolateNameServer: ins),
+        hive.init(dir?.path, isolateNameServer: ins),
+      ]);
+      final box = await hive.openBox(generateBoxName());
+      await box.put('k', 'v');
+      expect(await box.get('k'), 'v');
+    });
+
+    test(
+      'methods throw HiveError before init and flush returns cleanly',
+      () async {
+        final hive = IsolatedHiveImpl();
+        await expectLater(hive.flush(), completes);
+        await expectLater(
+          () => hive.openBox('box'),
+          throwsHiveError(['not initialized']),
+        );
+        await expectLater(
+          () => hive.boxExists('box'),
+          throwsHiveError(['not initialized']),
+        );
+        await expectLater(
+          () => hive.deleteBoxFromDisk('box'),
+          throwsHiveError(['not initialized']),
+        );
+      },
+      skip: isBrowser,
+    );
 
     group('.openBox()', () {
       group('box already open', () {

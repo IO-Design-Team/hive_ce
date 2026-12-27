@@ -18,9 +18,10 @@ import 'package:isolate_channel/isolate_channel.dart';
 /// Handles Hive operations in an isolate
 class IsolatedHiveImpl extends TypeRegistryImpl
     implements IsolatedHiveInterface, HiveIsolate {
-  late final IsolateNameServer? _isolateNameServer;
+  IsolateNameServer? _isolateNameServer;
 
   IsolateConnection? _connection;
+  Future<IsolateConnection>? _connecting;
 
   late final IsolateMethodChannel _hiveChannel;
   late final IsolateMethodChannel _boxChannel;
@@ -67,50 +68,66 @@ class IsolatedHiveImpl extends TypeRegistryImpl
   set spawnHiveIsolate(Future<IsolateConnection> Function() spawnHiveIsolate) =>
       _spawnHiveIsolate = spawnHiveIsolate;
 
+  IsolateMethodChannel get _requireHiveChannel {
+    if (_connection == null) {
+      throw HiveError('IsolatedHive is not initialized');
+    }
+    return _hiveChannel;
+  }
+
   @override
   Future<void> init(
     String? path, {
     IsolateNameServer? isolateNameServer,
   }) async {
     if (_connection == null) {
-      _isolateNameServer = isolateNameServer;
+      _isolateNameServer ??= isolateNameServer;
 
-      if (Logger.noIsolateNameServerWarning && _isolateNameServer == null) {
-        Logger.w(HiveWarning.noIsolateNameServer);
+      try {
+        await (_connecting ??= _connect());
+      } catch (_) {
+        _connecting = null;
+        rethrow;
       }
-
-      final send =
-          _isolateNameServer?.lookupPortByName(hiveIsolateName) as SendPort?;
-
-      IsolateConnection connection;
-      if (send != null) {
-        try {
-          var connectFuture = connectToIsolate(send);
-
-          // Sometimes the INS does not get cleared on a hot restart
-          // This results in the send port being stale
-          // This would be unsafe in release mode
-          if (kDebugMode) {
-            connectFuture =
-                connectFuture.timeout(const Duration(milliseconds: 250));
-          }
-          connection = await connectFuture;
-        } on TimeoutException {
-          connection = await _spawnHiveIsolate();
-        }
-      } else {
-        connection = await _spawnHiveIsolate();
-      }
-      _connection = connection;
-
-      _hiveChannel = IsolateMethodChannel('hive', connection);
-      _boxChannel = IsolateMethodChannel('box', connection);
     }
 
     return await _hiveChannel.invokeMethod(
       'init',
       {'path': path, 'logger_level': Logger.level.name},
     );
+  }
+
+  Future<IsolateConnection> _connect() async {
+    if (Logger.noIsolateNameServerWarning && _isolateNameServer == null) {
+      Logger.w(HiveWarning.noIsolateNameServer);
+    }
+
+    final send =
+        _isolateNameServer?.lookupPortByName(hiveIsolateName) as SendPort?;
+
+    IsolateConnection connection;
+    if (send != null) {
+      try {
+        var connectFuture = connectToIsolate(send);
+
+        // Sometimes the INS does not get cleared on a hot restart
+        // This results in the send port being stale
+        // This would be unsafe in release mode
+        if (kDebugMode) {
+          connectFuture =
+              connectFuture.timeout(const Duration(milliseconds: 250));
+        }
+        connection = await connectFuture;
+      } on TimeoutException {
+        connection = await _spawnHiveIsolate();
+      }
+    } else {
+      connection = await _spawnHiveIsolate();
+    }
+    _hiveChannel = IsolateMethodChannel('hive', connection);
+    _boxChannel = IsolateMethodChannel('box', connection);
+    _connection = connection;
+    return connection;
   }
 
   Future<IsolatedBoxBase<E>> _openBox<E>(
@@ -305,7 +322,7 @@ class IsolatedHiveImpl extends TypeRegistryImpl
     if (box != null) {
       await box.deleteFromDisk();
     } else {
-      await _hiveChannel.invokeMethod(
+      await _requireHiveChannel.invokeMethod(
         'deleteBoxFromDisk',
         {'name': name.toLowerCase(), 'path': path},
       );
@@ -322,6 +339,6 @@ class IsolatedHiveImpl extends TypeRegistryImpl
   }
 
   @override
-  Future<bool> boxExists(String name, {String? path}) => _hiveChannel
+  Future<bool> boxExists(String name, {String? path}) => _requireHiveChannel
       .invokeMethod('boxExists', {'name': name.toLowerCase(), 'path': path});
 }
