@@ -54,22 +54,31 @@ void main() {
       addTearDown(() => AesCbcPkcs7.nativeCrypt = previous);
 
       final calls = <(int, int, int, bool)>[];
-      installAes256CbcAccelerator((
-        keyBytes,
-        ivBytes,
-        inp,
-        inpOff,
-        inpLength,
-        out,
-        outOff, {
-        required encrypt,
-      }) {
+      int recordCall(
+        Uint8List keyBytes,
+        Uint8List ivBytes,
+        Uint8List inp,
+        int inpOff,
+        int inpLength,
+        Uint8List out,
+        int outOff,
+        bool encrypt,
+      ) {
         expect(keyBytes, key);
         expect(ivBytes.length, 16);
         calls.add((inpOff, inpLength, outOff, encrypt));
         out.setRange(outOff, outOff + inpLength, inp, inpOff);
         return inpLength;
-      });
+      }
+
+      installAes256CbcAccelerator(
+        Aes256CbcAccelerator(
+          encrypt: (k, iv, inp, inpOff, inpLength, out, outOff) =>
+              recordCall(k, iv, inp, inpOff, inpLength, out, outOff, true),
+          decrypt: (k, iv, inp, inpOff, inpLength, out, outOff) =>
+              recordCall(k, iv, inp, inpOff, inpLength, out, outOff, false),
+        ),
+      );
 
       final plain = Uint8List.fromList([0, 0, 10, 20, 30, 40]);
       final hiveCipher = HiveAesCipher(key);
