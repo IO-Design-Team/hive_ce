@@ -143,9 +143,9 @@ class HiveListImpl<E extends HiveObjectMixin>
   @override
   void operator []=(int index, E value) {
     _checkElementIsValid(value);
-    value.linkHiveList(this);
 
     final oldValue = delegate[index];
+    value.linkHiveList(this);
     delegate[index] = value;
 
     oldValue.unlinkHiveList(this);
@@ -160,11 +160,14 @@ class HiveListImpl<E extends HiveObjectMixin>
 
   @override
   void addAll(Iterable<E> iterable) {
-    for (final element in iterable) {
+    final elements = iterable.toList(growable: false);
+    for (final element in elements) {
       _checkElementIsValid(element);
+    }
+    for (final element in elements) {
       element.linkHiveList(this);
     }
-    delegate.addAll(iterable);
+    delegate.addAll(elements);
   }
 
   @override
