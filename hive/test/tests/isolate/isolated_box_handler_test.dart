@@ -1,19 +1,28 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/binary/binary_reader_impl.dart';
 import 'package:hive_ce/src/binary/binary_writer_impl.dart';
 import 'package:hive_ce/src/hive_impl.dart';
+import 'package:hive_ce/src/isolate/handler/isolate_entry_point.dart';
 import 'package:hive_ce/src/isolate/handler/isolated_box_handler.dart';
+import 'package:hive_ce/src/isolate/handler/isolated_hive_handler.dart';
 import 'package:hive_ce/src/isolate/isolate_transfer.dart';
+import 'package:hive_ce/src/isolate/isolated_hive_impl/hive_isolate_name.dart';
 import 'package:hive_ce/src/registry/type_registry_impl.dart';
+import 'package:hive_ce/src/util/logger.dart';
 import 'package:isolate_channel/isolate_channel.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:test/test.dart';
 
 import '../common.dart';
+import '../mocks.dart';
+
+class _MockIsolateEventSink extends Mock implements IsolateEventSink {}
 
 Object _packBatch(Iterable<dynamic> values) {
   final writer = BinaryWriterImpl(TypeRegistryImpl.nullImpl);
@@ -100,6 +109,118 @@ void main() {
         for (var i = 0; i < payloads.length; i++) {
           _expectStored(handler, keys[i], payloads[i]);
         }
+      },
+    );
+
+    test(
+      'handleHiveMethodCall closes handlers on unregister and delete',
+      () async {
+        final dir = await getTempDir();
+        Hive.init(dir.path);
+        addTearDown(Hive.close);
+
+        final connection = IsolateConnection(
+          receive: const Stream.empty(),
+          close: () {},
+        );
+        addTearDown(connection.close);
+
+        (IsolatedBoxHandler, bool Function()) createMockHandler(String name) {
+          final box = MockBox<Uint8List>();
+          var canceled = false;
+          final controller = StreamController<BoxEvent>(
+            onCancel: () => canceled = true,
+          );
+          when(() => box.name).thenReturn(name);
+          when(() => box.watch(key: any(named: 'key')))
+              .thenAnswer((_) => controller.stream);
+          final handler = IsolatedBoxHandler(box, connection)
+            ..onListen(1, _MockIsolateEventSink());
+          return (handler, () => canceled);
+        }
+
+        final boxHandlers = <String, IsolatedBoxHandler>{};
+
+        // unregisterBox removes and closes the handler
+        final (unregHandler, isUnregCanceled) = createMockHandler('unreg');
+        boxHandlers['unreg'] = unregHandler;
+        await handleHiveMethodCall(
+          IsolateMethodCall('hive', 'unregisterBox', {'name': 'unreg'}),
+          connection,
+          boxHandlers,
+        );
+        expect(boxHandlers, isNot(contains('unreg')));
+        expect(isUnregCanceled(), isTrue);
+
+        // deleteBoxFromDisk removes and closes the handler
+        final (delHandler, isDelCanceled) = createMockHandler('del');
+        boxHandlers['del'] = delHandler;
+        await handleHiveMethodCall(
+          IsolateMethodCall(
+            'hive',
+            'deleteBoxFromDisk',
+            {'name': 'del', 'path': dir.path},
+          ),
+          connection,
+          boxHandlers,
+        );
+        expect(boxHandlers, isNot(contains('del')));
+        expect(isDelCanceled(), isTrue);
+      },
+    );
+
+    test(
+      'isolateEntryPoint removes handler on close and deleteFromDisk',
+      () async {
+        final dir = await getTempDir();
+        final connection = await spawnIsolate(
+          isolateEntryPoint,
+          debugName: hiveIsolateName,
+        );
+        addTearDown(connection.close);
+
+        final hiveChannel = IsolateMethodChannel('hive', connection);
+        final boxChannel = IsolateMethodChannel('box', connection);
+
+        await hiveChannel.invokeMethod('init', {
+          'path': dir.path,
+          'logger_level': Logger.level.name,
+        });
+
+        final boxName = generateBoxName();
+        final openArgs = {
+          'name': boxName,
+          'lazy': false,
+          'crashRecovery': true,
+          'path': dir.path,
+        };
+
+        await hiveChannel.invokeMethod('openBox', openArgs);
+        await boxChannel.invokeMethod('close', {'name': boxName});
+        await expectLater(
+          () => boxChannel.invokeMethod('length', {'name': boxName}),
+          throwsA(
+            isA<IsolateException>()
+                .having((e) => e.code, 'code', 'no_box_handler'),
+          ),
+        );
+
+        // Reopening succeeds without an explicit unregisterBox call
+        await hiveChannel.invokeMethod('openBox', openArgs);
+        expect(await boxChannel.invokeMethod('length', {'name': boxName}), 0);
+
+        await boxChannel.invokeMethod('deleteFromDisk', {'name': boxName});
+        await expectLater(
+          () => boxChannel.invokeMethod('length', {'name': boxName}),
+          throwsA(
+            isA<IsolateException>()
+                .having((e) => e.code, 'code', 'no_box_handler'),
+          ),
+        );
+
+        // Reopening succeeds without an explicit unregisterBox call
+        await hiveChannel.invokeMethod('openBox', openArgs);
+        expect(await boxChannel.invokeMethod('length', {'name': boxName}), 0);
       },
     );
   });

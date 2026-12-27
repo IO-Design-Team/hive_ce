@@ -108,7 +108,8 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
     return values;
   }
 
-  void _close() {
+  /// Cancels active watch subscriptions for this box handler
+  void close() {
     for (final subscription in _subscriptions.values) {
       subscription.cancel();
     }
@@ -166,10 +167,10 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
         return await box.clear();
       case 'close':
         await box.close();
-        _close();
+        close();
       case 'deleteFromDisk':
         await box.deleteFromDisk();
-        _close();
+        close();
       case 'flush':
         await box.flush();
       case 'values':
