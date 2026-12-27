@@ -79,10 +79,12 @@ Future<IDBDatabase> _getDbWith(Map<String, Object?> content) async {
 
 class _TestStorageBackendJs extends StorageBackendJs {
   final void Function(IDBObjectStore store)? onGetWriteStore;
+  final void Function(IDBObjectStore store)? onGetReadStore;
 
   _TestStorageBackendJs(
     IDBDatabase db, {
     this.onGetWriteStore,
+    this.onGetReadStore,
   }) : super(db, null, 'box');
 
   @override
@@ -90,6 +92,8 @@ class _TestStorageBackendJs extends StorageBackendJs {
     final store = super.getStore(write);
     if (write) {
       onGetWriteStore?.call(store);
+    } else {
+      onGetReadStore?.call(store);
     }
     return store;
   }
@@ -314,6 +318,43 @@ void main() async {
           Frame.lazy('key2'),
           Frame.lazy('key3'),
         ]);
+      });
+
+      test(
+          'decodes integer and string keys and non-primitive values in a '
+          'single read transaction', () async {
+        final db = await _getDbWith({});
+        final writer = _getBackend(db: db, registry: testRegistry);
+        await writer.writeFrames([
+          Frame(0, ['a', 'b']),
+          Frame(42, {'nested': 123}),
+          Frame('strKey', [1, 2, 3]),
+          Frame('nullKey', null),
+        ]);
+
+        var readStoreCount = 0;
+        final backend = _TestStorageBackendJs(
+          db,
+          onGetReadStore: (_) => readStoreCount++,
+        );
+
+        final keystore = Keystore.debug(notifier: ChangeNotifier());
+        expect(
+          await backend.initialize(testRegistry, keystore, false),
+          0,
+        );
+        expect(readStoreCount, 1);
+        expectFrames(keystore.frames, [
+          Frame(0, ['a', 'b']),
+          Frame(42, {'nested': 123}),
+          Frame('nullKey', null),
+          Frame('strKey', [1, 2, 3]),
+        ]);
+        expect(keystore.get(0)?.key, isA<int>());
+        expect(keystore.get(42)?.key, isA<int>());
+        expect(keystore.get(0)?.value, isA<List<String>>());
+        expect(keystore.get(42)?.value, isA<Map<dynamic, dynamic>>());
+        expect(keystore.get('strKey')?.value, isA<List<int>>());
       });
     });
 
