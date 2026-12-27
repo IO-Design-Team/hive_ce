@@ -63,7 +63,7 @@ Hive CE is a spiritual continuation of Hive v2 with the following new features:
 | Package | Pub | Description |
 | --- | --- | --- |
 | [`hive_ce`](https://pub.dev/packages/hive_ce) | [![Pub Version](https://img.shields.io/pub/v/hive_ce?label=pub.dev&labelColor=18181B&color=D97706&logo=dart)](https://pub.dev/packages/hive_ce) | Core pure-Dart key-value database with encryption and isolate support |
-| [`hive_ce_flutter`](https://pub.dev/packages/hive_ce_flutter) | [![Pub Version](https://img.shields.io/pub/v/hive_ce_flutter?label=pub.dev&labelColor=18181B&color=D97706&logo=dart)](https://pub.dev/packages/hive_ce_flutter) | Flutter integration with `initFlutter()`, built-in Flutter adapters, and native CRC32 |
+| [`hive_ce_flutter`](https://pub.dev/packages/hive_ce_flutter) | [![Pub Version](https://img.shields.io/pub/v/hive_ce_flutter?label=pub.dev&labelColor=18181B&color=D97706&logo=dart)](https://pub.dev/packages/hive_ce_flutter) | Flutter integration with `initFlutter()`, built-in Flutter adapters, and native CRC32 and AES-256-CBC |
 | [`hive_ce_generator`](https://pub.dev/packages/hive_ce_generator) | [![Pub Version](https://img.shields.io/pub/v/hive_ce_generator?label=pub.dev&labelColor=18181B&color=D97706&logo=dart)](https://pub.dev/packages/hive_ce_generator) | Code generator for `TypeAdapter`s and `HiveRegistrar` |
 
 ## Getting Started
