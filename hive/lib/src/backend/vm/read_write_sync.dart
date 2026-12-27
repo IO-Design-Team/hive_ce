@@ -16,7 +16,7 @@ class ReadWriteSync {
     await previousTask;
     // Do not await: that delays this function past the lock Completer.
     // ignore: async_return_with_no_await
-    return task().whenComplete(completer.complete);
+    return Future.sync(task).whenComplete(completer.complete);
   }
 
   /// Run operation with write lock
@@ -29,7 +29,7 @@ class ReadWriteSync {
     await previousTask;
     // Do not await: that delays this function past the lock Completer.
     // ignore: async_return_with_no_await
-    return task().whenComplete(completer.complete);
+    return Future.sync(task).whenComplete(completer.complete);
   }
 
   /// Run operation with read and write lock
@@ -46,6 +46,6 @@ class ReadWriteSync {
     await previousWriteTask;
     // Do not await: that delays this function past the lock Completer.
     // ignore: async_return_with_no_await
-    return task().whenComplete(completer.complete);
+    return Future.sync(task).whenComplete(completer.complete);
   }
 }
