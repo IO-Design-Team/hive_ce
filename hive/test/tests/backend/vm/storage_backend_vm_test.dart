@@ -348,6 +348,10 @@ void main() {
       test('resets writeOffset on error', () async {
         final writeRaf = MockRandomAccessFile();
         when(() => writeRaf.writeFrom(any())).thenThrow('error');
+        when(() => writeRaf.truncate(123))
+            .thenAnswer((i) => Future.value(writeRaf));
+        when(() => writeRaf.setPosition(123))
+            .thenAnswer((i) => Future.value(writeRaf));
         final backend = _getBackend(writeRaf: writeRaf)
           // The registry needs to be initialized before writing values, and
           // because we do not call StorageBackendVM.initialize(), we set it
@@ -359,6 +363,7 @@ void main() {
           () => backend.writeFrames([Frame('key1', 'value')]),
           throwsA(anything),
         );
+        verify(() => writeRaf.truncate(123));
         verify(() => writeRaf.setPosition(123));
         expect(backend.writeOffset, 123);
       });
@@ -422,6 +427,7 @@ void main() {
 
       test('a disk error fails only the remaining writes', () async {
         final file = MockRandomAccessFile();
+        when(() => file.truncate(any())).thenAnswer((_) async => file);
         when(() => file.setPosition(any())).thenAnswer((_) async => file);
         var calls = 0;
         when(() => file.writeFrom(any())).thenAnswer((_) async {
@@ -442,6 +448,7 @@ void main() {
 
         expect(calls, 2);
         expect(backend.writeOffset, first.length);
+        verify(() => file.truncate(backend.writeOffset)).called(1);
         verify(() => file.setPosition(backend.writeOffset)).called(1);
       });
 
