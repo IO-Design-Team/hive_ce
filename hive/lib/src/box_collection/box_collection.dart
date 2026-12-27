@@ -138,19 +138,17 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
   /// Creates a [CollectionBox] belonging to [boxCollection]
   CollectionBox(this.name, this.boxCollection);
 
+  String _fromHiveKey(String key) {
+    if (key.startsWith(_badKeyPrefix)) {
+      key = boxCollection._badKeyBox.get(key) ?? key;
+    }
+    return Uri.decodeComponent(key);
+  }
+
   @override
   Future<List<String>> getAllKeys() async {
     final box = await _getBox();
-    return box.keys
-        .cast<String>()
-        .map((key) {
-          if (key.startsWith(_badKeyPrefix)) {
-            key = boxCollection._badKeyBox.get(key) ?? key;
-          }
-          return key;
-        })
-        .map(Uri.decodeComponent)
-        .toList();
+    return box.keys.cast<String>().map(_fromHiveKey).toList();
   }
 
   @override
@@ -161,12 +159,12 @@ class CollectionBox<V> implements implementation.CollectionBox<V> {
       final values = await Future.wait(keys.map(box.get));
       return {
         for (var i = 0; i < values.length; i++)
-          Uri.decodeComponent(keys[i] as String): values[i] as V,
+          _fromHiveKey(keys[i] as String): values[i] as V,
       };
     }
     return (box as Box)
         .toMap()
-        .map((k, v) => MapEntry(Uri.decodeComponent(k.toString()), v as V));
+        .map((k, v) => MapEntry(_fromHiveKey(k.toString()), v as V));
   }
 
   @override
