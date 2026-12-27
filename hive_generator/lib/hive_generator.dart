@@ -28,4 +28,4 @@ Builder getRegistrarBuilder(BuilderOptions options) => RegistrarBuilder();
 
 /// Builds Hive TypeAdapters from the GenerateAdapters annotation
 Builder getAdaptersBuilder(BuilderOptions options) =>
-    SharedPartBuilder([AdaptersGenerator()], 'hive_adapters_generator');
+    SharedPartBuilder([const AdaptersGenerator()], 'hive_adapters_generator');

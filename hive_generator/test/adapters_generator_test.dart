@@ -487,6 +487,77 @@ types:
           throws: 'Invalid schema: Duplicate field index 0 for type ID 0',
         );
       });
+
+      test('with non-map schema file', () async {
+        await expectGeneration(
+          input: {
+            ...pubspec(),
+            'lib/hive/hive_adapters.dart':
+                '$directives\n@GenerateAdapters([])\nvoid _() {}\n',
+            'lib/hive/hive_adapters.g.yaml': '- not a map\n',
+          },
+          throws: 'Invalid schema: expected a YAML mapping.',
+        );
+      });
+
+      test('with empty schema, null types, and null fields', () async {
+        const personAdapters = '''
+$directives
+@GenerateAdapters([AdapterSpec<Person>()])
+class Person {
+  const Person({required this.name, required this.age});
+  final String name;
+  final int age;
+}
+''';
+        for (final (yaml, expected) in [
+          ('', personSchema),
+          (
+            'nextTypeId: 1\ntypes:\n',
+            personSchema
+                .replaceFirst('nextTypeId: 1', 'nextTypeId: 2')
+                .replaceFirst('typeId: 0', 'typeId: 1'),
+          ),
+          (
+            '''
+nextTypeId: 1
+types:
+  Person:
+    typeId: 0
+    nextIndex: 0
+    fields:
+''',
+            personSchema,
+          ),
+        ]) {
+          await expectGeneration(
+            input: {
+              ...pubspec(),
+              'lib/hive/hive_adapters.dart': personAdapters,
+              'lib/hive/hive_adapters.g.yaml': yaml,
+            },
+            output: {'lib/hive/hive_adapters.g.yaml': expected},
+          );
+        }
+      });
+
+      test('with duplicate AdapterSpec', () async {
+        await expectGeneration(
+          input: {
+            ...pubspec(),
+            'lib/hive/hive_adapters.dart': '''
+$directives
+@GenerateAdapters([AdapterSpec<Person>(), AdapterSpec<Person>()])
+class Person {
+  const Person({required this.name, required this.age});
+  final String name;
+  final int age;
+}
+''',
+          },
+          throws: 'Duplicate AdapterSpec for type "Person".',
+        );
+      });
     });
 
     test('reserved type ids', () async {

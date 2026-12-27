@@ -13,6 +13,8 @@ import 'package:yaml/yaml.dart';
 
 /// Builder that generates Hive adapters from a GenerateAdapters annotation
 class AdaptersGenerator extends GeneratorForAnnotation<GenerateAdapters> {
+  /// Creates an [AdaptersGenerator]
+  const AdaptersGenerator() : super(inPackage: 'hive_ce');
   @override
   Future<String> generateForAnnotatedDirective(
     ElementDirective directive,
@@ -40,8 +42,23 @@ class AdaptersGenerator extends GeneratorForAnnotation<GenerateAdapters> {
     final HiveSchema schema;
     if (await buildStep.canRead(schemaAsset)) {
       final schemaContent = await buildStep.readAsString(schemaAsset);
-      schema =
-          HiveSchema.fromJson(jsonDecode(jsonEncode(loadYaml(schemaContent))));
+      final parsed = loadYaml(schemaContent);
+      if (parsed == null) {
+        schema = HiveSchema(nextTypeId: revived.firstTypeId, types: {});
+      } else if (parsed is! Map) {
+        throw HiveError('Invalid schema: expected a YAML mapping.');
+      } else {
+        final rawJson =
+            (jsonDecode(jsonEncode(parsed)) as Map).cast<String, dynamic>();
+        rawJson['types'] ??= <String, dynamic>{};
+        final typesMap = (rawJson['types'] as Map).cast<String, dynamic>();
+        for (final entry in typesMap.entries) {
+          if (entry.value is Map) {
+            (entry.value as Map)['fields'] ??= <String, dynamic>{};
+          }
+        }
+        schema = HiveSchema.fromJson(rawJson);
+      }
     } else {
       schema = HiveSchema(nextTypeId: revived.firstTypeId, types: {});
     }
@@ -85,6 +102,12 @@ class AdaptersGenerator extends GeneratorForAnnotation<GenerateAdapters> {
         throw 'AdapterSpec type has no element: ${spec.type}';
       }
       final typeKey = element.displayName;
+      if (newTypes.containsKey(typeKey)) {
+        throw InvalidGenerationSourceError(
+          'Duplicate AdapterSpec for type "$typeKey".',
+          element: element,
+        );
+      }
 
       final schemaType = schema.types[typeKey] ??
           HiveSchemaType(
