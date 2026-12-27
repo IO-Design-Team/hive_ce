@@ -11,7 +11,8 @@ import 'package:hive_ce_flutter/src/zlib/zlib.dart'
 class _FlushOnPause extends WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
       unawaited(Hive.flush());
       unawaited(IsolatedHive.flush());
     }
