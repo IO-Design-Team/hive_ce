@@ -265,65 +265,35 @@ void main() {
         await readRaf.close();
       });
 
-      test('skips setPosition on sequential reads', () async {
-        final frame1Bytes = getFrameBytes([Frame('k1', 123)]);
-        final frame2Bytes = getFrameBytes([Frame('k2', 456)]);
+      test('skips sequential seeks but seeks again after a read error',
+          () async {
+        final first = getFrameBytes([Frame('k1', 123)]);
+        final second = getFrameBytes([Frame('k2', 456)]);
         final readRaf = MockRandomAccessFile();
-        when(() => readRaf.setPosition(any()))
-            .thenAnswer((_) => Future.value(readRaf));
-        var readCall = 0;
-        when(() => readRaf.read(any())).thenAnswer(
-          (_) => Future.value(readCall++ == 0 ? frame1Bytes : frame2Bytes),
-        );
-
-        final backend = _getBackend(readRaf: readRaf)
-          ..registry = TypeRegistryImpl.nullImpl;
-
-        expect(
-          await backend.readValue(
-            Frame('k1', null, length: frame1Bytes.length, offset: 0),
-          ),
-          123,
-        );
-        expect(
-          await backend.readValue(
-            Frame(
-              'k2',
-              null,
-              length: frame2Bytes.length,
-              offset: frame1Bytes.length,
-            ),
-          ),
-          456,
-        );
-        verify(() => readRaf.setPosition(0)).called(1);
-        verifyNever(() => readRaf.setPosition(frame1Bytes.length));
-      });
-
-      test('resets read offset after read error', () async {
-        final frameBytes = getFrameBytes([Frame('k1', 123)]);
-        final readRaf = MockRandomAccessFile();
-        when(() => readRaf.setPosition(any()))
-            .thenAnswer((_) => Future.value(readRaf));
-        var fail = true;
+        when(() => readRaf.setPosition(any())).thenAnswer((_) async => readRaf);
+        var reads = 0;
         when(() => readRaf.read(any())).thenAnswer((_) async {
-          if (fail) {
-            fail = false;
-            throw const FileSystemException('read failed');
-          }
-          return frameBytes;
+          if (++reads == 1) return first;
+          if (reads == 2) throw const FileSystemException('read failed');
+          return second;
         });
 
         final backend = _getBackend(readRaf: readRaf)
           ..registry = TypeRegistryImpl.nullImpl;
-        final frame = Frame('k1', null, length: frameBytes.length, offset: 0);
+        final f1 = Frame.lazy('k1', length: first.length, offset: 0);
+        final f2 =
+            Frame.lazy('k2', length: second.length, offset: first.length);
 
+        expect(await backend.readValue(f1), 123);
         await expectLater(
-          () => backend.readValue(frame),
+          backend.readValue(f2),
           throwsA(isA<FileSystemException>()),
         );
-        expect(await backend.readValue(frame), 123);
-        verify(() => readRaf.setPosition(0)).called(2);
+        verify(() => readRaf.setPosition(0)).called(1);
+        verifyNever(() => readRaf.setPosition(first.length));
+
+        expect(await backend.readValue(f2), 456);
+        verify(() => readRaf.setPosition(first.length)).called(1);
       });
     });
 
