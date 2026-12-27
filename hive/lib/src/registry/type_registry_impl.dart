@@ -173,7 +173,7 @@ class TypeRegistryImpl implements TypeRegistry {
           );
         } else {
           throw HiveError('There is already a TypeAdapter for '
-              'typeId ${typeId - reservedTypeIds}.');
+              'typeId ${adapter.typeId}.');
         }
       }
 
