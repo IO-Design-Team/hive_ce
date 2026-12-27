@@ -95,7 +95,10 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
   }
 
   static Set<String> _getAllAccessorNames(InterfaceElement cls) {
-    final isEnum = cls.thisType.isEnum;
+    if (cls is EnumElement) {
+      return cls.constants.map((it) => it.displayName).toSet();
+    }
+
     final constructorFields = getConstructor(cls)
         .formalParameters
         .map((it) => it.displayName)
@@ -112,18 +115,11 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
       }
 
       for (final accessor in [...type.getters, ...type.setters]) {
-        // Ignore any non-enum accessors on enums
-        if (isEnum && !accessor.returnType.isEnum) continue;
-
-        // Ignore non-static fields on enums
-        if (isEnum && !accessor.isStatic) continue;
-
         // Ignore static fields on classes
-        if (!isEnum && accessor.isStatic) continue;
+        if (accessor.isStatic) continue;
 
         // Ignore getters without setters on classes
-        if (!isEnum &&
-            accessor is GetterElement &&
+        if (accessor is GetterElement &&
             accessor.correspondingSetter == null &&
             !constructorFields.contains(accessor.displayName)) {
           continue;
@@ -147,15 +143,17 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
   }) {
     final accessorNames = _getAllAccessorNames(cls);
 
-    final constr = getConstructor(cls);
-
     final parameterDefaults = <String, String?>{};
-    for (final param in constr.formalParameters) {
-      final freezedDefault = getFreezedDefault(param);
-      if (freezedDefault != null) {
-        parameterDefaults[param.displayName] = constantToString(freezedDefault);
-      } else {
-        parameterDefaults[param.displayName] = param.defaultValueCode;
+    if (!cls.thisType.isEnum) {
+      final constr = getConstructor(cls);
+      for (final param in constr.formalParameters) {
+        final freezedDefault = getFreezedDefault(param);
+        if (freezedDefault != null) {
+          parameterDefaults[param.displayName] =
+              constantToString(freezedDefault);
+        } else {
+          parameterDefaults[param.displayName] = param.defaultValueCode;
+        }
       }
     }
 
@@ -202,14 +200,17 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
 
     final getters = <AdapterField>[];
     final setters = <AdapterField>[];
+    final isEnum = cls.thisType.isEnum;
     for (final name in accessorNames) {
       final getter = cls.lookUpGetter(name: name, library: library);
       final getterField = accessorToField(getter);
       if (getterField != null) getters.add(getterField);
 
-      final setter = cls.lookUpSetter(name: name, library: library);
-      final setterField = accessorToField(setter);
-      if (setterField != null) setters.add(setterField);
+      if (!isEnum) {
+        final setter = cls.lookUpSetter(name: name, library: library);
+        final setterField = accessorToField(setter);
+        if (setterField != null) setters.add(setterField);
+      }
     }
 
     // Sort by index for deterministic output

@@ -135,5 +135,49 @@ class ItemAdapter extends TypeAdapter<Item> {
         },
       );
     });
+
+    test('handles enhanced enums and ignored enum constants', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/status.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+
+part 'status.g.dart';
+
+@GenerateAdapters([AdapterSpec<Status>(ignoredFields: {'legacy'})])
+enum Status {
+  active._(1),
+  legacy._(2);
+
+  const Status._(this.code);
+  final int code;
+
+  static Status get fallback => active;
+}
+
+void main() {
+  final adapter = StatusAdapter();
+  final writer = BinaryWriterImpl(Hive);
+  adapter.write(writer, Status.active);
+  assert(
+    adapter.read(BinaryReaderImpl(writer.toBytes(), Hive)) == Status.active,
+  );
+
+  var threw = false;
+  try {
+    adapter.write(BinaryWriterImpl(Hive), Status.legacy);
+  } on HiveError {
+    threw = true;
+  }
+  assert(threw);
+}
+''',
+        },
+        run: 'lib/status.dart',
+      );
+    });
   });
 }
