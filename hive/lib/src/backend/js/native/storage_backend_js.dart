@@ -227,15 +227,19 @@ class StorageBackendJs extends StorageBackend {
   @override
   Future<void> deleteFromDisk() async {
     final indexDB = window.self.indexedDB;
+    final dbName = _db.name;
+    final storeCount = _db.objectStoreNames.length;
+    final nextVersion = _db.version + 1;
 
-    Logger.d('Delete ${_db.name} // $objectStoreName from disk');
+    Logger.d('Delete $dbName // $objectStoreName from disk');
+
+    _db.close();
 
     // directly deleting the entire DB if a non-collection Box
-    if (_db.objectStoreNames.length == 1) {
-      _db.close();
-      await indexDB.deleteDatabase(_db.name).asFuture();
+    if (storeCount <= 1) {
+      await indexDB.deleteDatabase(dbName).asFuture();
     } else {
-      final request = indexDB.open(_db.name, 1);
+      final request = indexDB.open(dbName, nextVersion);
       request.onupgradeneeded = (IDBVersionChangeEvent e) {
         final db = (e.target as IDBOpenDBRequest).result as IDBDatabase;
         if (db.objectStoreNames.contains(objectStoreName)) {
@@ -243,9 +247,10 @@ class StorageBackendJs extends StorageBackend {
         }
       }.toJS;
       final db = await request.asFuture<IDBDatabase>();
-      if (db.objectStoreNames.length == 0) {
-        _db.close();
-        await indexDB.deleteDatabase(_db.name).asFuture();
+      final isEmpty = db.objectStoreNames.length == 0;
+      db.close();
+      if (isEmpty) {
+        await indexDB.deleteDatabase(dbName).asFuture();
       }
     }
   }
