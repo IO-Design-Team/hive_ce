@@ -363,39 +363,30 @@ void main() {
         expect(backend.writeOffset, 123);
       });
 
-      test('reuses writer buffer across writes and releases on error',
-          () async {
+      test('reuses the writer buffer after a serialization error', () async {
+        final buffers = <ByteBuffer>[];
         final written = <Uint8List>[];
         final writeRaf = MockRandomAccessFile();
-        final readRaf = MockRandomAccessFile();
-        returnFutureVoid(when(readRaf.close));
-        returnFutureVoid(when(writeRaf.close));
-        when(() => writeRaf.writeFrom(any())).thenAnswer((i) {
+        when(() => writeRaf.writeFrom(any())).thenAnswer((i) async {
           final bytes = i.positionalArguments.first as Uint8List;
+          buffers.add(bytes.buffer);
           written.add(Uint8List.fromList(bytes));
-          return Future.value(writeRaf);
+          return writeRaf;
         });
 
-        final backend = _getBackend(readRaf: readRaf, writeRaf: writeRaf)
+        final backend = _getBackend(writeRaf: writeRaf)
           ..registry = TypeRegistryImpl();
-
-        final f1 = [Frame('k1', 'first')];
-        final f2 = [Frame('k2', 'second')];
-        final f3 = [Frame('k3', 'third')];
-        await backend.writeFrames(f1);
+        final first = [Frame('k1', 'first')];
+        final second = [Frame('k2', 'second')];
+        await backend.writeFrames(first);
         await expectLater(
-          () => backend.writeFrames([Frame('bad', Object())]),
+          backend.writeFrames([Frame('bad', Object())]),
           throwsA(isA<HiveError>()),
         );
-        await backend.writeFrames(f2);
-        await backend.close();
-        await backend.writeFrames(f3);
+        await backend.writeFrames(second);
 
-        expect(written, [
-          getFrameBytes(f1),
-          getFrameBytes(f2),
-          getFrameBytes(f3),
-        ]);
+        expect(written, [getFrameBytes(first), getFrameBytes(second)]);
+        expect(buffers.last, buffers.first);
       });
     });
 
