@@ -125,6 +125,11 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
           continue;
         }
 
+        // Ignore setters without getters on classes
+        if (accessor is SetterElement && accessor.correspondingGetter == null) {
+          continue;
+        }
+
         // The display name does not have the trailing '=' for setters
         accessorNames.add(accessor.displayName);
       }
@@ -187,12 +192,18 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
         throw HiveError('No index found');
       }
 
+      final fieldType = switch (element) {
+        GetterElement(:final returnType) => returnType,
+        SetterElement(:final formalParameters) => formalParameters.single.type,
+        _ => field.type,
+      };
+
       newSchemaFields[name] = HiveSchemaField(index: index);
       return AdapterField(
         element,
         index,
         name,
-        field.type,
+        fieldType,
         annotation?.defaultValue,
         parameterDefaults[name],
       );
@@ -201,13 +212,16 @@ class TypeAdapterGenerator extends GeneratorForAnnotation<HiveType> {
     final getters = <AdapterField>[];
     final setters = <AdapterField>[];
     final isEnum = cls.thisType.isEnum;
+    final thisType = cls.thisType;
     for (final name in accessorNames) {
-      final getter = cls.lookUpGetter(name: name, library: library);
+      final getter = isEnum
+          ? cls.lookUpGetter(name: name, library: library)
+          : thisType.lookUpGetter(name, library);
       final getterField = accessorToField(getter);
       if (getterField != null) getters.add(getterField);
 
       if (!isEnum) {
-        final setter = cls.lookUpSetter(name: name, library: library);
+        final setter = thisType.lookUpSetter(name, library);
         final setterField = accessorToField(setter);
         if (setterField != null) setters.add(setterField);
       }

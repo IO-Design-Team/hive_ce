@@ -179,5 +179,58 @@ void main() {
         run: 'lib/status.dart',
       );
     });
+
+    test(
+      'resolves generic superclass accessors and ignores write-only setters',
+      () async {
+        await expectGeneration(
+          input: {
+            ...pubspec(),
+            'lib/models.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+
+part 'models.g.dart';
+
+class Base<T> {
+  Base(this.value);
+
+  final T value;
+}
+
+class Child extends Base<String> {
+  Child(super.value);
+}
+
+class WriteOnly {
+  int a = 0;
+
+  set secret(int value) {}
+}
+
+@GenerateAdapters([AdapterSpec<Child>(), AdapterSpec<WriteOnly>()])
+void main() {
+  final childAdapter = ChildAdapter();
+  final childWriter = BinaryWriterImpl(Hive);
+  childAdapter.write(childWriter, Child('hi'));
+  assert(
+    childAdapter.read(BinaryReaderImpl(childWriter.toBytes(), Hive)).value ==
+        'hi',
+  );
+
+  final writeOnlyAdapter = WriteOnlyAdapter();
+  final writeOnlyWriter = BinaryWriterImpl(Hive);
+  writeOnlyAdapter.write(writeOnlyWriter, WriteOnly()..a = 7);
+  final bytes = writeOnlyWriter.toBytes();
+  assert(BinaryReaderImpl(bytes, Hive).readByte() == 1);
+  assert(writeOnlyAdapter.read(BinaryReaderImpl(bytes, Hive)).a == 7);
+}
+''',
+          },
+          run: 'lib/models.dart',
+        );
+      },
+    );
   });
 }
