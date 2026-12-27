@@ -21,21 +21,15 @@ void main() {
       verifyZeroInteractions(file);
 
       when(() => file.writeFrom(any())).thenAnswer((i) => Future.value(file));
-      final fillFuture = writer.write([10]);
-      expect(fillFuture, isA<Future<void>>());
-      await fillFuture;
+      await expectLater(writer.write([10]), completes);
       verify(() => file.writeFrom([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
 
-      reset(file);
       expect(writer.flush(), isNull);
-      verifyZeroInteractions(file);
+      verifyNoMoreInteractions(file);
 
-      when(() => file.writeFrom(any())).thenAnswer((i) => Future.value(file));
-      final oversizedFuture =
-          writer.write([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
-      expect(oversizedFuture, isA<Future<void>>());
-      await oversizedFuture;
-      verify(() => file.writeFrom([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]));
+      final oversized = Uint8List(11);
+      await expectLater(writer.write(oversized), completes);
+      verify(() => file.writeFrom(oversized));
     });
 
     test('flush()', () async {
@@ -47,9 +41,7 @@ void main() {
       verifyZeroInteractions(file);
 
       expect(writer.write([1, 2, 3]), isNull);
-      final flushFuture = writer.flush();
-      expect(flushFuture, isA<Future<void>>());
-      await flushFuture;
+      await expectLater(writer.flush(), completes);
       verify(() => file.writeFrom([1, 2, 3]));
 
       expect(writer.flush(), isNull);
