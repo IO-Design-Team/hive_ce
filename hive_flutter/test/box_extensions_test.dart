@@ -39,6 +39,14 @@ class _FakeBox<T> extends Fake with _FakeWatchable implements Box<T> {}
 
 class _FakeLazyBox<T> extends Fake with _FakeWatchable implements LazyBox<T> {}
 
+class _FakeIsolatedBox<T> extends Fake
+    with _FakeWatchable
+    implements IsolatedBox<T> {}
+
+class _FakeIsolatedLazyBox<T> extends Fake
+    with _FakeWatchable
+    implements IsolatedLazyBox<T> {}
+
 void _testBoxListenable<B, F extends _FakeWatchable>(
   String name, {
   required F Function() createBox,
@@ -187,6 +195,18 @@ void main() {
   _testBoxListenable<LazyBox<int>, _FakeLazyBox<int>>(
     'LazyBoxX.listenable()',
     createBox: _FakeLazyBox<int>.new,
+    createListenable: (box, {keys}) => box.listenable(keys: keys),
+  );
+
+  _testBoxListenable<IsolatedBox<int>, _FakeIsolatedBox<int>>(
+    'IsolatedBoxX.listenable()',
+    createBox: _FakeIsolatedBox<int>.new,
+    createListenable: (box, {keys}) => box.listenable(keys: keys),
+  );
+
+  _testBoxListenable<IsolatedLazyBox<int>, _FakeIsolatedLazyBox<int>>(
+    'IsolatedLazyBoxX.listenable()',
+    createBox: _FakeIsolatedLazyBox<int>.new,
     createListenable: (box, {keys}) => box.listenable(keys: keys),
   );
 }
