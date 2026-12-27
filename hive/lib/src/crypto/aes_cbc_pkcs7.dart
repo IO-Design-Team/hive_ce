@@ -67,7 +67,11 @@ class AesCbcPkcs7 {
     Uint8List out,
     int outOff,
   ) {
-    final inputBlocks = (inpLength + aesBlockSize - 1) ~/ aesBlockSize;
+    if (inpLength < aesBlockSize || inpLength % aesBlockSize != 0) {
+      throw ArgumentError('Invalid or corrupted ciphertext length');
+    }
+
+    final inputBlocks = inpLength ~/ aesBlockSize;
 
     var offset = 0;
 
@@ -92,7 +96,7 @@ class AesCbcPkcs7 {
     }
 
     final lastDecryptedByte = out[outOff + offset - 1];
-    if (lastDecryptedByte > aesBlockSize) {
+    if (lastDecryptedByte == 0 || lastDecryptedByte > aesBlockSize) {
       throw ArgumentError('Invalid or corrupted pad block');
     }
     for (var i = 0; i < lastDecryptedByte; i++) {
