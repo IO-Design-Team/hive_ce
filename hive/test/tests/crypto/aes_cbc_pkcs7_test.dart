@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:hive_ce/hive.dart';
 import 'package:hive_ce/src/crypto/aes_cbc_pkcs7.dart';
 import 'package:hive_ce/src/util/extensions.dart';
 import 'package:pointycastle/export.dart';
@@ -46,6 +47,66 @@ void main() {
             cipher.decrypt(iv, encrypted, 0, encrypted.length, out, 0);
         expect(out.view(0, outLen), input);
       }
+    });
+
+    test('uses the installed accelerator and forwards offsets', () {
+      final previous = AesCbcPkcs7.nativeCrypt;
+      addTearDown(() => AesCbcPkcs7.nativeCrypt = previous);
+
+      final calls = <(int, int, int, bool)>[];
+      installAes256CbcAccelerator((
+        keyBytes,
+        ivBytes,
+        inp,
+        inpOff,
+        inpLength,
+        out,
+        outOff, {
+        required encrypt,
+      }) {
+        expect(keyBytes, key);
+        expect(ivBytes.length, 16);
+        calls.add((inpOff, inpLength, outOff, encrypt));
+        out.setRange(outOff, outOff + inpLength, inp, inpOff);
+        return inpLength;
+      });
+
+      final plain = Uint8List.fromList([0, 0, 10, 20, 30, 40]);
+      final hiveCipher = HiveAesCipher(key);
+      final cipherOut = Uint8List(48);
+      final cipherEncLen = hiveCipher.encrypt(plain, 2, 4, cipherOut, 4);
+      expect(cipherEncLen, 20);
+
+      final cipherDecOut = Uint8List(48);
+      final cipherDecLen =
+          hiveCipher.decrypt(cipherOut, 4, cipherEncLen, cipherDecOut, 6);
+      expect(cipherDecLen, 4);
+      expect(cipherDecOut.view(6, 4), [10, 20, 30, 40]);
+
+      expect(calls, [
+        (2, 4, 20, true),
+        (20, 4, 6, false),
+      ]);
+    });
+
+    test('HiveAesCipher respects non-zero offsets without native accelerator',
+        () {
+      final previous = AesCbcPkcs7.nativeCrypt;
+      addTearDown(() => AesCbcPkcs7.nativeCrypt = previous);
+      AesCbcPkcs7.nativeCrypt = null;
+
+      final plain = Uint8List.fromList([99, 98, 10, 20, 30, 40, 97]);
+      final hiveCipher = HiveAesCipher(key);
+      final cipherOut = Uint8List(64);
+      final encLen = hiveCipher.encrypt(plain, 2, 4, cipherOut, 4);
+      expect(encLen, 32);
+      expect(cipherOut.view(0, 4), [0, 0, 0, 0]);
+
+      final decOut = Uint8List(64);
+      final decLen = hiveCipher.decrypt(cipherOut, 4, encLen, decOut, 6);
+      expect(decLen, 4);
+      expect(decOut.view(0, 6), [0, 0, 0, 0, 0, 0]);
+      expect(decOut.view(6, 4), [10, 20, 30, 40]);
     });
   });
 }

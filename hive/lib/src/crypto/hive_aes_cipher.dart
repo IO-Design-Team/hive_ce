@@ -43,7 +43,7 @@ class HiveAesCipher implements HiveCipher {
   ) {
     final iv = inp.view(inpOff, 16);
 
-    return _cipher.decrypt(iv, inp, inpOff + 16, inpLength - 16, out, 0);
+    return _cipher.decrypt(iv, inp, inpOff + 16, inpLength - 16, out, outOff);
   }
 
   /// Generates a random initialization vector (internal)
@@ -68,7 +68,7 @@ class HiveAesCipher implements HiveCipher {
     final iv = generateIv();
     out.setAll(outOff, iv);
 
-    final len = _cipher.encrypt(iv, inp, 0, inpLength, out, outOff + 16);
+    final len = _cipher.encrypt(iv, inp, inpOff, inpLength, out, outOff + 16);
 
     return len + 16;
   }
