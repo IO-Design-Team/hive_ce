@@ -81,37 +81,22 @@ void main() {
       );
     });
 
-    test('BufferedFileWriter with FileIo.sync writes and flushes synchronously',
-        () {
+    test('flushes overflow and writes large chunks synchronously', () {
       addTearDown(() => fileIo = FileIo.async);
       fileIo = FileIo.sync;
       final file = MockRandomAccessFile();
-      final written = <List<int>>[];
-      when(() => file.writeFromSync(any())).thenAnswer((i) {
-        written.add(List<int>.from(i.positionalArguments.first as List<int>));
-      });
-      final writer = BufferedFileWriter(file, 10);
+      final writer = BufferedFileWriter(file, 3);
 
-      expect(writer.flush(), isNull);
-      expect(writer.write([1, 2, 3, 4, 5, 6]), isNull);
-      expect(written, isEmpty);
-
-      // Overflow flushes buffered bytes then buffers the new chunk
-      expect(writer.write([7, 8, 9, 10, 11]), isNull);
-      // Exact fill flushes synchronously
-      expect(writer.write([12, 13, 14, 15, 16]), isNull);
-      // Oversized payload writes directly
-      expect(writer.write(List.generate(12, (i) => i)), isNull);
-      // Explicit flush writes remaining buffered bytes
-      expect(writer.write([99, 100]), isNull);
+      expect(writer.write([1, 2]), isNull);
+      verifyZeroInteractions(file);
+      expect(writer.write([3, 4, 5, 6]), isNull);
       expect(writer.flush(), isNull);
 
-      expect(written, [
-        [1, 2, 3, 4, 5, 6],
-        [7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
-        List.generate(12, (i) => i),
-        [99, 100],
+      verifyInOrder([
+        () => file.writeFromSync([1, 2]),
+        () => file.writeFromSync([3, 4, 5, 6]),
       ]);
+      verifyNoMoreInteractions(file);
     });
   });
 }

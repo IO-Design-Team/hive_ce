@@ -2,29 +2,18 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:meta/meta.dart';
-
-/// Active file I/O strategy for the current isolate.
-///
-/// Defaults to [FileIo.async] and is switched to [FileIo.sync] in the Hive
-/// worker isolate. Not part of public API.
+/// Only the dedicated Hive worker switches to [FileIo.sync].
 FileIo fileIo = FileIo.async;
 
-/// Strategy for performing VM file I/O either asynchronously (main isolate)
-/// or synchronously (dedicated Hive worker isolate).
-///
 /// Not part of public API.
-@immutable
-final class FileIo {
-  /// Asynchronous file I/O for non-blocking main-isolate operations.
-  static const async = FileIo._(false);
+enum FileIo {
+  /// Non-blocking I/O on the main isolate.
+  async,
 
-  /// Synchronous file I/O for isolated worker operations.
-  static const sync = FileIo._(true);
+  /// Blocking I/O in the Hive worker.
+  sync;
 
-  final bool _sync;
-
-  const FileIo._(this._sync);
+  bool get _sync => this == sync;
 
   /// Not part of public API.
   FutureOr<FileSystemEntity> delete(File file) =>
@@ -55,11 +44,7 @@ final class FileIo {
       _sync ? raf.readSync(count) : raf.read(count);
 
   /// Not part of public API.
-  FutureOr<int> readInto(
-    RandomAccessFile raf,
-    List<int> buffer, [
-    int start = 0,
-  ]) =>
+  FutureOr<int> readInto(RandomAccessFile raf, List<int> buffer, int start) =>
       _sync ? raf.readIntoSync(buffer, start) : raf.readInto(buffer, start);
 
   /// Not part of public API.
