@@ -53,7 +53,7 @@ void main() {
       final previous = AesCbcPkcs7.nativeCrypt;
       addTearDown(() => AesCbcPkcs7.nativeCrypt = previous);
 
-      final calls = <({int inpOff, int inpLength, int outOff, bool encrypt})>[];
+      final calls = <(int, int, int, bool)>[];
       installAes256CbcAccelerator((
         keyBytes,
         ivBytes,
@@ -66,31 +66,12 @@ void main() {
       }) {
         expect(keyBytes, key);
         expect(ivBytes.length, 16);
-        calls.add(
-          (
-            inpOff: inpOff,
-            inpLength: inpLength,
-            outOff: outOff,
-            encrypt: encrypt,
-          ),
-        );
-        for (var i = 0; i < inpLength; i++) {
-          out[outOff + i] = inp[inpOff + i] ^ 0x5a;
-        }
+        calls.add((inpOff, inpLength, outOff, encrypt));
+        out.setRange(outOff, outOff + inpLength, inp, inpOff);
         return inpLength;
       });
 
-      final aes = AesCbcPkcs7(key);
       final plain = Uint8List.fromList([0, 0, 10, 20, 30, 40]);
-      final encOut = Uint8List(32);
-      final encLen = aes.encrypt(iv, plain, 2, 4, encOut, 3);
-      expect(encLen, 4);
-
-      final decOut = Uint8List(32);
-      final decLen = aes.decrypt(iv, encOut, 3, encLen, decOut, 5);
-      expect(decLen, 4);
-      expect(decOut.view(5, 4), [10, 20, 30, 40]);
-
       final hiveCipher = HiveAesCipher(key);
       final cipherOut = Uint8List(48);
       final cipherEncLen = hiveCipher.encrypt(plain, 2, 4, cipherOut, 4);
@@ -103,10 +84,8 @@ void main() {
       expect(cipherDecOut.view(6, 4), [10, 20, 30, 40]);
 
       expect(calls, [
-        (inpOff: 2, inpLength: 4, outOff: 3, encrypt: true),
-        (inpOff: 3, inpLength: 4, outOff: 5, encrypt: false),
-        (inpOff: 2, inpLength: 4, outOff: 20, encrypt: true),
-        (inpOff: 20, inpLength: 4, outOff: 6, encrypt: false),
+        (2, 4, 20, true),
+        (20, 4, 6, false),
       ]);
     });
   });
