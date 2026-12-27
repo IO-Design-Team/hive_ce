@@ -264,6 +264,37 @@ void main() {
 
         await readRaf.close();
       });
+
+      test('skips sequential seeks but seeks again after a read error',
+          () async {
+        final first = getFrameBytes([Frame('k1', 123)]);
+        final second = getFrameBytes([Frame('k2', 456)]);
+        final readRaf = MockRandomAccessFile();
+        when(() => readRaf.setPosition(any())).thenAnswer((_) async => readRaf);
+        var reads = 0;
+        when(() => readRaf.read(any())).thenAnswer((_) async {
+          if (++reads == 1) return first;
+          if (reads == 2) throw const FileSystemException('read failed');
+          return second;
+        });
+
+        final backend = _getBackend(readRaf: readRaf)
+          ..registry = TypeRegistryImpl.nullImpl;
+        final f1 = Frame.lazy('k1', length: first.length, offset: 0);
+        final f2 =
+            Frame.lazy('k2', length: second.length, offset: first.length);
+
+        expect(await backend.readValue(f1), 123);
+        await expectLater(
+          backend.readValue(f2),
+          throwsA(isA<FileSystemException>()),
+        );
+        verify(() => readRaf.setPosition(0)).called(1);
+        verifyNever(() => readRaf.setPosition(first.length));
+
+        expect(await backend.readValue(f2), 456);
+        verify(() => readRaf.setPosition(first.length)).called(1);
+      });
     });
 
     group('.writeFrames()', () {

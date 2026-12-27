@@ -55,6 +55,8 @@ class StorageBackendVm extends StorageBackend {
   @visibleForTesting
   var writeOffset = 0;
 
+  var _readOffset = -1;
+
   /// Not part of public API
   @visibleForTesting
   late final TypeRegistry registry;
@@ -94,6 +96,7 @@ class StorageBackendVm extends StorageBackend {
   /// Not part of public API
   Future open() async {
     readRaf = await _file.open();
+    _readOffset = 0;
     writeRaf = await _file.open(mode: FileMode.writeOnlyAppend);
     writeOffset = await writeRaf.length();
   }
@@ -152,6 +155,7 @@ class StorageBackendVm extends StorageBackend {
       if (recoveryOffset == 0) {
         await readRaf.setPosition(0);
         final header = await readRaf.read(4);
+        _readOffset = header.length;
         if (header.length == 4 && header.readUint32(0) <= writeOffset) {
           throw HiveError(
             'Could not read the box. The encryption cipher may be wrong or the '
@@ -174,13 +178,25 @@ class StorageBackendVm extends StorageBackend {
   @override
   Future<dynamic> readValue(Frame frame, {bool verbatim = false}) {
     return _sync.syncRead(() async {
+      final length = frame.requireLength;
+      final offset = frame.offset;
       final Uint8List bytes;
-      if (_isolated) {
-        readRaf.setPositionSync(frame.offset);
-        bytes = readRaf.readSync(frame.requireLength);
-      } else {
-        await readRaf.setPosition(frame.offset);
-        bytes = await readRaf.read(frame.requireLength);
+      try {
+        if (_isolated) {
+          if (_readOffset != offset) {
+            readRaf.setPositionSync(offset);
+          }
+          bytes = readRaf.readSync(length);
+        } else {
+          if (_readOffset != offset) {
+            await readRaf.setPosition(offset);
+          }
+          bytes = await readRaf.read(length);
+        }
+        _readOffset = offset + bytes.length;
+      } catch (_) {
+        _readOffset = -1;
+        rethrow;
       }
 
       final reader = BinaryReaderImpl(bytes, registry);
@@ -239,6 +255,7 @@ class StorageBackendVm extends StorageBackend {
     _compactionScheduled = true;
 
     return _sync.syncReadWrite(() async {
+      _readOffset = -1;
       await readRaf.setPosition(0);
       final reader = BufferedFileReader(readRaf);
 
