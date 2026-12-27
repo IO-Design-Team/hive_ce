@@ -9,17 +9,18 @@ import 'package:hive_ce/hive.dart';
 )
 external int _crc32(int crc, Pointer<Uint8> buf, int len);
 
-int _compute(Uint8List bytes, int crc, int offset, int length) => _crc32(
-  crc,
-  Uint8List.sublistView(bytes, offset, offset + length).address,
-  length,
-);
+int _compute(Uint8List bytes, int crc, int offset, int length) {
+  final buf = offset == 0
+      ? bytes
+      : Uint8List.sublistView(bytes, offset, offset + length);
+  return _crc32(crc, buf.address, length);
+}
 
 /// Computes Hive checksums with zlib if it is available
 void useZlibCrc32() {
   try {
     _crc32(0, nullptr, 0);
-  } on ArgumentError {
+  } catch (_) {
     return;
   }
   installCrc32Accelerator(_compute);
