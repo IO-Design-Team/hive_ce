@@ -181,14 +181,17 @@ class StorageBackendJs extends StorageBackend {
     return decodeValue(value);
   }
 
-  Future<T> _serializeWrite<T>(Future<T> Function() action) async {
+  Future<void> _trackWrite(Future<void> Function() action) async {
     final prev = _writeQueue;
     final completer = Completer<void>();
     _writeQueue = completer.future;
-    await prev;
     try {
-      return await action();
+      // Submit now so IndexedDB snapshots the value and orders later reads.
+      await action();
     } finally {
+      // The keystore commits and rolls back in call order, even when encoding
+      // fails before an earlier transaction has finished.
+      await prev;
       completer.complete();
     }
   }
@@ -197,9 +200,9 @@ class StorageBackendJs extends StorageBackend {
   Future<void> writeFrames(List<Frame> frames, {bool verbatim = false}) {
     if (frames.isEmpty) return Future.value();
 
-    return _serializeWrite(() async {
+    return _trackWrite(() {
       final store = getStore(true);
-      await store.transaction.run(() {
+      return store.transaction.run(() {
         for (final frame in frames) {
           if (frame.deleted) {
             store.delete(frame.key.jsify());
@@ -218,7 +221,7 @@ class StorageBackendJs extends StorageBackend {
 
   @override
   Future<void> clear() {
-    return _serializeWrite(() {
+    return _trackWrite(() {
       final store = getStore(true);
       // External JS interop members cannot be torn off.
       // ignore: unnecessary_lambdas
