@@ -24,6 +24,13 @@ void main(List<String> args) async {
     }
 
     if ({OS.iOS, OS.macOS}.contains(targetOS)) {
+      if (input.config.code.cCompiler != null) {
+        await CBuilder.library(
+          name: 'hive_ce_key_finalizer',
+          assetName: 'src/aes/release_key.c',
+          sources: ['src/aes/release_key.c'],
+        ).run(input: input, output: output);
+      }
       addSystemLibrary(_zlibAssetName, '/usr/lib/libz.1.dylib');
       addSystemLibrary(_aesAssetName, '/usr/lib/libSystem.B.dylib');
     } else if ({OS.android, OS.linux, OS.windows}.contains(targetOS)) {
