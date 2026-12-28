@@ -148,6 +148,43 @@ void main() {
         expect(titleText.style?.decoration, TextDecoration.lineThrough);
       },
     );
+
+    testWidgets(
+      'Refresh button reloads open box and hides when box is closed',
+      (tester) async {
+        _setDesktopSurface(tester);
+
+        var loadCount = 0;
+        final client = _FakeConnectClient(
+          onGetBoxFrames: (name) async {
+            loadCount++;
+            return [InspectorFrame(key: 'k$loadCount', value: 'v$loadCount')];
+          },
+        );
+        addTearDown(client.dispose);
+
+        await tester.pumpWidget(
+          _wrap(ConnectedLayout(client: client, boxes: const ['boxA'])),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('boxA'));
+        await tester.pumpAndSettle();
+        expect(loadCount, 1);
+        expect(find.text('v1'), findsOneWidget);
+        expect(find.text('Refresh'), findsOneWidget);
+
+        await tester.tap(find.text('Refresh'));
+        await tester.pumpAndSettle();
+        expect(loadCount, 2);
+        expect(find.text('v2'), findsOneWidget);
+
+        // When closed, Refresh button is hidden
+        client.emitBoxUnregistered('boxA');
+        await tester.pumpAndSettle();
+        expect(find.text('Refresh'), findsNothing);
+      },
+    );
   });
 }
 
