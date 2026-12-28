@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:devtools_app_shared/ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -36,7 +38,8 @@ class _BoxViewState extends State<BoxView> {
               e.key,
               e.value,
               load: e.lazy
-                  ? () => widget.client.loadValue(widget.data.name, e)
+                  ? () =>
+                        unawaited(widget.client.loadValue(widget.data.name, e))
                   : null,
             ),
           )
@@ -257,14 +260,16 @@ class _DataTableViewState extends State<DataTableView> {
                     }
 
                     final object = filteredData[rowIndex];
-                    final query = searchController.text;
+                    final lowerQuery = searchController.text.toLowerCase();
 
                     if (column == 0) {
                       final keyString = object.key.toString();
                       return TableViewCell(
                         child: DataCellContent(
                           tooltip: keyString,
-                          query: query,
+                          highlighted:
+                              lowerQuery.isNotEmpty &&
+                              keyString.toLowerCase().contains(lowerQuery),
                           child: CopyableItem(
                             item: object.key,
                             child: Text(keyString),
@@ -295,10 +300,10 @@ class _DataTableViewState extends State<DataTableView> {
                       cellText = '[Loading...]';
                       cellContent = const Text('[Loading...]');
                     } else if (fieldValue is Uint8List) {
-                      cellText = fieldValue.toString();
+                      cellText = 'Uint8List(${fieldValue.length} bytes)';
                       cellContent = CopyableItem(
                         item: fieldValue,
-                        child: const Text('[Bytes]'),
+                        child: Text('[Bytes (${fieldValue.length})]'),
                       );
                     } else if (fieldValue is Map) {
                       final map = fieldValue;
@@ -352,17 +357,22 @@ class _DataTableViewState extends State<DataTableView> {
                       );
                     }
 
+                    final cell = DataCellContent(
+                      tooltip: cellText,
+                      highlighted:
+                          lowerQuery.isNotEmpty &&
+                          _matchesQuery(fieldValue, lowerQuery),
+                      child: cellContent,
+                    );
+
                     return TableViewCell(
-                      child: FrameLoader(
-                        key: ValueKey(object.key),
-                        object: object,
-                        child: DataCellContent(
-                          tooltip: cellText,
-                          getSearchableString: fieldValue.toString,
-                          query: query,
-                          child: cellContent,
-                        ),
-                      ),
+                      child: column == 1 && object.lazy
+                          ? FrameLoader(
+                              key: ValueKey(object.key),
+                              object: object,
+                              child: cell,
+                            )
+                          : cell,
                     );
                   },
                 ),
@@ -376,11 +386,12 @@ class _DataTableViewState extends State<DataTableView> {
     if (query.isEmpty) {
       newData = widget.data;
     } else {
+      final lowerQuery = query.toLowerCase();
       newData = widget.data
           .where(
             (e) =>
-                e.key.toString().toLowerCase().contains(query.toLowerCase()) ||
-                e.value.toString().toLowerCase().contains(query.toLowerCase()),
+                e.key.toString().toLowerCase().contains(lowerQuery) ||
+                _matchesQuery(e.value, lowerQuery),
           )
           .toList();
     }
@@ -388,6 +399,19 @@ class _DataTableViewState extends State<DataTableView> {
     setState(() => filteredData = newData);
   }
 }
+
+bool _matchesQuery(Object? value, String lowerQuery) => switch (value) {
+  Uint8List() => false,
+  RawObject(:final name, :final fields) =>
+    name.toLowerCase().contains(lowerQuery) ||
+        fields.any((f) => _matchesQuery(f.value, lowerQuery)),
+  Map(:final entries) => entries.any(
+    (e) =>
+        _matchesQuery(e.key, lowerQuery) || _matchesQuery(e.value, lowerQuery),
+  ),
+  Iterable() => value.any((e) => _matchesQuery(e, lowerQuery)),
+  _ => value.toString().toLowerCase().contains(lowerQuery),
+};
 
 /// Defers lazy frame loading for scrolling performance
 class FrameLoader extends StatefulWidget {
@@ -405,14 +429,14 @@ class _FrameLoaderState extends State<FrameLoader> {
   void initState() {
     super.initState();
 
-    load();
+    unawaited(load());
   }
 
-  void load() async {
+  Future<void> load() async {
     final load = widget.object.load;
     if (load == null) return;
 
-    await Future.delayed(const Duration(milliseconds: 200));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
     if (!mounted) return;
 
     load();
@@ -436,7 +460,7 @@ class CopyableItem extends StatelessWidget {
 
     return InkWell(
       onTap: () {
-        Clipboard.setData(ClipboardData(text: item.toString()));
+        unawaited(Clipboard.setData(ClipboardData(text: item.toString())));
         messenger.showSnackBar(
           const SnackBar(content: Text('Copied to clipboard')),
         );
@@ -449,15 +473,13 @@ class CopyableItem extends StatelessWidget {
 class DataCellContent extends StatelessWidget {
   final Widget child;
   final String tooltip;
-  final ValueGetter<String>? getSearchableString;
-  final String? query;
+  final bool highlighted;
 
   const DataCellContent({
     super.key,
     required this.child,
     required this.tooltip,
-    this.getSearchableString,
-    this.query,
+    this.highlighted = false,
   });
 
   @override
@@ -470,18 +492,14 @@ class DataCellContent extends StatelessWidget {
       ),
     );
 
-    final query = this.query;
-    if (query != null && query.isNotEmpty) {
-      final searchable = getSearchableString?.call() ?? tooltip;
-      if (searchable.toLowerCase().contains(query.toLowerCase())) {
-        widget = ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: ColoredBox(
-            color: const Color(0xFFF59E0B).withAlpha(65),
-            child: widget,
-          ),
-        );
-      }
+    if (highlighted) {
+      widget = ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: ColoredBox(
+          color: const Color(0xFFF59E0B).withAlpha(65),
+          child: widget,
+        ),
+      );
     }
 
     return widget;
