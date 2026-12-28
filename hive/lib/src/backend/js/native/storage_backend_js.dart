@@ -25,6 +25,7 @@ class StorageBackendJs extends StorageBackend {
 
   final IDBDatabase _db;
   final HiveCipher? _cipher;
+  Future<void> _writeQueue = Future.value();
 
   /// The IndexedDB object store name for this box
   final String objectStoreName;
@@ -189,19 +190,33 @@ class StorageBackendJs extends StorageBackend {
     return decodeValue(value);
   }
 
-  @override
-  Future<void> writeFrames(List<Frame> frames, {bool verbatim = false}) async {
-    if (frames.isEmpty) return;
+  Future<T> _serializeWrite<T>(Future<T> Function() action) async {
+    final prev = _writeQueue;
+    final completer = Completer<void>();
+    _writeQueue = completer.future;
+    await prev;
+    try {
+      return await action();
+    } finally {
+      completer.complete();
+    }
+  }
 
-    final store = getStore(true);
-    await store.transaction.run(() {
-      for (final frame in frames) {
-        if (frame.deleted) {
-          store.delete(frame.key.jsify());
-        } else {
-          store.put(encodeValue(frame), frame.key.jsify());
+  @override
+  Future<void> writeFrames(List<Frame> frames, {bool verbatim = false}) {
+    if (frames.isEmpty) return Future.value();
+
+    return _serializeWrite(() async {
+      final store = getStore(true);
+      await store.transaction.run(() {
+        for (final frame in frames) {
+          if (frame.deleted) {
+            store.delete(frame.key.jsify());
+          } else {
+            store.put(encodeValue(frame), frame.key.jsify());
+          }
         }
-      }
+      });
     });
   }
 
@@ -212,20 +227,23 @@ class StorageBackendJs extends StorageBackend {
 
   @override
   Future<void> clear() {
-    final store = getStore(true);
-    // External JS interop members cannot be torn off.
-    // ignore: unnecessary_lambdas
-    return store.transaction.run(() => store.clear());
+    return _serializeWrite(() {
+      final store = getStore(true);
+      // External JS interop members cannot be torn off.
+      // ignore: unnecessary_lambdas
+      return store.transaction.run(() => store.clear());
+    });
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
+    await _writeQueue;
     _db.close();
-    return Future.value();
   }
 
   @override
   Future<void> deleteFromDisk() async {
+    await _writeQueue;
     final indexDB = window.self.indexedDB;
     final dbName = _db.name;
     final storeCount = _db.objectStoreNames.length;
@@ -256,5 +274,5 @@ class StorageBackendJs extends StorageBackend {
   }
 
   @override
-  Future<void> flush() => Future.value();
+  Future<void> flush() => _writeQueue;
 }
