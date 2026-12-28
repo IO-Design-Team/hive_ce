@@ -136,7 +136,7 @@ class ItemAdapter extends TypeAdapter<Item> {
       );
     });
 
-    test('handles enhanced enums and ignored enum constants', () async {
+    test('handles enhanced enums', () async {
       await expectGeneration(
         input: {
           ...pubspec(),
@@ -147,10 +147,10 @@ import 'package:hive_ce/src/binary/binary_writer_impl.dart';
 
 part 'status.g.dart';
 
-@GenerateAdapters([AdapterSpec<Status>(ignoredFields: {'legacy'})])
+@GenerateAdapters([AdapterSpec<Status>()])
 enum Status {
   active._(1),
-  legacy._(2);
+  inactive._(2);
 
   const Status._(this.code);
   final int code;
@@ -165,14 +165,6 @@ void main() {
   assert(
     adapter.read(BinaryReaderImpl(writer.toBytes(), Hive)) == Status.active,
   );
-
-  var threw = false;
-  try {
-    adapter.write(BinaryWriterImpl(Hive), Status.legacy);
-  } on HiveError {
-    threw = true;
-  }
-  assert(threw);
 }
 ''',
         },

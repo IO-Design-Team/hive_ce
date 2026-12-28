@@ -1,4 +1,3 @@
-import 'package:analyzer/dart/element/element.dart';
 import 'package:hive_ce_generator/src/adapter_builder/adapter_builder.dart';
 
 /// Generates `read` and `write` method bodies for enum `TypeAdapter`s
@@ -42,13 +41,6 @@ class EnumAdapterBuilder extends AdapterBuilder {
       code.writeln('''
         case ${cls.displayName}.${field.name}:
           writer.writeByte(${field.index});''');
-    }
-
-    if (cls case final EnumElement enumCls
-        when getters.length < enumCls.constants.length) {
-      code.writeln('''
-        default:
-          throw HiveError('Unsupported enum value: \$obj');''');
     }
 
     code.writeln('}');
