@@ -267,7 +267,8 @@ class StorageBackendVm extends StorageBackend {
             // Fail all remaining requests without appending after a failed write.
             end = batch.length;
             try {
-              await writeRaf.setPosition(writeOffset);
+              await fileIo.truncate(writeRaf, writeOffset);
+              await fileIo.setPosition(writeRaf, writeOffset);
             } catch (_) {}
           }
         }
