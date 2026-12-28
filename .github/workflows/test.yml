@@ -43,6 +43,7 @@ jobs:
             hive_ce_inspector:
               - 'hive_ce_inspector/**'
               - 'hive/**'
+              - 'hive_flutter/**'
               - '.github/workflows/test.yml'
             integration_flutter:
               - 'hive/**'
@@ -245,6 +246,10 @@ jobs:
         if: matrix.flutter-channel == 'stable'
         working-directory: hive_ce_inspector
         run: flutter test
+      - name: Validate DevTools extension
+        if: matrix.flutter-channel == 'stable'
+        working-directory: hive_ce_inspector
+        run: dart run devtools_extensions validate --package=../hive
 
   pana:
     needs: changes
