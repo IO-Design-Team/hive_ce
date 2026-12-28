@@ -64,7 +64,7 @@ class StorageBackendVm extends StorageBackend {
   @visibleForTesting
   late final TypeRegistry registry;
 
-  var _compactionScheduled = false;
+  Future<void>? _compactionFuture;
 
   ReusableBinaryWriter? _writer;
   List<_PendingWrite>? _pendingWrites;
@@ -295,11 +295,10 @@ class StorageBackendVm extends StorageBackend {
 
   @override
   Future<void> compact(Iterable<Frame> frames) {
-    if (_compactionScheduled) return Future.value();
-    _compactionScheduled = true;
+    if (_compactionFuture case final future?) return future;
     _pendingWrites = null;
 
-    return _sync.syncReadWrite(() async {
+    return _compactionFuture = _sync.syncReadWrite(() async {
       _readOffset = -1;
       await fileIo.setPosition(readRaf, 0);
       final reader = BufferedFileReader(readRaf);
@@ -311,6 +310,7 @@ class StorageBackendVm extends StorageBackend {
 
       final sortedFrames = frames.toList();
       sortedFrames.sort((a, b) => a.offset.compareTo(b.offset));
+      var writeSucceeded = false;
       try {
         for (final frame in sortedFrames) {
           if (frame.offset == -1) continue; // Frame has not been written yet
@@ -337,8 +337,12 @@ class StorageBackendVm extends StorageBackend {
         // Flush to the storage device before the file replaces the box file,
         // otherwise the box can be empty after a power loss
         await fileIo.flush(compactRaf);
+        writeSucceeded = true;
       } finally {
         await fileIo.close(compactRaf);
+        if (!writeSucceeded) {
+          await fileIo.delete(compactFile);
+        }
       }
 
       await fileIo.close(readRaf);
@@ -360,7 +364,7 @@ class StorageBackendVm extends StorageBackend {
         frame.offset = offset;
         offset += frame.requireLength;
       }
-    }).whenComplete(() => _compactionScheduled = false);
+    }).whenComplete(() => _compactionFuture = null);
   }
 
   @override

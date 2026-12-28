@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -586,6 +587,103 @@ void main() {
         compactRaf.close,
         () => compactFile.rename('box.hive'),
       ]);
+    });
+
+    test(
+        '.compact() shares in-flight compaction future with concurrent callers',
+        () async {
+      final file = MockFile();
+      final readRaf = MockRandomAccessFile();
+      final writeRaf = MockRandomAccessFile();
+      final compactFile = MockFile();
+      final compactRaf = MockRandomAccessFile();
+      final flushCompleter = Completer<RandomAccessFile>();
+
+      when(() => file.path).thenReturn('box.hive');
+      when(file.open).thenAnswer((i) => Future.value(readRaf));
+      when(() => file.open(mode: FileMode.writeOnlyAppend))
+          .thenAnswer((i) => Future.value(writeRaf));
+      when(writeRaf.length).thenAnswer((i) => Future.value(4));
+      when(() => readRaf.setPosition(0))
+          .thenAnswer((i) => Future.value(readRaf));
+      when(() => readRaf.readInto(any(), any(), any()))
+          .thenAnswer((i) => Future.value(4));
+      returnFutureVoid(when(readRaf.close));
+      returnFutureVoid(when(writeRaf.close));
+
+      when(() => compactFile.open(mode: FileMode.write))
+          .thenAnswer((i) => Future.value(compactRaf));
+      when(() => compactRaf.writeFrom(any()))
+          .thenAnswer((i) => Future.value(compactRaf));
+      when(compactRaf.flush).thenAnswer((i) => flushCompleter.future);
+      returnFutureVoid(when(compactRaf.close));
+      when(() => compactFile.rename('box.hive'))
+          .thenAnswer((i) => Future.value(file));
+
+      final backend = _getBackend(
+        file: file,
+        readRaf: readRaf,
+        writeRaf: writeRaf,
+      );
+
+      await IOOverrides.runZoned(
+        () async {
+          final frame = Frame('key', 'value', length: 4, offset: 0);
+          var secondDone = false;
+          final first = backend.compact([frame]);
+          final second = backend.compact([frame]);
+          expect(second, same(first));
+          unawaited(second.whenComplete(() => secondDone = true));
+
+          await pumpEventQueue();
+          expect(secondDone, isFalse);
+
+          flushCompleter.complete(compactRaf);
+          await Future.wait([first, second]);
+          expect(secondDone, isTrue);
+        },
+        createFile: (_) => compactFile,
+      );
+      verify(() => compactFile.open(mode: FileMode.write)).called(1);
+    });
+
+    test('.compact() deletes temp file if writing fails', () async {
+      final file = MockFile();
+      final readRaf = MockRandomAccessFile();
+      final writeRaf = MockRandomAccessFile();
+      final compactFile = MockFile();
+      final compactRaf = MockRandomAccessFile();
+
+      when(() => file.path).thenReturn('box.hive');
+      when(() => readRaf.setPosition(0))
+          .thenAnswer((i) => Future.value(readRaf));
+      when(() => readRaf.readInto(any(), any(), any()))
+          .thenAnswer((i) => Future.value(4));
+      when(() => compactFile.open(mode: FileMode.write))
+          .thenAnswer((i) => Future.value(compactRaf));
+      when(() => compactRaf.writeFrom(any()))
+          .thenThrow(const FileSystemException('disk full'));
+      returnFutureVoid(when(compactRaf.close));
+      when(compactFile.exists).thenAnswer((i) => Future.value(true));
+      when(compactFile.delete).thenAnswer((i) => Future.value(compactFile));
+
+      final backend = _getBackend(
+        file: file,
+        readRaf: readRaf,
+        writeRaf: writeRaf,
+      );
+
+      await IOOverrides.runZoned(
+        () => expectLater(
+          () => backend.compact([Frame('key', 'value', length: 4, offset: 0)]),
+          throwsA(isA<FileSystemException>()),
+        ),
+        createFile: (_) => compactFile,
+      );
+
+      verify(compactRaf.close).called(1);
+      verify(compactFile.delete).called(1);
+      verifyNever(() => compactFile.rename(any()));
     });
 
     test('.clear()', () async {
