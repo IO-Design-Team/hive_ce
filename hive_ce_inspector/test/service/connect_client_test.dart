@@ -16,6 +16,53 @@ List<int> _encodeValue(Object? value) {
 void main() {
   group('ConnectClient', () {
     test(
+      'getBoxFrames casts untyped maps, decodes values, and catches decode errors',
+      () async {
+        final vmService = _FakeVmService(
+          onCallServiceExtension: (method, {isolateId, args}) async {
+            expect(method, ConnectAction.getBoxFrames.method);
+            return Response()
+              ..json = {
+                'result': [
+                  Map<Object?, Object?>.from(
+                    InspectorFrame(
+                      key: 'valueKey',
+                      value: _encodeValue('hello'),
+                    ).toJson(),
+                  ),
+                  Map<Object?, Object?>.from(
+                    const InspectorFrame(
+                      key: 'corruptKey',
+                      value: [255],
+                    ).toJson(),
+                  ),
+                ],
+              };
+          },
+        );
+        final client = ConnectClient.forTesting(
+          vmService,
+          'isolate-1',
+          const {},
+        );
+        addTearDown(() async {
+          client.dispose();
+          await vmService.close();
+        });
+
+        final frames = await client.getBoxFrames('testBox');
+        expect(frames, hasLength(2));
+
+        expect(frames[0].key, 'valueKey');
+        expect(frames[0].value, 'hello');
+
+        expect(frames[1].key, 'corruptKey');
+        expect(frames[1].value, isA<String>());
+        expect(frames[1].value as String, startsWith('[Decode error:'));
+      },
+    );
+
+    test(
       'loadValue deduplicates concurrent calls and emits non-lazy boxEvent',
       () async {
         var callCount = 0;

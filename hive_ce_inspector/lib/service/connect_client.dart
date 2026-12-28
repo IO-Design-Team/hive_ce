@@ -212,11 +212,10 @@ class ConnectClient {
     );
     if (response == null) return [];
 
-    return (response as List).map((e) => InspectorFrame.fromJson(e)).map((
-      frame,
-    ) {
-      return frame.copyWith(value: _readValue(frame.value));
-    }).toList();
+    return (response as List)
+        .map((e) => InspectorFrame.fromJson((e as Map).cast<String, dynamic>()))
+        .map((frame) => frame.copyWith(value: _readValue(frame.value)))
+        .toList();
   }
 
   Future<void> loadValue(String name, InspectorFrame frame) async {
@@ -244,9 +243,13 @@ class ConnectClient {
   Object? _readValue(Object? value) {
     if (value == null) return null;
 
-    return RawObjectReader(
-      types,
-      Uint8List.fromList((value as List).cast<int>()),
-    ).read();
+    try {
+      return RawObjectReader(
+        types,
+        Uint8List.fromList((value as List).cast<int>()),
+      ).read();
+    } catch (e) {
+      return '[Decode error: $e]';
+    }
   }
 }
