@@ -59,7 +59,90 @@ external int _ccUpdate(
 )
 external int _ccRelease(Pointer<Void> cryptorRef);
 
-// --- Bundled C implementation ---
+// --- Windows CNG (bcrypt.dll) ---
+
+@Native<
+  Int32 Function(
+    Pointer<Void> hAlgorithm,
+    Pointer<Uint64> phKey,
+    Pointer<Uint8> pbKeyObject,
+    Uint32 cbKeyObject,
+    Pointer<Uint8> pbSecret,
+    Uint32 cbSecret,
+    Uint32 dwFlags,
+  )
+>(symbol: 'BCryptGenerateSymmetricKey', isLeaf: true)
+external int _bcryptGenerateSymmetricKey(
+  Pointer<Void> hAlgorithm,
+  Pointer<Uint64> phKey,
+  Pointer<Uint8> pbKeyObject,
+  int cbKeyObject,
+  Pointer<Uint8> pbSecret,
+  int cbSecret,
+  int dwFlags,
+);
+
+@Native<Int32 Function(Pointer<Void> hKey)>(
+  symbol: 'BCryptDestroyKey',
+  isLeaf: true,
+)
+external int _bcryptDestroyKey(Pointer<Void> hKey);
+
+@Native<
+  Int32 Function(
+    Pointer<Void> hKey,
+    Pointer<Uint8> pbInput,
+    Uint32 cbInput,
+    Pointer<Void> pPaddingInfo,
+    Pointer<Uint8> pbIV,
+    Uint32 cbIV,
+    Pointer<Uint8> pbOutput,
+    Uint32 cbOutput,
+    Pointer<Uint32> pcbResult,
+    Uint32 dwFlags,
+  )
+>(symbol: 'BCryptEncrypt', isLeaf: true)
+external int _bcryptEncrypt(
+  Pointer<Void> hKey,
+  Pointer<Uint8> pbInput,
+  int cbInput,
+  Pointer<Void> pPaddingInfo,
+  Pointer<Uint8> pbIV,
+  int cbIV,
+  Pointer<Uint8> pbOutput,
+  int cbOutput,
+  Pointer<Uint32> pcbResult,
+  int dwFlags,
+);
+
+@Native<
+  Int32 Function(
+    Pointer<Void> hKey,
+    Pointer<Uint8> pbInput,
+    Uint32 cbInput,
+    Pointer<Void> pPaddingInfo,
+    Pointer<Uint8> pbIV,
+    Uint32 cbIV,
+    Pointer<Uint8> pbOutput,
+    Uint32 cbOutput,
+    Pointer<Uint32> pcbResult,
+    Uint32 dwFlags,
+  )
+>(symbol: 'BCryptDecrypt', isLeaf: true)
+external int _bcryptDecrypt(
+  Pointer<Void> hKey,
+  Pointer<Uint8> pbInput,
+  int cbInput,
+  Pointer<Void> pPaddingInfo,
+  Pointer<Uint8> pbIV,
+  int cbIV,
+  Pointer<Uint8> pbOutput,
+  int cbOutput,
+  Pointer<Uint32> pcbResult,
+  int dwFlags,
+);
+
+// --- Bundled C implementation (Android / Linux) ---
 
 @Native<
   Int32 Function(
@@ -87,8 +170,11 @@ external int _hiveAes256CbcCrypt(
 // --- Shared scratch buffers and helpers ---
 
 final _outLen = Uint64List(1);
+final _outLen32 = Uint32List(1);
 final _handleOut = Uint64List(1);
 final _lastBlock = Uint8List(16);
+final _ivScratch = Uint8List(16);
+final _emptyBuf = Uint8List(1);
 
 Uint8List _inputView(Uint8List bytes, int offset, int length) {
   if (offset == 0 && length == bytes.length) return bytes;
@@ -125,7 +211,7 @@ int _stripPkcs7Padding(Uint8List out, int outOff, int written) {
   return written - pad;
 }
 
-// The system library works without a C compiler. Only cache handles when
+// The system libraries work without a C compiler. Only cache handles when
 // the build hook could supply a correctly typed native release callback.
 @Native<Void Function(Pointer<Void>)>(
   assetId: 'package:hive_ce_flutter/src/aes/release_key.c',
@@ -157,25 +243,42 @@ final class _NativeKey implements Finalizable {
 
   void releaseIfUncached() {
     if (_keyFinalizer != null) return;
-    _ccRelease(handle);
+    if (Platform.isWindows) {
+      _bcryptDestroyKey(handle);
+    } else {
+      _ccRelease(handle);
+    }
   }
 }
 
 _NativeKey _getKey(Uint8List key, Uint8List iv, {required bool encrypt}) {
   _checkKeyAndIv(key, iv);
-  final keys = encrypt ? _encryptionKeys : _decryptionKeys;
+  // CNG uses the same key handle for both directions.
+  final keys = encrypt || Platform.isWindows
+      ? _encryptionKeys
+      : _decryptionKeys;
   final cached = keys[key];
   if (cached != null && _keyEquals(key, cached.bytes)) return cached;
   final finalizer = _keyFinalizer;
-  final status = _ccCreate(
-    encrypt ? 0 : 1, // kCCEncrypt / kCCDecrypt
-    0, // kCCAlgorithmAES
-    0, // raw CBC
-    key.address,
-    32,
-    nullptr,
-    _handleOut.address,
-  );
+  final status = Platform.isWindows
+      ? _bcryptGenerateSymmetricKey(
+          Pointer<Void>.fromAddress(0x1a1), // BCRYPT_AES_CBC_ALG_HANDLE
+          _handleOut.address,
+          nullptr,
+          0,
+          key.address,
+          32,
+          0,
+        )
+      : _ccCreate(
+          encrypt ? 0 : 1, // kCCEncrypt / kCCDecrypt
+          0, // kCCAlgorithmAES
+          0, // raw CBC
+          key.address,
+          32,
+          nullptr,
+          _handleOut.address,
+        );
   if (status != 0) {
     throw ArgumentError('Invalid or corrupted pad block');
   }
@@ -301,7 +404,101 @@ int _decryptApple(
   }
 }
 
-// --- Bundled C implementation ---
+// --- Windows CNG (bcrypt.dll) implementation ---
+
+const _bcryptBlockPadding = 1;
+
+int _encryptWindows(
+  Uint8List key,
+  Uint8List iv,
+  Uint8List inp,
+  int inpOff,
+  int inpLength,
+  Uint8List out,
+  int outOff,
+) {
+  final inpView = _inputView(inp, inpOff, inpLength);
+  final outView = _outputView(out, outOff);
+  final outAvail = out.length - outOff;
+  final requiredOut = (inpLength & ~15) + 16;
+  if (inpLength > 0xffffffff ||
+      outAvail > 0xffffffff ||
+      outAvail < requiredOut) {
+    throw ArgumentError('Invalid or corrupted pad block');
+  }
+
+  final entry = _getKey(key, iv, encrypt: true);
+  try {
+    final handle = entry.handle;
+    // BCryptEncrypt mutates pbIV in place; copy into scratch so iv stays intact.
+    _ivScratch.setRange(0, 16, iv);
+    final status = _bcryptEncrypt(
+      handle,
+      (inpLength == 0 ? _emptyBuf : inpView).address,
+      inpLength,
+      nullptr,
+      _ivScratch.address,
+      16,
+      outView.address,
+      outAvail,
+      _outLen32.address,
+      _bcryptBlockPadding,
+    );
+    if (status != 0) {
+      throw ArgumentError('Invalid or corrupted pad block');
+    }
+    return _outLen32[0];
+  } finally {
+    entry.releaseIfUncached();
+  }
+}
+
+int _decryptWindows(
+  Uint8List key,
+  Uint8List iv,
+  Uint8List inp,
+  int inpOff,
+  int inpLength,
+  Uint8List out,
+  int outOff,
+) {
+  if (inpLength < 16 || (inpLength & 15) != 0) {
+    throw ArgumentError('Invalid or corrupted pad block');
+  }
+  final inpView = _inputView(inp, inpOff, inpLength);
+  final outView = _outputView(out, outOff);
+  final outAvail = out.length - outOff;
+  if (inpLength > 0xffffffff || outAvail > 0xffffffff || outAvail < inpLength) {
+    throw ArgumentError('Invalid or corrupted pad block');
+  }
+
+  final entry = _getKey(key, iv, encrypt: false);
+  try {
+    final handle = entry.handle;
+    // BCryptDecrypt mutates pbIV in place; copy into scratch so iv stays intact.
+    _ivScratch.setRange(0, 16, iv);
+    final status = _bcryptDecrypt(
+      handle,
+      inpView.address,
+      inpLength,
+      nullptr,
+      _ivScratch.address,
+      16,
+      outView.address,
+      outAvail,
+      _outLen32.address,
+      0, // raw CBC; validate PKCS7 padding explicitly below
+    );
+    if (status != 0) {
+      throw ArgumentError('Invalid or corrupted pad block');
+    }
+    return _stripPkcs7Padding(out, outOff, _outLen32[0]);
+  } finally {
+    entry.releaseIfUncached();
+  }
+}
+
+// --- Android / Linux bundled C implementation ---
 
 int _computeC(
   Uint8List key,
@@ -350,9 +547,16 @@ int _decryptC(
   int outOff,
 ) => _computeC(key, iv, inp, inpOff, inpLength, out, outOff, encrypt: false);
 
+// --- Accelerator descriptors & installation ---
+
 const _appleAccelerator = Aes256CbcAccelerator(
   encrypt: _encryptApple,
   decrypt: _decryptApple,
+);
+
+const _windowsAccelerator = Aes256CbcAccelerator(
+  encrypt: _encryptWindows,
+  decrypt: _decryptWindows,
 );
 
 const _cAccelerator = Aes256CbcAccelerator(
@@ -364,6 +568,8 @@ const _cAccelerator = Aes256CbcAccelerator(
 void useNativeAes256Cbc() {
   final accelerator = Platform.isMacOS || Platform.isIOS
       ? _appleAccelerator
+      : Platform.isWindows
+      ? _windowsAccelerator
       : _cAccelerator;
   try {
     final written = accelerator.encrypt(
