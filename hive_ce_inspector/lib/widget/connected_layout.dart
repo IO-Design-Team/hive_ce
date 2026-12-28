@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:devtools_app_shared/ui.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:hive_ce_inspector/service/connect_client.dart';
-import 'package:hive_ce_inspector/model/hive_internal.dart';
 import 'package:hive_ce_inspector/model/box_data.dart';
+import 'package:hive_ce_inspector/model/hive_internal.dart';
+import 'package:hive_ce_inspector/service/connect_client.dart';
 import 'package:hive_ce_inspector/widget/box_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ConnectedLayout extends StatefulWidget {
   final ConnectClient client;
@@ -19,6 +19,8 @@ class ConnectedLayout extends StatefulWidget {
 
 class _ConnectedLayoutState extends State<ConnectedLayout> {
   final boxData = <String, BoxData>{};
+  final _loadingBoxes = <String>{};
+  final _pendingEvents = <String, List<InspectorFrame>>{};
   final searchController = TextEditingController();
 
   late final StreamSubscription<String> boxRegisteredSubscription;
@@ -36,12 +38,15 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
       boxData[box] = BoxData(name: box);
     }
 
-    boxRegisteredSubscription = widget.client.boxRegistered.listen(
-      (name) => setState(() {
+    boxRegisteredSubscription = widget.client.boxRegistered.listen((name) {
+      setState(() {
         boxData[name] = BoxData(name: name);
         filter(searchController.text);
-      }),
-    );
+      });
+      if (selectedBox == name) {
+        unawaited(loadBoxData(name, force: true));
+      }
+    });
     boxUnregisteredSubscription = widget.client.boxUnregistered.listen(
       (name) => setState(
         () => boxData.update(name, (value) => value.copyWith(open: false)),
@@ -49,7 +54,18 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
     );
 
     boxEventSubscription = widget.client.boxEvent.listen((event) {
-      boxData[event.box]?.frames[event.frame.key] = event.frame;
+      if (_loadingBoxes.contains(event.box)) {
+        _pendingEvents.putIfAbsent(event.box, () => []).add(event.frame);
+        return;
+      }
+
+      final frames = boxData[event.box]?.frames;
+      if (frames == null) return;
+      if (event.frame.deleted) {
+        frames.remove(event.frame.key);
+      } else {
+        frames[event.frame.key] = event.frame;
+      }
 
       // Do not call set state for unfocused boxes for performance reasons
       if (selectedBox == event.box) setState(() {});
@@ -59,9 +75,9 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
   @override
   void dispose() {
     searchController.dispose();
-    boxRegisteredSubscription.cancel();
-    boxUnregisteredSubscription.cancel();
-    boxEventSubscription.cancel();
+    unawaited(boxRegisteredSubscription.cancel());
+    unawaited(boxUnregisteredSubscription.cancel());
+    unawaited(boxEventSubscription.cancel());
     super.dispose();
   }
 
@@ -99,7 +115,7 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
                             title: Text(box),
                             selected: selectedBox == box,
                             onTap: () {
-                              loadBoxData(box);
+                              unawaited(loadBoxData(box));
                               setState(() => this.selectedBox = box);
                             },
                           );
@@ -158,18 +174,42 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
     setState(() => filteredBoxes = newBoxes);
   }
 
-  void loadBoxData(String box) async {
+  Future<void> loadBoxData(String box, {bool force = false}) async {
     final data = boxData[box];
-    if (data == null || data.loaded) return;
+    if (data == null || (!force && data.loaded) || !data.open) return;
+    if (!_loadingBoxes.add(box)) return;
 
-    final frames = await widget.client.getBoxFrames(box);
-    if (!mounted) return;
-    setState(
-      () => boxData[box] = BoxData(
-        name: box,
-        frames: {for (final frame in frames) frame.key: frame},
-        loaded: true,
-      ),
-    );
+    try {
+      final frames = await widget.client.getBoxFrames(box);
+      if (!mounted) return;
+      final frameMap = {for (final frame in frames) frame.key: frame};
+      final pending = _pendingEvents.remove(box);
+      if (pending != null) {
+        for (final frame in pending) {
+          if (frame.deleted) {
+            frameMap.remove(frame.key);
+          } else {
+            frameMap[frame.key] = frame;
+          }
+        }
+      }
+      setState(
+        () => boxData[box] = BoxData(
+          name: box,
+          frames: frameMap,
+          open: boxData[box]?.open ?? true,
+          loaded: true,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Failed to load box "$box": $e')),
+      );
+    } finally {
+      _loadingBoxes.remove(box);
+      _pendingEvents.remove(box);
+    }
   }
 }
