@@ -2,7 +2,6 @@ import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/binary/binary_reader_impl.dart';
-import 'package:hive_ce/src/binary/frame.dart';
 import 'package:hive_ce/src/box/keystore.dart';
 
 /// Not part of public API
@@ -38,19 +37,9 @@ class FrameHelper {
     }
 
     if (!verbatim) {
-      keystore.hydrateFrames((frame) {
-        final value = reader.readFrameValue(
-          frame.offset,
-          frame.length!,
-          cipher: cipher,
-        );
-        return Frame(
-          frame.key,
-          value,
-          length: frame.length,
-          offset: frame.offset,
-        );
-      });
+      keystore.hydrateFrames(
+        (frame) => reader.readFrameValue(frame.offset, cipher: cipher),
+      );
     }
 
     return recoveryOffset;

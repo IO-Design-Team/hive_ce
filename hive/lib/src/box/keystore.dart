@@ -205,16 +205,18 @@ class Keystore<E> {
   }
 
   /// Not part of public API
-  void hydrateFrames(Frame Function(Frame frame) hydrate) {
+  void hydrateFrames(Object? Function(Frame frame) readValue) {
     _store.replaceValues((frame) {
-      if (!frame.lazy) return frame;
-
-      final hydrated = hydrate(frame);
-      final value = hydrated.value;
+      final value = readValue(frame);
       if (value is HiveObjectMixin) {
-        value.init(hydrated.key, _box);
+        value.init(frame.key, _box);
       }
-      return hydrated;
+      return Frame(
+        frame.key,
+        value,
+        length: frame.length,
+        offset: frame.offset,
+      );
     });
   }
 
