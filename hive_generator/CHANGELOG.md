@@ -1,3 +1,10 @@
+## 1.13.3
+
+- Restricts `HiveRegistrar` discovery to `lib/` and fixes generated registrar output paths
+- Fixes adapter generation and schema migration for enhanced enums and ignored enum constants
+- Fixes adapter generation for generic superclass accessors, write-only setters, import prefixes, empty `Set` defaults, `Iterable` fields, and custom collection subclasses
+- Updates API deprecation comments
+
 ## 1.13.2
 
 - Updates pub.dev metadata, README, and library-level API documentation
