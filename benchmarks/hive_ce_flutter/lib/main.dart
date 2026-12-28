@@ -20,6 +20,9 @@ void _checkNativeAccelerators() {
   if (AesCbcPkcs7.nativeCrypt == null) {
     throw StateError('initFlutter did not install native AES');
   }
+  if (AesCbcPkcs7.nativeFillRandomBytes == null) {
+    throw StateError('initFlutter did not install native secure random');
+  }
 }
 
 Future<void> _initHive() async {

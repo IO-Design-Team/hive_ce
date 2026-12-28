@@ -3,6 +3,11 @@ import 'dart:typed_data';
 import 'package:hive_ce/src/crypto/aes_engine.dart';
 import 'package:meta/meta.dart';
 
+/// Native cryptographically secure random byte generator.
+///
+/// Fills [out] completely with cryptographically secure random bytes.
+typedef SecureRandomBytesAccelerator = void Function(Uint8List out);
+
 /// Native AES-256-CBC with PKCS7 padding encrypt or decrypt operation.
 ///
 /// [key] is 32 bytes and [iv] is 16 bytes. Processes [inpLength] bytes from
@@ -54,6 +59,10 @@ class AesCbcPkcs7 {
   /// Optional native AES-256-CBC accelerator installed via
   /// `installAes256CbcAccelerator`.
   static Aes256CbcAccelerator? nativeCrypt;
+
+  /// Optional native CSPRNG accelerator installed via
+  /// `installAes256CbcAccelerator`.
+  static SecureRandomBytesAccelerator? nativeFillRandomBytes;
 
   final Uint8List _keyBytes;
 

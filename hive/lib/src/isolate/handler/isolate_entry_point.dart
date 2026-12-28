@@ -2,7 +2,6 @@ import 'dart:isolate';
 
 import 'package:hive_ce/src/crypto/aes_cbc_pkcs7.dart';
 import 'package:hive_ce/src/crypto/crc32.dart';
-import 'package:hive_ce/src/crypto/hive_aes_cipher.dart';
 import 'package:hive_ce/src/io/file_io.dart';
 import 'package:hive_ce/src/isolate/handler/isolated_box_handler.dart';
 import 'package:hive_ce/src/isolate/handler/isolated_hive_handler.dart';
@@ -13,11 +12,11 @@ import 'package:isolate_channel/isolate_channel.dart';
 IsolateEntryPoint createIsolateEntryPoint() {
   final nativeCompute = Crc32.nativeCompute;
   final nativeCrypt = AesCbcPkcs7.nativeCrypt;
-  final nativeRandom = HiveAesCipher.nativeFillRandomBytes;
+  final nativeRandom = AesCbcPkcs7.nativeFillRandomBytes;
   return (send) {
     Crc32.nativeCompute = nativeCompute;
     AesCbcPkcs7.nativeCrypt = nativeCrypt;
-    HiveAesCipher.nativeFillRandomBytes = nativeRandom;
+    AesCbcPkcs7.nativeFillRandomBytes = nativeRandom;
     isolateEntryPoint(send);
   };
 }
