@@ -355,10 +355,17 @@ class StorageBackendVm extends StorageBackend {
         await replaceFile(
           compactFile,
           _file,
-          targetExists: true,
-          onTargetDeleted: () => targetIntact = false,
+          deleteTarget: () async {
+            await deleteFileWithRetry(_file);
+            targetIntact = false;
+          },
         );
         targetIntact = true;
+      } catch (_) {
+        if (targetIntact) {
+          await deleteFileBestEffort(compactFile);
+        }
+        rethrow;
       } finally {
         if (targetIntact) {
           await open();

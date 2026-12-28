@@ -66,11 +66,7 @@ class BackendManager implements BackendManagerInterface {
       return hiveFile;
     } else if (await compactedFile.exists()) {
       Logger.i('Restoring compacted file.');
-      return await replaceFile(
-        compactedFile,
-        hiveFile,
-        targetExists: false,
-      );
+      return await replaceFile(compactedFile, hiveFile);
     } else {
       await hiveFile.create();
       return hiveFile;
