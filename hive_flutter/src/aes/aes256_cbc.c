@@ -4,8 +4,36 @@
 
 #ifdef _WIN32
 #define HIVE_EXPORT __declspec(dllexport)
+#define HIVE_THREAD_LOCAL __declspec(thread)
+#define HIVE_ALIGN16 __declspec(align(16))
 #else
 #define HIVE_EXPORT __attribute__((visibility("default")))
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L && \
+    !defined(__STDC_NO_THREADS__)
+#define HIVE_THREAD_LOCAL _Thread_local
+#else
+#define HIVE_THREAD_LOCAL __thread
+#endif
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#define HIVE_ALIGN16 _Alignas(16)
+#else
+#define HIVE_ALIGN16 __attribute__((aligned(16)))
+#endif
+#endif
+
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <cpuid.h>
+#include <wmmintrin.h>
+#define HIVE_AESNI_ENABLED 1
+#elif defined(__aarch64__) && \
+    (defined(__clang__) || (defined(__GNUC__) && __GNUC__ >= 6)) && \
+    (defined(__linux__) || defined(__ANDROID__))
+#include <arm_neon.h>
+#include <sys/auxv.h>
+#ifndef HWCAP_AES
+#define HWCAP_AES (1UL << 3)
+#endif
+#define HIVE_ARM_AES_ENABLED 1
 #endif
 
 static const uint8_t SBOX[256] = {
@@ -48,12 +76,13 @@ static const uint8_t INV_SBOX[256] = {
 
 #if defined(_WIN32)
 #include <windows.h>
-static INIT_ONCE tables_once = INIT_ONCE_STATIC_INIT;
+static INIT_ONCE init_once = INIT_ONCE_STATIC_INIT;
 #else
 #include <pthread.h>
-static pthread_once_t tables_once = PTHREAD_ONCE_INIT;
+static pthread_once_t init_once = PTHREAD_ONCE_INIT;
 #endif
 
+static int g_hw_aes = 0;
 static uint32_t T0[256], T1[256], T2[256], T3[256];
 static uint32_t D0[256], D1[256], D2[256], D3[256];
 
@@ -110,20 +139,40 @@ static void build_tables(void) {
   }
 }
 
+static int detect_hw_aes(void) {
+#if defined(HIVE_AESNI_ENABLED)
+  unsigned int eax = 0, ebx = 0, ecx = 0, edx = 0;
+  if (!__get_cpuid(1, &eax, &ebx, &ecx, &edx)) return 0;
+  return (ecx & (1u << 25)) != 0;
+#elif defined(HIVE_ARM_AES_ENABLED)
+  return (getauxval(AT_HWCAP) & HWCAP_AES) != 0;
+#else
+  return 0;
+#endif
+}
+
+static void init_backend_impl(void) {
+  g_hw_aes = detect_hw_aes();
+  if (!g_hw_aes) {
+    build_tables();
+  }
+}
+
 #if defined(_WIN32)
-static BOOL CALLBACK init_tables_win(PINIT_ONCE once, PVOID param, PVOID* ctx) {
+static BOOL CALLBACK init_backend_win(PINIT_ONCE once, PVOID param,
+                                      PVOID* ctx) {
   (void)once;
   (void)param;
   (void)ctx;
-  build_tables();
+  init_backend_impl();
   return TRUE;
 }
-static void init_tables(void) {
-  InitOnceExecuteOnce(&tables_once, init_tables_win, NULL, NULL);
+static void init_backend(void) {
+  InitOnceExecuteOnce(&init_once, init_backend_win, NULL, NULL);
 }
 #else
-static void init_tables(void) {
-  pthread_once(&tables_once, build_tables);
+static void init_backend(void) {
+  pthread_once(&init_once, init_backend_impl);
 }
 #endif
 
@@ -133,7 +182,7 @@ static inline uint32_t sub_word(uint32_t x) {
          ((uint32_t)SBOX[(x >> 24) & 0xff] << 24);
 }
 
-static void expand_key(const uint8_t key[32], uint32_t rk[60], int decrypt) {
+static void expand_enc_key_words(const uint8_t key[32], uint32_t rk[60]) {
   for (int i = 0; i < 8; i++) {
     rk[i] = load_le32(key + i * 4);
   }
@@ -151,17 +200,36 @@ static void expand_key(const uint8_t key[32], uint32_t rk[60], int decrypt) {
     rk[i + 6] = rk[i - 2] ^ rk[i + 5];
     rk[i + 7] = rk[i - 1] ^ rk[i + 6];
   }
-  if (decrypt) {
-    for (int i = 4; i < 56; i++) {
-      uint32_t w = rk[i];
-      rk[i] = D0[SBOX[w & 0xff]] ^ D1[SBOX[(w >> 8) & 0xff]] ^
-              D2[SBOX[(w >> 16) & 0xff]] ^ D3[SBOX[(w >> 24) & 0xff]];
-    }
+}
+
+static void sw_derive_dec_key(const uint32_t enc_rk[60], uint32_t dec_rk[60]) {
+  memcpy(dec_rk, enc_rk, 60 * sizeof(uint32_t));
+  for (int i = 4; i < 56; i++) {
+    uint32_t w = dec_rk[i];
+    dec_rk[i] = D0[SBOX[w & 0xff]] ^ D1[SBOX[(w >> 8) & 0xff]] ^
+                D2[SBOX[(w >> 16) & 0xff]] ^ D3[SBOX[(w >> 24) & 0xff]];
   }
 }
 
-static inline void encrypt_block(const uint32_t rk[60], uint32_t* c0,
-                                 uint32_t* c1, uint32_t* c2, uint32_t* c3) {
+static inline int32_t finish_pkcs7_decrypt(const uint8_t last[16], size_t off,
+                                           uint8_t* out, size_t out_avail,
+                                           uint64_t* out_len) {
+  uint8_t pad = last[15];
+  if (pad == 0 || pad > 16) return -3;
+  for (uint8_t i = 1; i < pad; i++) {
+    if (last[15 - i] != pad) return -3;
+  }
+  size_t tail = 16 - pad;
+  if (out_avail < off + tail) return -1;
+  if (tail > 0) memcpy(out + off, last, tail);
+  *out_len = (uint64_t)(off + tail);
+  return 0;
+}
+
+// --- Software T-table backend ---
+
+static inline void sw_encrypt_block(const uint32_t rk[60], uint32_t* c0,
+                                    uint32_t* c1, uint32_t* c2, uint32_t* c3) {
   uint32_t s0 = *c0 ^ rk[0];
   uint32_t s1 = *c1 ^ rk[1];
   uint32_t s2 = *c2 ^ rk[2];
@@ -211,8 +279,8 @@ static inline void encrypt_block(const uint32_t rk[60], uint32_t* c0,
         ((uint32_t)SBOX[(t2 >> 24) & 0xff] << 24) ^ rk[59];
 }
 
-static inline void decrypt_block(const uint32_t rk[60], uint32_t* c0,
-                                 uint32_t* c1, uint32_t* c2, uint32_t* c3) {
+static inline void sw_decrypt_block(const uint32_t rk[60], uint32_t* c0,
+                                    uint32_t* c1, uint32_t* c2, uint32_t* c3) {
   uint32_t s0 = *c0 ^ rk[56];
   uint32_t s1 = *c1 ^ rk[57];
   uint32_t s2 = *c2 ^ rk[58];
@@ -266,6 +334,401 @@ static inline void decrypt_block(const uint32_t rk[60], uint32_t* c0,
         ((uint32_t)INV_SBOX[(t0 >> 24) & 0xff] << 24) ^ rk[3];
 }
 
+static int32_t sw_cbc_encrypt(const uint32_t rk[60], const uint8_t* iv,
+                              const uint8_t* inp, size_t inp_len, uint8_t* out,
+                              size_t out_avail, uint64_t* out_len) {
+  size_t full_blocks = inp_len / 16;
+  size_t rem = inp_len % 16;
+  size_t total = (full_blocks + 1) * 16;
+  if (out_avail < total) return -1;
+
+  uint32_t c0 = load_le32(iv);
+  uint32_t c1 = load_le32(iv + 4);
+  uint32_t c2 = load_le32(iv + 8);
+  uint32_t c3 = load_le32(iv + 12);
+
+  size_t off = 0;
+  for (size_t b = 0; b < full_blocks; b++, off += 16) {
+    c0 ^= load_le32(inp + off);
+    c1 ^= load_le32(inp + off + 4);
+    c2 ^= load_le32(inp + off + 8);
+    c3 ^= load_le32(inp + off + 12);
+    sw_encrypt_block(rk, &c0, &c1, &c2, &c3);
+    store_le32(out + off, c0);
+    store_le32(out + off + 4, c1);
+    store_le32(out + off + 8, c2);
+    store_le32(out + off + 12, c3);
+  }
+
+  uint8_t last[16];
+  if (rem > 0) memcpy(last, inp + off, rem);
+  memset(last + rem, (int)(16 - rem), 16 - rem);
+  c0 ^= load_le32(last);
+  c1 ^= load_le32(last + 4);
+  c2 ^= load_le32(last + 8);
+  c3 ^= load_le32(last + 12);
+  sw_encrypt_block(rk, &c0, &c1, &c2, &c3);
+  store_le32(out + off, c0);
+  store_le32(out + off + 4, c1);
+  store_le32(out + off + 8, c2);
+  store_le32(out + off + 12, c3);
+
+  *out_len = (uint64_t)total;
+  return 0;
+}
+
+static int32_t sw_cbc_decrypt(const uint32_t rk[60], const uint8_t* iv,
+                              const uint8_t* inp, size_t inp_len, uint8_t* out,
+                              size_t out_avail, uint64_t* out_len) {
+  size_t blocks = inp_len / 16;
+  if (out_avail < (blocks - 1) * 16) return -1;
+
+  uint32_t prev0 = load_le32(iv);
+  uint32_t prev1 = load_le32(iv + 4);
+  uint32_t prev2 = load_le32(iv + 8);
+  uint32_t prev3 = load_le32(iv + 12);
+
+  size_t off = 0;
+  for (size_t b = 0; b + 1 < blocks; b++, off += 16) {
+    uint32_t in0 = load_le32(inp + off);
+    uint32_t in1 = load_le32(inp + off + 4);
+    uint32_t in2 = load_le32(inp + off + 8);
+    uint32_t in3 = load_le32(inp + off + 12);
+    uint32_t c0 = in0, c1 = in1, c2 = in2, c3 = in3;
+    sw_decrypt_block(rk, &c0, &c1, &c2, &c3);
+    store_le32(out + off, c0 ^ prev0);
+    store_le32(out + off + 4, c1 ^ prev1);
+    store_le32(out + off + 8, c2 ^ prev2);
+    store_le32(out + off + 12, c3 ^ prev3);
+    prev0 = in0;
+    prev1 = in1;
+    prev2 = in2;
+    prev3 = in3;
+  }
+
+  uint32_t c0 = load_le32(inp + off);
+  uint32_t c1 = load_le32(inp + off + 4);
+  uint32_t c2 = load_le32(inp + off + 8);
+  uint32_t c3 = load_le32(inp + off + 12);
+  sw_decrypt_block(rk, &c0, &c1, &c2, &c3);
+  uint8_t last[16];
+  store_le32(last, c0 ^ prev0);
+  store_le32(last + 4, c1 ^ prev1);
+  store_le32(last + 8, c2 ^ prev2);
+  store_le32(last + 12, c3 ^ prev3);
+
+  return finish_pkcs7_decrypt(last, off, out, out_avail, out_len);
+}
+
+// --- x86_64 AES-NI backend ---
+
+#if defined(HIVE_AESNI_ENABLED)
+
+__attribute__((target("aes,sse2")))
+static void aesni_derive_dec_key(const uint8_t enc_bytes[240],
+                                 uint8_t dec_bytes[240]) {
+  const __m128i* enc_rk = (const __m128i*)enc_bytes;
+  __m128i* dec_rk = (__m128i*)dec_bytes;
+  dec_rk[0] = enc_rk[14];
+  for (int i = 1; i < 14; i++) {
+    dec_rk[i] = _mm_aesimc_si128(enc_rk[14 - i]);
+  }
+  dec_rk[14] = enc_rk[0];
+}
+
+__attribute__((target("aes,sse2")))
+static inline __m128i aesni_enc_block(const __m128i rk[15], __m128i s) {
+  s = _mm_xor_si128(s, rk[0]);
+  for (int r = 1; r < 14; r++) {
+    s = _mm_aesenc_si128(s, rk[r]);
+  }
+  return _mm_aesenclast_si128(s, rk[14]);
+}
+
+__attribute__((target("aes,sse2")))
+static inline __m128i aesni_dec_block(const __m128i rk[15], __m128i s) {
+  s = _mm_xor_si128(s, rk[0]);
+  for (int r = 1; r < 14; r++) {
+    s = _mm_aesdec_si128(s, rk[r]);
+  }
+  return _mm_aesdeclast_si128(s, rk[14]);
+}
+
+__attribute__((target("aes,sse2")))
+static int32_t aesni_cbc_encrypt(const uint8_t rk_bytes[240], const uint8_t* iv,
+                                 const uint8_t* inp, size_t inp_len,
+                                 uint8_t* out, size_t out_avail,
+                                 uint64_t* out_len) {
+  size_t full_blocks = inp_len / 16;
+  size_t rem = inp_len % 16;
+  size_t total = (full_blocks + 1) * 16;
+  if (out_avail < total) return -1;
+
+  const __m128i* rk = (const __m128i*)rk_bytes;
+  __m128i c = _mm_loadu_si128((const __m128i*)iv);
+
+  size_t off = 0;
+  for (size_t b = 0; b < full_blocks; b++, off += 16) {
+    __m128i p = _mm_loadu_si128((const __m128i*)(inp + off));
+    c = aesni_enc_block(rk, _mm_xor_si128(c, p));
+    _mm_storeu_si128((__m128i*)(out + off), c);
+  }
+
+  uint8_t last[16];
+  if (rem > 0) memcpy(last, inp + off, rem);
+  memset(last + rem, (int)(16 - rem), 16 - rem);
+  c = aesni_enc_block(rk, _mm_xor_si128(c, _mm_loadu_si128((const __m128i*)last)));
+  _mm_storeu_si128((__m128i*)(out + off), c);
+
+  *out_len = (uint64_t)total;
+  return 0;
+}
+
+__attribute__((target("aes,sse2")))
+static int32_t aesni_cbc_decrypt(const uint8_t rk_bytes[240], const uint8_t* iv,
+                                 const uint8_t* inp, size_t inp_len,
+                                 uint8_t* out, size_t out_avail,
+                                 uint64_t* out_len) {
+  size_t blocks = inp_len / 16;
+  if (out_avail < (blocks - 1) * 16) return -1;
+
+  const __m128i* rk = (const __m128i*)rk_bytes;
+  __m128i prev = _mm_loadu_si128((const __m128i*)iv);
+
+  size_t b = 0;
+  size_t off = 0;
+  for (; b + 4 < blocks; b += 4, off += 64) {
+    __m128i c0 = _mm_loadu_si128((const __m128i*)(inp + off));
+    __m128i c1 = _mm_loadu_si128((const __m128i*)(inp + off + 16));
+    __m128i c2 = _mm_loadu_si128((const __m128i*)(inp + off + 32));
+    __m128i c3 = _mm_loadu_si128((const __m128i*)(inp + off + 48));
+
+    __m128i k0 = rk[0];
+    __m128i s0 = _mm_xor_si128(c0, k0);
+    __m128i s1 = _mm_xor_si128(c1, k0);
+    __m128i s2 = _mm_xor_si128(c2, k0);
+    __m128i s3 = _mm_xor_si128(c3, k0);
+
+    for (int r = 1; r < 14; r++) {
+      __m128i kr = rk[r];
+      s0 = _mm_aesdec_si128(s0, kr);
+      s1 = _mm_aesdec_si128(s1, kr);
+      s2 = _mm_aesdec_si128(s2, kr);
+      s3 = _mm_aesdec_si128(s3, kr);
+    }
+
+    __m128i k14 = rk[14];
+    s0 = _mm_aesdeclast_si128(s0, k14);
+    s1 = _mm_aesdeclast_si128(s1, k14);
+    s2 = _mm_aesdeclast_si128(s2, k14);
+    s3 = _mm_aesdeclast_si128(s3, k14);
+
+    _mm_storeu_si128((__m128i*)(out + off), _mm_xor_si128(s0, prev));
+    _mm_storeu_si128((__m128i*)(out + off + 16), _mm_xor_si128(s1, c0));
+    _mm_storeu_si128((__m128i*)(out + off + 32), _mm_xor_si128(s2, c1));
+    _mm_storeu_si128((__m128i*)(out + off + 48), _mm_xor_si128(s3, c2));
+    prev = c3;
+  }
+
+  for (; b + 1 < blocks; b++, off += 16) {
+    __m128i c = _mm_loadu_si128((const __m128i*)(inp + off));
+    _mm_storeu_si128((__m128i*)(out + off),
+                     _mm_xor_si128(aesni_dec_block(rk, c), prev));
+    prev = c;
+  }
+
+  __m128i c = _mm_loadu_si128((const __m128i*)(inp + off));
+  uint8_t last[16];
+  _mm_storeu_si128((__m128i*)last, _mm_xor_si128(aesni_dec_block(rk, c), prev));
+  return finish_pkcs7_decrypt(last, off, out, out_avail, out_len);
+}
+
+#endif  // HIVE_AESNI_ENABLED
+
+// --- ARM64 Crypto Extensions backend ---
+
+#if defined(HIVE_ARM_AES_ENABLED)
+
+__attribute__((target("+crypto")))
+static void arm_derive_dec_key(const uint8_t enc_bytes[240],
+                               uint8_t dec_bytes[240]) {
+  vst1q_u8(dec_bytes, vld1q_u8(enc_bytes + 14 * 16));
+  for (int i = 1; i < 14; i++) {
+    vst1q_u8(dec_bytes + i * 16,
+             vaesimcq_u8(vld1q_u8(enc_bytes + (14 - i) * 16)));
+  }
+  vst1q_u8(dec_bytes + 14 * 16, vld1q_u8(enc_bytes));
+}
+
+__attribute__((target("+crypto")))
+static inline uint8x16_t arm_enc_block(const uint8x16_t rk[15], uint8x16_t s) {
+  for (int r = 0; r < 13; r++) {
+    s = vaesmcq_u8(vaeseq_u8(s, rk[r]));
+  }
+  return veorq_u8(vaeseq_u8(s, rk[13]), rk[14]);
+}
+
+__attribute__((target("+crypto")))
+static inline uint8x16_t arm_dec_block(const uint8x16_t rk[15], uint8x16_t s) {
+  for (int r = 0; r < 13; r++) {
+    s = vaesimcq_u8(vaesdq_u8(s, rk[r]));
+  }
+  return veorq_u8(vaesdq_u8(s, rk[13]), rk[14]);
+}
+
+__attribute__((target("+crypto")))
+static int32_t arm_cbc_encrypt(const uint8_t rk_bytes[240], const uint8_t* iv,
+                               const uint8_t* inp, size_t inp_len, uint8_t* out,
+                               size_t out_avail, uint64_t* out_len) {
+  size_t full_blocks = inp_len / 16;
+  size_t rem = inp_len % 16;
+  size_t total = (full_blocks + 1) * 16;
+  if (out_avail < total) return -1;
+
+  const uint8x16_t* rk = (const uint8x16_t*)rk_bytes;
+  uint8x16_t c = vld1q_u8(iv);
+
+  size_t off = 0;
+  for (size_t b = 0; b < full_blocks; b++, off += 16) {
+    c = arm_enc_block(rk, veorq_u8(c, vld1q_u8(inp + off)));
+    vst1q_u8(out + off, c);
+  }
+
+  uint8_t last[16];
+  if (rem > 0) memcpy(last, inp + off, rem);
+  memset(last + rem, (int)(16 - rem), 16 - rem);
+  c = arm_enc_block(rk, veorq_u8(c, vld1q_u8(last)));
+  vst1q_u8(out + off, c);
+
+  *out_len = (uint64_t)total;
+  return 0;
+}
+
+__attribute__((target("+crypto")))
+static int32_t arm_cbc_decrypt(const uint8_t rk_bytes[240], const uint8_t* iv,
+                               const uint8_t* inp, size_t inp_len, uint8_t* out,
+                               size_t out_avail, uint64_t* out_len) {
+  size_t blocks = inp_len / 16;
+  if (out_avail < (blocks - 1) * 16) return -1;
+
+  const uint8x16_t* rk = (const uint8x16_t*)rk_bytes;
+  uint8x16_t prev = vld1q_u8(iv);
+
+  size_t b = 0;
+  size_t off = 0;
+  for (; b + 4 < blocks; b += 4, off += 64) {
+    uint8x16_t c0 = vld1q_u8(inp + off);
+    uint8x16_t c1 = vld1q_u8(inp + off + 16);
+    uint8x16_t c2 = vld1q_u8(inp + off + 32);
+    uint8x16_t c3 = vld1q_u8(inp + off + 48);
+    uint8x16_t s0 = c0, s1 = c1, s2 = c2, s3 = c3;
+    for (int r = 0; r < 13; r++) {
+      uint8x16_t kr = rk[r];
+      s0 = vaesimcq_u8(vaesdq_u8(s0, kr));
+      s1 = vaesimcq_u8(vaesdq_u8(s1, kr));
+      s2 = vaesimcq_u8(vaesdq_u8(s2, kr));
+      s3 = vaesimcq_u8(vaesdq_u8(s3, kr));
+    }
+    uint8x16_t k13 = rk[13], k14 = rk[14];
+    s0 = veorq_u8(vaesdq_u8(s0, k13), k14);
+    s1 = veorq_u8(vaesdq_u8(s1, k13), k14);
+    s2 = veorq_u8(vaesdq_u8(s2, k13), k14);
+    s3 = veorq_u8(vaesdq_u8(s3, k13), k14);
+    vst1q_u8(out + off, veorq_u8(s0, prev));
+    vst1q_u8(out + off + 16, veorq_u8(s1, c0));
+    vst1q_u8(out + off + 32, veorq_u8(s2, c1));
+    vst1q_u8(out + off + 48, veorq_u8(s3, c2));
+    prev = c3;
+  }
+
+  for (; b + 1 < blocks; b++, off += 16) {
+    uint8x16_t c = vld1q_u8(inp + off);
+    vst1q_u8(out + off, veorq_u8(arm_dec_block(rk, c), prev));
+    prev = c;
+  }
+
+  uint8x16_t c = vld1q_u8(inp + off);
+  uint8_t last[16];
+  vst1q_u8(last, veorq_u8(arm_dec_block(rk, c), prev));
+  return finish_pkcs7_decrypt(last, off, out, out_avail, out_len);
+}
+
+#endif  // HIVE_ARM_AES_ENABLED
+
+// --- Per-thread MRU key schedule cache ---
+
+#define HIVE_KEY_CACHE_SIZE 8
+
+typedef union {
+  uint32_t words[60];
+  HIVE_ALIGN16 uint8_t bytes[240];
+} hive_round_keys;
+
+typedef struct {
+  uint8_t key[32];
+  uint8_t valid;
+  uint8_t has_enc;
+  uint8_t has_dec;
+  hive_round_keys enc_rk;
+  hive_round_keys dec_rk;
+} hive_key_entry;
+
+static HIVE_THREAD_LOCAL hive_key_entry g_key_cache[HIVE_KEY_CACHE_SIZE];
+
+static hive_key_entry* get_key_entry(const uint8_t key[32], int decrypt) {
+  hive_key_entry* e = &g_key_cache[0];
+  if (!e->valid || memcmp(e->key, key, 32) != 0) {
+    int found = -1;
+    for (int i = 1; i < HIVE_KEY_CACHE_SIZE; i++) {
+      if (g_key_cache[i].valid && memcmp(g_key_cache[i].key, key, 32) == 0) {
+        found = i;
+        break;
+      }
+    }
+    if (found > 0) {
+      hive_key_entry tmp = g_key_cache[found];
+      memmove(&g_key_cache[1], &g_key_cache[0],
+              (size_t)found * sizeof(hive_key_entry));
+      g_key_cache[0] = tmp;
+    } else {
+      memmove(&g_key_cache[1], &g_key_cache[0],
+              (HIVE_KEY_CACHE_SIZE - 1) * sizeof(hive_key_entry));
+      memcpy(e->key, key, 32);
+      e->valid = 1;
+      e->has_enc = 0;
+      e->has_dec = 0;
+    }
+  }
+
+  if (!e->has_enc) {
+    if (g_hw_aes) {
+      uint32_t words[60];
+      expand_enc_key_words(key, words);
+      for (int i = 0; i < 60; i++) {
+        store_le32(e->enc_rk.bytes + i * 4, words[i]);
+      }
+    } else {
+      expand_enc_key_words(key, e->enc_rk.words);
+    }
+    e->has_enc = 1;
+  }
+
+  if (decrypt && !e->has_dec) {
+    if (g_hw_aes) {
+#if defined(HIVE_AESNI_ENABLED)
+      aesni_derive_dec_key(e->enc_rk.bytes, e->dec_rk.bytes);
+#elif defined(HIVE_ARM_AES_ENABLED)
+      arm_derive_dec_key(e->enc_rk.bytes, e->dec_rk.bytes);
+#endif
+    } else {
+      sw_derive_dec_key(e->enc_rk.words, e->dec_rk.words);
+    }
+    e->has_dec = 1;
+  }
+
+  return e;
+}
+
 HIVE_EXPORT int32_t hive_aes256_cbc_crypt(
     int32_t encrypt,
     const uint8_t* key,
@@ -275,98 +738,32 @@ HIVE_EXPORT int32_t hive_aes256_cbc_crypt(
     uint8_t* out,
     size_t out_avail,
     uint64_t* out_len) {
-  init_tables();
+  init_backend();
 
-  uint32_t rk[60];
-  if (encrypt) {
-    size_t full_blocks = inp_len / 16;
-    size_t rem = inp_len % 16;
-    size_t total = (full_blocks + 1) * 16;
-    if (out_avail < total) return -1;
+  if (!encrypt && (inp_len < 16 || (inp_len & 15) != 0)) return -2;
 
-    expand_key(key, rk, 0);
-    uint32_t c0 = load_le32(iv);
-    uint32_t c1 = load_le32(iv + 4);
-    uint32_t c2 = load_le32(iv + 8);
-    uint32_t c3 = load_le32(iv + 12);
-
-    size_t off = 0;
-    for (size_t b = 0; b < full_blocks; b++, off += 16) {
-      c0 ^= load_le32(inp + off);
-      c1 ^= load_le32(inp + off + 4);
-      c2 ^= load_le32(inp + off + 8);
-      c3 ^= load_le32(inp + off + 12);
-      encrypt_block(rk, &c0, &c1, &c2, &c3);
-      store_le32(out + off, c0);
-      store_le32(out + off + 4, c1);
-      store_le32(out + off + 8, c2);
-      store_le32(out + off + 12, c3);
-    }
-
-    uint8_t last[16];
-    if (rem > 0) memcpy(last, inp + off, rem);
-    memset(last + rem, (int)(16 - rem), 16 - rem);
-    c0 ^= load_le32(last);
-    c1 ^= load_le32(last + 4);
-    c2 ^= load_le32(last + 8);
-    c3 ^= load_le32(last + 12);
-    encrypt_block(rk, &c0, &c1, &c2, &c3);
-    store_le32(out + off, c0);
-    store_le32(out + off + 4, c1);
-    store_le32(out + off + 8, c2);
-    store_le32(out + off + 12, c3);
-
-    *out_len = (uint64_t)total;
-    return 0;
-  } else {
-    if (inp_len < 16 || (inp_len & 15) != 0) return -2;
-
-    expand_key(key, rk, 1);
-    uint32_t prev0 = load_le32(iv);
-    uint32_t prev1 = load_le32(iv + 4);
-    uint32_t prev2 = load_le32(iv + 8);
-    uint32_t prev3 = load_le32(iv + 12);
-
-    size_t blocks = inp_len / 16;
-    size_t off = 0;
-    for (size_t b = 0; b + 1 < blocks; b++, off += 16) {
-      if (out_avail < off + 16) return -1;
-      uint32_t in0 = load_le32(inp + off);
-      uint32_t in1 = load_le32(inp + off + 4);
-      uint32_t in2 = load_le32(inp + off + 8);
-      uint32_t in3 = load_le32(inp + off + 12);
-      uint32_t c0 = in0, c1 = in1, c2 = in2, c3 = in3;
-      decrypt_block(rk, &c0, &c1, &c2, &c3);
-      store_le32(out + off, c0 ^ prev0);
-      store_le32(out + off + 4, c1 ^ prev1);
-      store_le32(out + off + 8, c2 ^ prev2);
-      store_le32(out + off + 12, c3 ^ prev3);
-      prev0 = in0;
-      prev1 = in1;
-      prev2 = in2;
-      prev3 = in3;
-    }
-
-    uint32_t c0 = load_le32(inp + off);
-    uint32_t c1 = load_le32(inp + off + 4);
-    uint32_t c2 = load_le32(inp + off + 8);
-    uint32_t c3 = load_le32(inp + off + 12);
-    decrypt_block(rk, &c0, &c1, &c2, &c3);
-    uint8_t last[16];
-    store_le32(last, c0 ^ prev0);
-    store_le32(last + 4, c1 ^ prev1);
-    store_le32(last + 8, c2 ^ prev2);
-    store_le32(last + 12, c3 ^ prev3);
-
-    uint8_t pad = last[15];
-    if (pad == 0 || pad > 16) return -3;
-    for (uint8_t i = 1; i < pad; i++) {
-      if (last[15 - i] != pad) return -3;
-    }
-    size_t tail = 16 - pad;
-    if (out_avail < off + tail) return -1;
-    if (tail > 0) memcpy(out + off, last, tail);
-    *out_len = (uint64_t)(off + tail);
-    return 0;
+  const hive_key_entry* e = get_key_entry(key, !encrypt);
+#if defined(HIVE_AESNI_ENABLED)
+  if (g_hw_aes) {
+    return encrypt
+               ? aesni_cbc_encrypt(e->enc_rk.bytes, iv, inp, inp_len, out,
+                                   out_avail, out_len)
+               : aesni_cbc_decrypt(e->dec_rk.bytes, iv, inp, inp_len, out,
+                                   out_avail, out_len);
   }
+#elif defined(HIVE_ARM_AES_ENABLED)
+  if (g_hw_aes) {
+    return encrypt
+               ? arm_cbc_encrypt(e->enc_rk.bytes, iv, inp, inp_len, out,
+                                 out_avail, out_len)
+               : arm_cbc_decrypt(e->dec_rk.bytes, iv, inp, inp_len, out,
+                                 out_avail, out_len);
+  }
+#endif
+  return encrypt
+             ? sw_cbc_encrypt(e->enc_rk.words, iv, inp, inp_len, out, out_avail,
+                              out_len)
+             : sw_cbc_decrypt(e->dec_rk.words, iv, inp, inp_len, out, out_avail,
+                              out_len);
 }
+
