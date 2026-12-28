@@ -209,6 +209,54 @@ part 'hive_adapters.g.dart';
       );
     });
 
+    test('migrates enhanced enum with private named constructor', () async {
+      await expectGeneration(
+        migrate: true,
+        input: {
+          ...pubspec(),
+          'lib/adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+
+@HiveType(typeId: 0)
+enum MyEnum {
+  @HiveField(0)
+  first._(1),
+
+  @HiveField(1)
+  second._(2);
+
+  const MyEnum._(this.code);
+  final int code;
+}
+''',
+        },
+        output: {
+          'lib/hive/hive_adapters.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce_generator_test/adapters.dart';
+
+@GenerateAdapters([
+  AdapterSpec<MyEnum>(),
+])
+part 'hive_adapters.g.dart';
+''',
+          'lib/hive/hive_adapters.g.yaml': '''
+$schemaComment
+nextTypeId: 1
+types:
+  MyEnum:
+    typeId: 0
+    nextIndex: 2
+    fields:
+      first:
+        index: 0
+      second:
+        index: 1
+''',
+        },
+      );
+    });
+
     test(
       'works with freezed classes',
       () async {
