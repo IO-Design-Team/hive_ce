@@ -181,6 +181,19 @@ void main() {
       });
     });
 
+    for (final preload in [false, true]) {
+      test('.getAllValues() decodes long keys, preload: $preload', () async {
+        final collection = await _openCollection();
+        final box = await collection.openBox<String>('cats', preload: preload);
+        await box.clear();
+        final longKey = 'k' * 300;
+        await box.put(longKey, 'value');
+
+        expect(await box.getAllKeys(), [longKey]);
+        expect(await box.getAllValues(), {longKey: 'value'});
+      });
+    }
+
     test('.get()', () async {
       final collection = await _openCollection(withData: true);
       final box = await collection.openBox('cats');
