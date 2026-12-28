@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:js_interop';
-import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
@@ -130,33 +129,18 @@ class StorageBackendJs extends StorageBackend {
 
   /// Not part of public API
   @visibleForTesting
-  Future<List<Object>> getKeys({bool cursor = false}) async {
+  Future<List<Object>> getKeys() async {
     final store = getStore(false);
-
-    if (store.has('getAllKeys') && !cursor) {
-      final result = await store.getAllKeys(null).asFuture<JSArray>();
-      return result.toDart.map(_decodeKey).whereType<Object>().toList();
-    } else {
-      return await store
-          .iterate()
-          .map((e) => e.key.dartify())
-          .where((e) => e is Object)
-          .cast<Object>()
-          .toList();
-    }
+    final result = await store.getAllKeys(null).asFuture<JSArray>();
+    return result.toDart.map(_decodeKey).whereType<Object>().toList();
   }
 
   /// Not part of public API
   @visibleForTesting
-  Future<Iterable<Object?>> getValues({bool cursor = false}) async {
+  Future<Iterable<Object?>> getValues() async {
     final store = getStore(false);
-
-    if (store.has('getAll') && !cursor) {
-      final result = await store.getAll(null).asFuture<JSArray>();
-      return result.toDart.map(decodeValue);
-    } else {
-      return await store.iterate().map((e) => decodeValue(e.value)).toList();
-    }
+    final result = await store.getAll(null).asFuture<JSArray>();
+    return result.toDart.map(decodeValue);
   }
 
   @override

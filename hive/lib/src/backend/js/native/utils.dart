@@ -20,30 +20,6 @@ extension IDBRequestExtension on IDBRequest {
   }
 }
 
-/// Extensions for [IDBObjectStore]
-extension IDBObjectStoreExtension on IDBObjectStore {
-  /// Streams all entries in this object store using a cursor
-  Stream<IDBCursorWithValue> iterate() {
-    final controller = StreamController<IDBCursorWithValue>();
-    final request = openCursor();
-    request.onsuccess = (Event e) {
-      final cursor = (e.target as IDBRequest).result as IDBCursorWithValue?;
-      if (cursor == null) {
-        controller.close();
-        return;
-      }
-      controller.add(cursor);
-      cursor.continue_();
-    }.toJS;
-    request.onerror = (Event e) {
-      controller.addError(
-        request.error ?? StateError('IDBRequest failed without an error'),
-      );
-    }.toJS;
-    return controller.stream;
-  }
-}
-
 /// Extensions for [IDBTransaction]
 extension IDBTransactionExtension on IDBTransaction {
   /// Returns a [Future] that completes when this transaction completes, or

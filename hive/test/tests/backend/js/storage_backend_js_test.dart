@@ -235,52 +235,18 @@ void main() async {
       });
     });
 
-    group('.getKeys()', () {
-      test('with cursor', () async {
-        final db = await _getDbWith({'key1': 1, 'key2': 2, 'key3': 3});
-        final backend = _getBackend(db: db);
+    test('.getKeys()', () async {
+      final db = await _getDbWith({'key1': 1, 'key2': 2, 'key3': 3});
+      final backend = _getBackend(db: db);
 
-        expect(await backend.getKeys(cursor: true), ['key1', 'key2', 'key3']);
-      });
-
-      test('without cursor', () async {
-        final db = await _getDbWith({'key1': 1, 'key2': 2, 'key3': 3});
-        final backend = _getBackend(db: db);
-
-        expect(await backend.getKeys(), ['key1', 'key2', 'key3']);
-      });
+      expect(await backend.getKeys(), ['key1', 'key2', 'key3']);
     });
 
-    group('.getValues()', () {
-      test('with cursor', () async {
-        final db = await _getDbWith({'key1': 1, 'key2': null, 'key3': 3});
-        final backend = _getBackend(db: db);
+    test('.getValues()', () async {
+      final db = await _getDbWith({'key1': 1, 'key2': null, 'key3': 3});
+      final backend = _getBackend(db: db);
 
-        expect(await backend.getValues(cursor: true), [1, null, 3]);
-      });
-
-      test('with cursor decodes encoded values', () async {
-        final db = await _getDbWith({});
-        final backend = _getBackend(db: db);
-        await backend.writeFrames([
-          Frame('key1', 1),
-          Frame('key2', ['a', 'b']),
-        ]);
-
-        final values = await backend.getValues(cursor: true);
-        expect(values, [
-          1,
-          ['a', 'b'],
-        ]);
-        expect(values.last, isA<List<String>>());
-      });
-
-      test('without cursor', () async {
-        final db = await _getDbWith({'key1': 1, 'key2': null, 'key3': 3});
-        final backend = _getBackend(db: db);
-
-        expect(await backend.getValues(), [1, null, 3]);
-      });
+      expect(await backend.getValues(), [1, null, 3]);
     });
 
     group('.initialize()', () {
