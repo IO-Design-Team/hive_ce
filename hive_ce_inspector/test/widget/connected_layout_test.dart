@@ -102,6 +102,52 @@ void main() {
         expect(find.text('reloadedValue'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'ignores unknown boxUnregistered and shows entry counts and closed status',
+      (tester) async {
+        _setDesktopSurface(tester);
+
+        final client = _FakeConnectClient(
+          onGetBoxFrames: (name) async => const [
+            InspectorFrame(key: 'k1', value: 'v1'),
+            InspectorFrame(key: 'k2', value: 'v2'),
+          ],
+        );
+        addTearDown(client.dispose);
+
+        await tester.pumpWidget(
+          _wrap(ConnectedLayout(client: client, boxes: const ['boxA'])),
+        );
+        await tester.pumpAndSettle();
+
+        // Select boxA to load entries and show entry count subtitle
+        await tester.tap(find.text('boxA'));
+        await tester.pumpAndSettle();
+        expect(find.text('2 entries'), findsOneWidget);
+
+        // Unregistering an unknown box is ignored
+        client.emitBoxUnregistered('unknownBox');
+        await tester.pumpAndSettle();
+
+        expect(find.text('unknownBox'), findsNothing);
+        expect(find.text('closed'), findsNothing);
+
+        // Unregistering boxA shows 'closed' subtitle and strikethrough style
+        client.emitBoxUnregistered('boxA');
+        await tester.pumpAndSettle();
+
+        expect(find.text('closed'), findsOneWidget);
+        expect(find.text('2 entries'), findsNothing);
+        final titleText = tester.widget<Text>(
+          find.descendant(
+            of: find.byType(ListTile),
+            matching: find.text('boxA'),
+          ),
+        );
+        expect(titleText.style?.decoration, TextDecoration.lineThrough);
+      },
+    );
   });
 }
 
@@ -116,6 +162,7 @@ class _FakeConnectClient implements ConnectClient {
   }) : _onGetBoxFrames = onGetBoxFrames;
 
   void emitBoxRegistered(String name) => _boxRegisteredController.add(name);
+  void emitBoxUnregistered(String name) => _boxUnregisteredController.add(name);
   void emitBoxEvent(BoxEventPayload payload) =>
       _boxEventController.add(payload);
 

@@ -47,11 +47,12 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
         unawaited(loadBoxData(name, force: true));
       }
     });
-    boxUnregisteredSubscription = widget.client.boxUnregistered.listen(
-      (name) => setState(
+    boxUnregisteredSubscription = widget.client.boxUnregistered.listen((name) {
+      if (!boxData.containsKey(name)) return;
+      setState(
         () => boxData.update(name, (value) => value.copyWith(open: false)),
-      ),
-    );
+      );
+    });
 
     boxEventSubscription = widget.client.boxEvent.listen((event) {
       if (_loadingBoxes.contains(event.box)) {
@@ -111,8 +112,23 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
                     : ListView.builder(
                         itemBuilder: (context, index) {
                           final box = filteredBoxes[index];
+                          final data = boxData[box];
+                          final isOpen = data?.open ?? false;
                           return ListTile(
-                            title: Text(box),
+                            title: Text(
+                              box,
+                              style: isOpen
+                                  ? null
+                                  : TextStyle(
+                                      color: colorScheme.onSurfaceVariant,
+                                      decoration: TextDecoration.lineThrough,
+                                    ),
+                            ),
+                            subtitle: !isOpen
+                                ? const Text('closed')
+                                : data != null && data.loaded
+                                ? Text('${data.frames.length} entries')
+                                : null,
                             selected: selectedBox == box,
                             onTap: () {
                               unawaited(loadBoxData(box));
