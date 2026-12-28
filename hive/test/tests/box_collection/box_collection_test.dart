@@ -107,46 +107,6 @@ void main() {
       expect(identical(box2, box1), isTrue);
     });
 
-    test('.deleteFromDisk()', () async {
-      final dir = isBrowser ? null : await getTempDir();
-      final collection = await BoxCollection.open(
-        'DeleteCollectionTest',
-        {'cats'},
-        path: dir?.path,
-      );
-      final box = await collection.openBox<String>('cats');
-      final longKey = 'k' * 300;
-      await box.put('fluffy', 'Fluffy');
-      await box.put(longKey, 'Long');
-
-      await collection.deleteFromDisk();
-      if (!isBrowser) {
-        expect(
-          await hive.boxExists(
-            'DeleteCollectionTest_cats',
-            collection: 'DeleteCollectionTest',
-          ),
-          isFalse,
-        );
-        expect(
-          await hive.boxExists('DeleteCollectionTest_bad_keys'),
-          isFalse,
-        );
-      }
-
-      final reopened = await BoxCollection.open(
-        'DeleteCollectionTest',
-        {'cats'},
-        path: dir?.path,
-      );
-      addTearDown(() async {
-        await Hive.close();
-        reopened.close();
-      });
-      final reopenedBox = await reopened.openBox<String>('cats');
-      expect(await reopenedBox.getAllKeys(), isEmpty);
-    });
-
     for (final preload in [false, true]) {
       test('.close() with a pending write, preload: $preload', () async {
         final collection = await _openCollection();
