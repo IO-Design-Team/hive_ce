@@ -9,6 +9,8 @@ import 'package:hive_ce/src/box_collection/box_collection_stub.dart'
     as implementation;
 import 'package:web/web.dart';
 
+typedef _TxnAction = Future<void> Function(IDBTransaction txn);
+
 /// represents a [BoxCollection] for raw use with indexed DB
 class BoxCollection implements implementation.BoxCollection {
   final IDBDatabase _db;
@@ -69,7 +71,12 @@ class BoxCollection implements implementation.BoxCollection {
 
   final List<CollectionBox> _openBoxes = [];
 
-  List<Future<void> Function(IDBTransaction txn)>? _txnCache;
+  final _txnCacheKey = Object();
+  var _activeTransactions = 0;
+
+  List<_TxnAction>? get _txnCache => _activeTransactions == 0
+      ? null
+      : Zone.current[_txnCacheKey] as List<_TxnAction>?;
 
   @override
   Future<void> transaction(
@@ -82,11 +89,12 @@ class BoxCollection implements implementation.BoxCollection {
       await action();
       return;
     }
-    final cache = _txnCache = [];
+    final cache = <_TxnAction>[];
+    _activeTransactions++;
     try {
-      await action();
+      await runZoned(action, zoneValues: {_txnCacheKey: cache});
     } finally {
-      _txnCache = null;
+      _activeTransactions--;
     }
     if (cache.isEmpty) return;
     final txn = _db.transaction(
@@ -94,10 +102,8 @@ class BoxCollection implements implementation.BoxCollection {
       readOnly ? 'readonly' : 'readwrite',
     );
     final completed = txn.asFuture();
-    for (final fun in cache) {
-      unawaited(fun(txn));
-    }
-    await completed;
+    final opFutures = [for (final fun in cache) fun(txn)];
+    await Future.wait([completed, ...opFutures]);
   }
 
   @override
