@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/backend/lock_props.dart';
 import 'package:hive_ce/src/backend/storage_backend.dart';
+import 'package:hive_ce/src/backend/vm/file_replace.dart';
 import 'package:hive_ce/src/backend/vm/read_write_sync.dart';
 import 'package:hive_ce/src/binary/binary_reader_impl.dart';
 import 'package:hive_ce/src/binary/binary_writer_impl.dart';
@@ -341,21 +342,27 @@ class StorageBackendVm extends StorageBackend {
       } finally {
         await fileIo.close(compactRaf);
         if (!writeSucceeded) {
-          await fileIo.delete(compactFile);
+          await deleteFileWithRetry(compactFile);
         }
       }
 
       await fileIo.close(readRaf);
       await fileIo.close(writeRaf);
 
+      var targetIntact = true;
       try {
         // This can fail on some systems
-        await fileIo.rename(compactFile, path);
-      } catch (e) {
-        await compactFile.delete();
-        rethrow;
+        await replaceFile(
+          compactFile,
+          _file,
+          targetExists: true,
+          onTargetDeleted: () => targetIntact = false,
+        );
+        targetIntact = true;
       } finally {
-        await open();
+        if (targetIntact) {
+          await open();
+        }
       }
 
       var offset = 0;
