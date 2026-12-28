@@ -75,55 +75,102 @@ class ConnectClient {
       // Throws if the stream is already listened to
     }
 
-    final dtdManager = globals[DTDManager] as DTDManager?;
-    final dtd = dtdManager?.connection.value;
-    if (dtd == null) throw StateError('DTD not found');
+    final types = await _loadSchemas(service);
+    return ConnectClient._(service, isolateId, types);
+  }
 
-    final rootsResponse = await dtdManager?.projectRoots();
-    if (rootsResponse == null) throw StateError('Workspace roots not found');
-
-    final uris = <Uri>[];
-    for (final root in rootsResponse.uris ?? <Uri>[]) {
-      final contents = await dtd.listDirectoryContentsRecursive(
-        root.resolve('lib'),
-      );
-      uris.addAll(contents);
-    }
-
-    final appPackageRootString = await service
-        .rootPackageDirectoryForMainIsolate(dtd: dtd);
-    if (appPackageRootString == null) throw 'App package root not found';
-    final appPackageRoot = Uri.parse(appPackageRootString);
-
-    final hiveSchemasUris = uris
-        .where((e) => e.path.endsWith('hive_adapters.g.yaml'))
-        .toList();
-
+  static Future<Map<String, HiveSchemaType>> _loadSchemas(
+    VmService service,
+  ) async {
     final appSchemas = <HiveSchema>[];
     final otherSchemas = <HiveSchema>[];
-    for (final uri in hiveSchemasUris) {
-      final contentResponse = await dtd.readFileAsString(uri);
-      final content = contentResponse.content;
-      if (content == null) continue;
 
-      final schema = HiveSchema.fromJson(
-        jsonDecode(jsonEncode(loadYaml(content))),
-      );
-      if (uri.path.startsWith(appPackageRoot.path)) {
-        appSchemas.add(schema);
-      } else {
-        otherSchemas.add(schema);
+    try {
+      final dtdManager = globals[DTDManager] as DTDManager?;
+      final dtd = dtdManager?.connection.value;
+      if (dtd != null) {
+        final rootsResponse = await dtdManager?.projectRoots();
+        final roots = rootsResponse?.uris ?? const <Uri>[];
+        final uris = <Uri>[];
+        for (final root in roots) {
+          final normalizedRoot = root.path.endsWith('/')
+              ? root
+              : root.replace(path: '${root.path}/');
+          uris.addAll(
+            await dtd.listDirectoryContentsRecursive(
+              normalizedRoot.resolve('lib/'),
+            ),
+          );
+        }
+
+        final appPackageRootString = await service
+            .rootPackageDirectoryForMainIsolate(dtd: dtd);
+        final appPackageRoot = appPackageRootString == null
+            ? null
+            : Uri.parse(appPackageRootString);
+
+        final hiveSchemasUris = uris
+            .where((e) => e.path.endsWith('hive_adapters.g.yaml'))
+            .toList();
+
+        for (final uri in hiveSchemasUris) {
+          try {
+            final contentResponse = await dtd.readFileAsString(uri);
+            final content = contentResponse.content;
+            if (content == null || content.trim().isEmpty) continue;
+
+            final parsed = loadYaml(content);
+            if (parsed is! Map) continue;
+
+            final schema = HiveSchema.fromJson(
+              (jsonDecode(jsonEncode(parsed)) as Map).cast<String, dynamic>(),
+            );
+            if (appPackageRoot != null &&
+                uri.path.startsWith(appPackageRoot.path)) {
+              appSchemas.add(schema);
+            } else {
+              otherSchemas.add(schema);
+            }
+          } catch (_) {
+            // Skip unreadable or malformed schema files
+          }
+        }
+      }
+    } catch (_) {
+      // DTD schema discovery is best-effort; fall back to baseSchema
+    }
+
+    return mergeSchemas(
+      base: baseSchema,
+      otherSchemas: otherSchemas,
+      appSchemas: appSchemas,
+    );
+  }
+
+  @visibleForTesting
+  static Map<String, HiveSchemaType> mergeSchemas({
+    required Map<String, HiveSchemaType> base,
+    required Iterable<HiveSchema> otherSchemas,
+    required Iterable<HiveSchema> appSchemas,
+  }) {
+    // Deduplicate by typeId so higher-precedence schemas override earlier ones
+    final byTypeId = <int, MapEntry<String, HiveSchemaType>>{};
+    void mergeTypes(Map<String, HiveSchemaType> entries) {
+      for (final entry in entries.entries) {
+        byTypeId[entry.value.typeId] = entry;
       }
     }
 
-    final types = {
-      ...baseSchema,
-      for (final schema in otherSchemas) ...schema.types,
-      // Schemas for the currently running app take precedence
-      for (final schema in appSchemas) ...schema.types,
-    };
+    mergeTypes(base);
+    for (final schema in otherSchemas) {
+      mergeTypes(schema.types);
+    }
+    // Schemas for the currently running app take precedence
+    for (final schema in appSchemas) {
+      mergeTypes(schema.types);
+    }
 
-    return ConnectClient._(service, isolateId, types);
+    return {for (final entry in byTypeId.values) entry.key: entry.value};
   }
 
   final _boxRegisteredController = StreamController<String>.broadcast();
