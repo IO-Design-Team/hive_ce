@@ -142,14 +142,11 @@ abstract class IsolatedBoxBaseImpl<E>
 
   @override
   Future<void> deleteFromDisk() async {
-    if (_open) {
-      _open = false;
-      await _channel.invokeMethod('deleteFromDisk', {'name': name});
-      await _hive.unregisterBox(name);
-      HiveConnect.unregisterBox(this);
-    } else {
-      await _hive.deleteBoxFromDisk(name);
-    }
+    if (!_open) return;
+    await _channel.invokeMethod('deleteFromDisk', {'name': name});
+    _open = false;
+    await _hive.unregisterBox(name);
+    HiveConnect.unregisterBox(this);
   }
 
   @override
