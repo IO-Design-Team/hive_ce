@@ -1,11 +1,11 @@
 import 'package:devtools_app_shared/ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:hive_ce_inspector/model/box_data.dart';
 import 'package:hive_ce_inspector/model/hive_internal.dart';
 import 'package:hive_ce_inspector/service/connect_client.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:two_dimensional_scrollables/two_dimensional_scrollables.dart';
-import 'package:flutter/foundation.dart';
 
 class BoxView extends StatefulWidget {
   final ConnectClient client;
@@ -52,11 +52,15 @@ class _BoxViewState extends State<BoxView> {
     final textTheme = TextTheme.of(context);
 
     if (!widget.data.loaded) {
-      return const Center(child: Text('Box is loading...'));
+      return Center(
+        child: Text(widget.data.open ? 'Box is loading...' : 'Box is closed'),
+      );
     }
     if (widget.data.frames.isEmpty) {
       return const Center(child: Text('Box is empty'));
     }
+
+    final currentStack = stack;
 
     return DevToolsAreaPane(
       header: AreaPaneHeader(
@@ -99,8 +103,8 @@ class _BoxViewState extends State<BoxView> {
             textTheme.bodyMedium?.copyWith(overflow: TextOverflow.ellipsis) ??
             const TextStyle(),
         child: DataTableView(
-          key: ValueKey(widget.data.name),
-          data: stack.last.value,
+          key: ValueKey('${widget.data.name}/${_stack.length}'),
+          data: currentStack.last.value,
           onStack: (key, value) =>
               setState(() => _stack.add(KeyedObject(key, value))),
         ),
@@ -151,15 +155,38 @@ class _DataTableViewState extends State<DataTableView> {
     }
   }
 
+  /// Derives field columns when all loaded non-null rows share a single
+  /// [RawObject] type. Returns `null` for heterogeneous or primitive boxes.
+  List<String>? _deriveRawObjectColumns() {
+    String? typeName;
+    final columns = <String>{};
+    for (final entry in widget.data) {
+      if (entry.lazy) continue;
+      final value = entry.value;
+      if (value == null) continue;
+      if (value is! RawObject) return null;
+      if (typeName == null) {
+        typeName = value.name;
+      } else if (typeName != value.name) {
+        return null;
+      }
+      for (final field in value.fields) {
+        columns.add(field.name);
+      }
+    }
+    return typeName == null || columns.isEmpty ? null : columns.toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final firstValue = widget.data.first.value;
-    final int columnCount;
-    if (firstValue is RawObject) {
-      columnCount = 1 + firstValue.fields.length;
-    } else {
-      columnCount = 2;
+    if (widget.data.isEmpty) {
+      return const Center(child: Text('No data to display'));
     }
+
+    final rawObjectColumns = _deriveRawObjectColumns();
+    final columnCount = rawObjectColumns != null
+        ? 1 + rawObjectColumns.length
+        : 2;
 
     final largeDataset = widget.data.length > 100000;
 
@@ -199,7 +226,7 @@ class _DataTableViewState extends State<DataTableView> {
                     padding: SpanPadding.all(4),
                   ),
                   columnBuilder: (index) => const TableSpan(
-                    extent: FixedSpanExtent(100),
+                    extent: FixedSpanExtent(120),
                     padding: SpanPadding.all(8),
                   ),
                   cellBuilder: (context, vicinity) {
@@ -216,12 +243,9 @@ class _DataTableViewState extends State<DataTableView> {
                       );
                     }
 
-                    final String fieldName;
-                    if (firstValue is RawObject && column > 0) {
-                      fieldName = firstValue.fields[columnIndex].name;
-                    } else {
-                      fieldName = columnIndex.toString();
-                    }
+                    final fieldName = rawObjectColumns != null && column > 0
+                        ? rawObjectColumns[columnIndex]
+                        : 'value';
 
                     if (row == 0) {
                       return TableViewCell(
@@ -241,15 +265,25 @@ class _DataTableViewState extends State<DataTableView> {
                         child: DataCellContent(
                           tooltip: keyString,
                           query: query,
-                          child: Text(keyString),
+                          child: CopyableItem(
+                            item: object.key,
+                            child: Text(keyString),
+                          ),
                         ),
                       );
                     }
 
                     final objectValue = object.value;
                     final Object? fieldValue;
-                    if (objectValue is RawObject) {
-                      fieldValue = objectValue.fields[columnIndex].value;
+                    if (rawObjectColumns != null && objectValue is RawObject) {
+                      Object? matched;
+                      for (final field in objectValue.fields) {
+                        if (field.name == fieldName) {
+                          matched = field.value;
+                          break;
+                        }
+                      }
+                      fieldValue = matched;
                     } else {
                       fieldValue = objectValue;
                     }
