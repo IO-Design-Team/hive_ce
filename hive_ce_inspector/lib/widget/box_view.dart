@@ -10,8 +10,14 @@ import 'package:flutter/foundation.dart';
 class BoxView extends StatefulWidget {
   final ConnectClient client;
   final BoxData data;
+  final VoidCallback? onRefresh;
 
-  const BoxView({super.key, required this.client, required this.data});
+  const BoxView({
+    super.key,
+    required this.client,
+    required this.data,
+    this.onRefresh,
+  });
 
   @override
   State<StatefulWidget> createState() => _BoxViewState();
@@ -78,6 +84,15 @@ class _BoxViewState extends State<BoxView> {
             ),
           ],
         ),
+        actions: [
+          if (widget.onRefresh != null && widget.data.open)
+            DevToolsButton(
+              icon: Icons.refresh,
+              label: 'Refresh',
+              outlined: false,
+              onPressed: widget.onRefresh,
+            ),
+        ],
       ),
       child: DefaultTextStyle(
         style:

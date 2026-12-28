@@ -172,6 +172,7 @@ class _ConnectedLayoutState extends State<ConnectedLayout> {
             key: ValueKey(selectedBox),
             client: widget.client,
             data: selectedBoxData,
+            onRefresh: () => loadBoxData(selectedBox, force: true),
           ),
       ],
     );
