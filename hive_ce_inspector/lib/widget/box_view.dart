@@ -300,15 +300,30 @@ class _DataTableViewState extends State<DataTableView> {
                         item: fieldValue,
                         child: const Text('[Bytes]'),
                       );
+                    } else if (fieldValue is Map) {
+                      final map = fieldValue;
+                      if (map.isEmpty) {
+                        cellText = '{}';
+                        cellContent = const Text('[Empty Map]');
+                      } else {
+                        cellText = 'Map(${map.length} entries)';
+                        cellContent = InkWell(
+                          child: Text('[Map (${map.length})]'),
+                          onTap: () => widget.onStack(stackKey, [
+                            for (final entry in map.entries)
+                              KeyedObject(entry.key ?? 'null', entry.value),
+                          ]),
+                        );
+                      }
                     } else if (fieldValue is Iterable) {
                       final list = fieldValue.toList();
                       if (list.isEmpty) {
                         cellText = '[Empty]';
                         cellContent = Text(cellText);
                       } else {
-                        cellText = list.toString();
+                        cellText = 'Iterable(${list.length} items)';
                         cellContent = InkWell(
-                          child: const Text('[Iterable]'),
+                          child: Text('[Iterable (${list.length})]'),
                           onTap: () => widget.onStack(stackKey, [
                             for (var i = 0; i < list.length; i++)
                               KeyedObject(i, list[i]),
