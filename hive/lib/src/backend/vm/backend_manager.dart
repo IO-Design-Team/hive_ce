@@ -79,10 +79,20 @@ class BackendManager implements BackendManagerInterface {
   }
 
   @override
-  Future<void> deleteBox(String name, String? path, String? collection) async {
+  Future<void> deleteBox(
+    String name,
+    String? path,
+    String? collection, {
+    BoxBase? openBox,
+  }) async {
     path = _boxDirectory(path, collection);
 
-    await _deleteFileIfExists(File('$path$_delimiter$name.hive'));
+    final file = File('$path$_delimiter$name.hive');
+    if (openBox != null && openBox.path == file.path) {
+      await openBox.deleteFromDisk();
+      return;
+    }
+    await _deleteFileIfExists(file);
     await _deleteFileIfExists(File('$path$_delimiter$name.hivec'));
     await _deleteFileIfExists(File('$path$_delimiter$name.lock'));
   }

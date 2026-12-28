@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/backend/vm/backend_manager.dart';
 
 import 'package:hive_ce/src/box_collection/box_collection_stub.dart'
     as implementation;
@@ -110,10 +112,30 @@ class BoxCollection implements implementation.BoxCollection {
   @override
   Future<void> deleteFromDisk() async {
     final hive = Hive as HiveImpl;
+    final manager = BackendManager();
+    final home = File(_badKeyBox.path!).parent.path;
+    final members = {for (final box in _openBoxes) box.name: box._cachedBox};
+
+    // The global registry is keyed by name alone. Only close a matching file.
+    Future<void> remove(String id, String? directory) => manager.deleteBox(
+          id.toLowerCase(),
+          home,
+          directory,
+          openBox: hive.getBoxWithoutCheckInternal(id),
+        );
+
+    Future<void> removeMember(String boxName) async {
+      final id = '${name}_$boxName';
+      // Preloaded members use the member directory. After a restart, prefer
+      // the regular layout if it exists. Never delete both locations.
+      final lazy = members[id]?.lazy ??
+          await manager.boxExists(id.toLowerCase(), home, name);
+      await remove(id, lazy ? name : boxName);
+    }
+
     await Future.wait([
-      for (final boxName in boxNames)
-        hive.deleteBoxFromDisk('${name}_$boxName', collection: name),
-      hive.deleteBoxFromDisk('${name}_bad_keys'),
+      for (final boxName in boxNames) removeMember(boxName),
+      remove('${name}_bad_keys', null),
     ]);
     _openBoxes.clear();
   }

@@ -148,6 +148,35 @@ void main() {
     });
 
     for (final preload in [false, true]) {
+      test(
+        'deleting a closed collection preserves a standalone box, preload: $preload',
+        () async {
+          final dir = await getTempDir();
+          hive.init(dir.path);
+          addTearDown(hive.close);
+          final collection = await BoxCollection.open('app', {'notes'});
+          final box =
+              await collection.openBox<String>('notes', preload: preload);
+          await box.put('key', 'remove');
+          await hive.close();
+
+          final other = await hive.openBox<String>('app_notes');
+          await other.put('key', 'keep');
+          final fresh = await BoxCollection.open('app', {'notes'});
+          await fresh.deleteFromDisk();
+          expect(other.isOpen, isTrue);
+          await other.close();
+          final check = await hive.openBox<String>('app_notes');
+          expect(check.get('key'), 'keep');
+          await check.close();
+          final reopened = await BoxCollection.open('app', {'notes'});
+          final notes =
+              await reopened.openBox<String>('notes', preload: preload);
+          expect(await notes.get('key'), isNull);
+        },
+        skip: isBrowser,
+      );
+
       test('.close() with a pending write, preload: $preload', () async {
         final collection = await _openCollection();
         final box = await collection.openBox<String>('cats', preload: preload);
