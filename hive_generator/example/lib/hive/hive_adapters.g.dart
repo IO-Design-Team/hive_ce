@@ -152,7 +152,7 @@ class ClassSpec2Adapter extends TypeAdapter<ClassSpec2> {
       ..writeByte(1)
       ..write(obj.value2)
       ..writeByte(2)
-      ..write(obj.iterable)
+      ..write(obj.iterable.toList())
       ..writeByte(3)
       ..write(obj.set)
       ..writeByte(4)
