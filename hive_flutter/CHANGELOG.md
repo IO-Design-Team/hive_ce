@@ -1,3 +1,7 @@
+## 2.7.1
+
+- Avoids allocating a `Uint8List.sublistView` for zero-offset zlib CRC32 checksums and catches all FFI load errors when probing zlib availability
+
 ## 2.7.0
 
 - `initFlutter` installs native AES-256-CBC acceleration using CommonCrypto on Apple platforms and a bundled C implementation on Android, Linux, and Windows

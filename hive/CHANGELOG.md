@@ -1,3 +1,11 @@
+## 2.27.1
+
+- Fixes partial writes and concurrent compaction cleanup in `StorageBackendVm`
+- Fixes IndexedDB store deletion version bumps, write/clear/flush ordering, and speeds up `StorageBackendJs.initialize`
+- Fixes `BoxCollection` box caching and `bad_keys` decoding on VM, IndexedDB schema upgrades when adding boxes, and concurrent `BoxCollection.transaction()` isolation on web
+- Fixes `IsolatedHive` box handler cleanup on close/delete and `HiveConnect` release-mode guards, event serialization, and lazy frame handling
+- Hardens `RawObjectReader` against schema drift and updates the Hive CE DevTools inspector with parallel best-effort DTD schema discovery, connection retry, live box open/close/delete updates, a Refresh button, `Map` drill-down, heterogeneous row support, and `Uint8List` formatting
+
 ## 2.27.0
 
 - Adds support for AES-256-CBC acceleration via `installAes256CbcAccelerator` and `Aes256CbcAccelerator`
