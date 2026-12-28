@@ -33,5 +33,5 @@ BoxEventPayload _$BoxEventPayloadFromJson(Map<String, dynamic> json) =>
 Map<String, dynamic> _$BoxEventPayloadToJson(BoxEventPayload instance) =>
     <String, dynamic>{
       'box': instance.box,
-      'frame': instance.frame,
+      'frame': instance.frame.toJson(),
     };

@@ -52,6 +52,28 @@ class HiveConnect {
     }
   }
 
+  static void _subscribeBox(InspectableBox box) {
+    _subscriptions[box.name] ??= box.watch().listen((event) {
+      try {
+        postEvent(
+          ConnectEvent.boxEvent.event,
+          BoxEventPayload(
+            box: box.name,
+            frame: InspectorFrame(
+              key: event.key,
+              value: event.deleted
+                  ? null
+                  : _writeValue(box.typeRegistry, event.value),
+              deleted: event.deleted,
+            ),
+          ).toJson(),
+        );
+      } catch (_) {
+        // Avoid propagating inspector serialization errors into the host app
+      }
+    });
+  }
+
   /// Register a box for inspection
   static void registerBox(InspectableBox box) {
     if (const bool.fromEnvironment('dart.vm.product')) return;
@@ -74,19 +96,7 @@ class HiveConnect {
   @visibleForTesting
   static List<String> listBoxes(dynamic args) {
     for (final box in _boxes.values) {
-      _subscriptions[box.name] ??= box.watch().listen((event) {
-        postEvent(
-          ConnectEvent.boxEvent.event,
-          BoxEventPayload(
-            box: box.name,
-            frame: InspectorFrame(
-              key: event.key,
-              value: _writeValue(box.typeRegistry, event.value),
-              deleted: event.deleted,
-            ),
-          ).toJson(),
-        );
-      });
+      _subscribeBox(box);
     }
     return _boxes.keys.toList();
   }
@@ -98,9 +108,14 @@ class HiveConnect {
     final box = _boxes[name];
     if (box == null) return [];
 
+    _subscribeBox(box);
     final frames = await box.getFrames();
     return frames
-        .map((e) => e.copyWith(value: _writeValue(box.typeRegistry, e.value)))
+        .map(
+          (e) => e.lazy
+              ? e
+              : e.copyWith(value: _writeValue(box.typeRegistry, e.value)),
+        )
         .toList();
   }
 
