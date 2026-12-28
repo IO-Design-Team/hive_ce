@@ -442,4 +442,23 @@ IsolatedHive to prevent this in the future. Examples of isolate usage include:
       _resetLimit();
     }
   }
+
+  /// Reads the value of an already-validated frame at [frameOffset] with
+  /// [frameLength], skipping frame header, key, and trailing CRC.
+  ///
+  /// Not part of public API
+  dynamic readFrameValue(
+    int frameOffset,
+    int frameLength, {
+    HiveCipher? cipher,
+  }) {
+    final keyTypeOffset = frameOffset + 4;
+    final keyType = _buffer[keyTypeOffset];
+    final valueOffset = keyType == FrameKeyType.uintT
+        ? keyTypeOffset + 5
+        : keyTypeOffset + 2 + _buffer[keyTypeOffset + 1];
+    final valueLength = frameOffset + frameLength - 4 - valueOffset;
+    _offset = valueOffset;
+    return readValue(valueLength, cipher: cipher);
+  }
 }

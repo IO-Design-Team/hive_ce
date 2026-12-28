@@ -205,6 +205,20 @@ class Keystore<E> {
   }
 
   /// Not part of public API
+  void hydrateFrames(Frame Function(Frame frame) hydrate) {
+    _store.replaceValues((frame) {
+      if (!frame.lazy) return frame;
+
+      final hydrated = hydrate(frame);
+      final value = hydrated.value;
+      if (value is HiveObjectMixin) {
+        value.init(hydrated.key, _box);
+      }
+      return hydrated;
+    });
+  }
+
+  /// Not part of public API
   bool beginTransaction(List<Frame> newFrames) {
     final transaction = KeyTransaction<E>(newFrames);
     for (final frame in newFrames) {
