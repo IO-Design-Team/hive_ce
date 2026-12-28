@@ -133,30 +133,42 @@ class _BoxesLoader extends StatefulWidget {
 }
 
 class _BoxesLoaderState extends State<_BoxesLoader> {
-  final boxes = <String>[];
+  List<String>? _boxes;
+  StreamSubscription<String>? _registeredSubscription;
 
   @override
   void initState() {
-    _initState();
     super.initState();
+    _registeredSubscription = widget.client.boxRegistered.listen((name) {
+      if (!mounted || _boxes != null) return;
+      setState(() => _boxes = [name]);
+    });
+    unawaited(_loadBoxes());
   }
 
-  void _initState() async {
+  @override
+  void dispose() {
+    unawaited(_registeredSubscription?.cancel());
+    super.dispose();
+  }
+
+  Future<void> _loadBoxes() async {
     try {
       final boxes = await widget.client.listBoxes();
       if (!mounted) return;
-      setState(() => this.boxes.addAll(boxes));
+      setState(() => _boxes = boxes);
     } catch (_) {
-      // Wait and try again
-      await Future.delayed(const Duration(seconds: 1));
-      if (!mounted) return;
-      _initState();
+      // Wait and try again until HiveConnect extension is registered
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!mounted || _boxes != null) return;
+      unawaited(_loadBoxes());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (boxes.isEmpty) {
+    final boxes = _boxes;
+    if (boxes == null) {
       return const _LoadingState(message: 'Waiting for open Hive CE boxes...');
     }
 
