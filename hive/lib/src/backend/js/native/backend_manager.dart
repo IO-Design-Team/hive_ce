@@ -69,14 +69,10 @@ class BackendManager implements BackendManagerInterface {
     if (collection == null) {
       await indexedDB.deleteDatabase(databaseName).asFuture();
     } else {
-      final current =
-          await indexedDB.open(databaseName).asFuture<IDBDatabase>();
-      final hasStore = current.objectStoreNames.contains(objectStoreName);
-      final nextVersion = current.version + 1;
-      current.close();
-      if (!hasStore) return;
+      final version = await _storeVersion(databaseName, objectStoreName);
+      if (version == null) return;
 
-      final request = indexedDB.open(databaseName, nextVersion);
+      final request = indexedDB.open(databaseName, version + 1);
       request.onupgradeneeded = (IDBVersionChangeEvent e) {
         final db = (e.target as IDBOpenDBRequest).result as IDBDatabase;
         if (db.objectStoreNames.contains(objectStoreName)) {
@@ -97,22 +93,34 @@ class BackendManager implements BackendManagerInterface {
     // compatibility for old store format
     final databaseName = collection ?? name;
     final objectStoreName = collection == null ? 'box' : name;
-    // https://stackoverflow.com/a/17473952
     try {
-      final request = indexedDB.open(databaseName);
-      request.onupgradeneeded = (IDBVersionChangeEvent e) {
-        final transaction = (e.target as IDBOpenDBRequest).transaction;
-        if (transaction == null) {
-          throw StateError('IDBOpenDBRequest has no transaction.');
-        }
-        transaction.abort();
-      }.toJS;
-      final db = await request.asFuture<IDBDatabase>();
-      final exists = db.objectStoreNames.contains(objectStoreName);
-      db.close();
-      return exists;
-    } catch (error) {
+      return await _storeVersion(databaseName, objectStoreName) != null;
+    } catch (_) {
       return false;
     }
+  }
+
+  Future<int?> _storeVersion(
+    String databaseName,
+    String objectStoreName,
+  ) async {
+    final request = indexedDB.open(databaseName);
+    var missing = false;
+    // Without a requested version, an upgrade only occurs for a new database.
+    request.onupgradeneeded = (IDBVersionChangeEvent e) {
+      missing = true;
+      request.transaction?.abort();
+    }.toJS;
+    final IDBDatabase db;
+    try {
+      db = await request.asFuture<IDBDatabase>();
+    } catch (_) {
+      if (missing) return null;
+      rethrow;
+    }
+    final version =
+        db.objectStoreNames.contains(objectStoreName) ? db.version : null;
+    db.close();
+    return version;
   }
 }
