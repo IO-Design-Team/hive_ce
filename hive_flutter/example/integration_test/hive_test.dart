@@ -43,6 +43,7 @@ void main() {
 
   testWidgets('initFlutter accelerates AES-256-CBC natively', (tester) async {
     await Hive.initFlutter();
+    expect(HiveAesCipher.nativeFillRandomBytes, isNotNull);
     final nativeCrypt = AesCbcPkcs7.nativeCrypt;
     addTearDown(() => AesCbcPkcs7.nativeCrypt = nativeCrypt);
     if (nativeCrypt == null) {

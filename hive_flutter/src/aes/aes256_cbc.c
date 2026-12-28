@@ -36,6 +36,15 @@
 #define HIVE_ARM_AES_ENABLED 1
 #endif
 
+#if defined(__ANDROID__)
+#include <stdlib.h>
+#elif defined(__linux__)
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+
 static const uint8_t SBOX[256] = {
   0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
   0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
@@ -767,3 +776,42 @@ HIVE_EXPORT int32_t hive_aes256_cbc_crypt(
                               out_len);
 }
 
+HIVE_EXPORT int32_t hive_secure_random_bytes(uint8_t* out, size_t len) {
+  if (len == 0) return 0;
+#if defined(__ANDROID__)
+  arc4random_buf(out, len);
+  return 0;
+#elif defined(__linux__)
+  size_t done = 0;
+#ifdef SYS_getrandom
+  while (done < len) {
+    long r = syscall(SYS_getrandom, out + done, len - done, 0);
+    if (r > 0) {
+      done += (size_t)r;
+      continue;
+    }
+    if (r < 0 && errno == EINTR) continue;
+    if (r < 0 && errno == ENOSYS) break;
+    return -1;
+  }
+  if (done == len) return 0;
+#endif
+  int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return -1;
+  while (done < len) {
+    ssize_t r = read(fd, out + done, len - done);
+    if (r > 0) {
+      done += (size_t)r;
+      continue;
+    }
+    if (r < 0 && errno == EINTR) continue;
+    close(fd);
+    return -1;
+  }
+  close(fd);
+  return 0;
+#else
+  (void)out;
+  return -1;
+#endif
+}
