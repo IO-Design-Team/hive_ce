@@ -30,6 +30,13 @@ dependency_overrides:
     path: ../hive
   hive_ce_flutter:
     path: ../hive_flutter
+  # Work around dart2wasm EvalOnDartLibrary validation error until
+  # https://github.com/flutter/devtools/pull/10141 is released.
+  devtools_app_shared:
+    git:
+      url: https://github.com/Rexios80/devtools.git
+      ref: fix/eval-on-dart-library-wasm
+      path: packages/devtools_app_shared
 
 flutter:
   uses-material-design: true
