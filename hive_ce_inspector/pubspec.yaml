@@ -19,6 +19,8 @@ dependencies:
   dtd: ^4.0.0
 
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   rexios_lints: ^19.0.0
   hive_ce_flutter: ^2.4.0
   test: ^1.26.3
