@@ -232,5 +232,111 @@ void main() {
         );
       },
     );
+    test('handles empty set default values', () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/set_default.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+
+part 'set_default.g.dart';
+
+@HiveType(typeId: 0)
+class SetDefault {
+  @HiveField(0, defaultValue: <int>{})
+  Set<int> tags = const {};
+}
+
+void main() {
+  final empty = BinaryWriterImpl(Hive)..writeByte(0);
+  final setDefault =
+      SetDefaultAdapter().read(BinaryReaderImpl(empty.toBytes(), Hive));
+  assert(setDefault.tags.isEmpty);
+}
+''',
+        },
+        run: 'lib/set_default.dart',
+      );
+    });
+
+    test('handles lazy Iterable fields and custom Iterable subclasses',
+        () async {
+      await expectGeneration(
+        input: {
+          ...pubspec(),
+          'lib/iterables.dart': '''
+import 'package:hive_ce/hive_ce.dart';
+import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/binary_writer_impl.dart';
+
+part 'iterables.g.dart';
+
+class IterableHolder {
+  IterableHolder(this.required, this.optional);
+
+  final Iterable<int> required;
+  final Iterable<int>? optional;
+}
+
+class CustomIterable extends Iterable<int> {
+  CustomIterable(this.items);
+
+  final List<int> items;
+
+  @override
+  Iterator<int> get iterator => items.iterator;
+}
+
+class CustomIterableHolder {
+  CustomIterableHolder(this.custom);
+
+  final CustomIterable custom;
+}
+
+@GenerateAdapters([
+  AdapterSpec<IterableHolder>(),
+  AdapterSpec<CustomIterable>(),
+  AdapterSpec<CustomIterableHolder>(),
+])
+T roundTrip<T>(TypeAdapter<T> adapter, T value) {
+  final writer = BinaryWriterImpl(Hive);
+  adapter.write(writer, value);
+  return adapter.read(BinaryReaderImpl(writer.toBytes(), Hive));
+}
+
+void main() {
+  final iterAdapter = IterableHolderAdapter();
+  final iter = roundTrip(
+    iterAdapter,
+    IterableHolder(
+      [1, 2, 3].where((x) => x.isOdd),
+      [4, 5, 6].where((x) => x.isEven),
+    ),
+  );
+  assert(iter.required.toList().join(',') == '1,3');
+  assert(iter.optional?.toList().join(',') == '4,6');
+
+  final nullIter = roundTrip(
+    iterAdapter,
+    IterableHolder([1].where((x) => x > 0), null),
+  );
+  assert(nullIter.required.single == 1 && nullIter.optional == null);
+
+  Hive
+    ..registerAdapter(CustomIterableAdapter())
+    ..registerAdapter(CustomIterableHolderAdapter());
+  final custom = roundTrip(
+    CustomIterableHolderAdapter(),
+    CustomIterableHolder(CustomIterable([1, 2, 3])),
+  );
+  assert(custom.custom.items.join(',') == '1,2,3');
+}
+''',
+        },
+        run: 'lib/iterables.dart',
+      );
+    });
   });
 }

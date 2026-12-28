@@ -12,7 +12,9 @@ String constantToString(
 }) {
   if (object == null || object.isNull) return 'null';
   final reader = ConstantReader(object);
-  if (reader.isLiteral) return literalToString(object, typeInformation);
+  if (reader.isLiteral) {
+    return literalToString(object, typeInformation, prefix: prefix);
+  }
 
   final revived = reader.revive();
   final type = object.type;
@@ -35,7 +37,11 @@ String constantToString(
 // The code below is based on code from https://github.com/google/json_serializable.dart/blob/df60c2a95c4c0054d6ab785849937d7f5ade39fe/json_serializable/lib/src/json_key_utils.dart#L43
 
 /// Converts a literal [DartObject] to Dart source code
-String literalToString(DartObject object, List<String> typeInformation) {
+String literalToString(
+  DartObject object,
+  List<String> typeInformation, {
+  String Function(InterfaceType)? prefix,
+}) {
   final reader = ConstantReader(object);
 
   String? badType;
@@ -80,7 +86,13 @@ String literalToString(DartObject object, List<String> typeInformation) {
   if (reader.isList) {
     final listTypeInformation = [...typeInformation, 'List'];
     final listItems = reader.listValue
-        .map((it) => constantToString(it, typeInformation: listTypeInformation))
+        .map(
+          (it) => constantToString(
+            it,
+            prefix: prefix,
+            typeInformation: listTypeInformation,
+          ),
+        )
         .join(', ');
     return '[$listItems]';
   }
@@ -88,8 +100,17 @@ String literalToString(DartObject object, List<String> typeInformation) {
   if (reader.isSet) {
     final setTypeInformation = [...typeInformation, 'Set'];
     final setItems = reader.setValue
-        .map((it) => constantToString(it, typeInformation: setTypeInformation))
+        .map(
+          (it) => constantToString(
+            it,
+            prefix: prefix,
+            typeInformation: setTypeInformation,
+          ),
+        )
         .join(', ');
+    if (setItems.isEmpty) {
+      return 'const <Never>{}';
+    }
     return '{$setItems}';
   }
 
@@ -107,9 +128,21 @@ String literalToString(DartObject object, List<String> typeInformation) {
       }
 
       buffer
-        ..write(constantToString(key, typeInformation: mapTypeInformation))
+        ..write(
+          constantToString(
+            key,
+            prefix: prefix,
+            typeInformation: mapTypeInformation,
+          ),
+        )
         ..write(': ')
-        ..write(constantToString(value, typeInformation: mapTypeInformation));
+        ..write(
+          constantToString(
+            value,
+            prefix: prefix,
+            typeInformation: mapTypeInformation,
+          ),
+        );
     });
 
     buffer.write('}');
