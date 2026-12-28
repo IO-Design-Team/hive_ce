@@ -77,8 +77,10 @@ Future<dynamic> handleHiveMethodCall(
     case 'flush':
       await Hive.flush();
     case 'deleteBoxFromDisk':
+      final name = call.arguments['name'] as String;
+      boxHandlers.remove(name)?.close();
       await Hive.deleteBoxFromDisk(
-        call.arguments['name'],
+        name,
         path: call.arguments['path'],
       );
     case 'boxExists':
@@ -87,7 +89,7 @@ Future<dynamic> handleHiveMethodCall(
         path: call.arguments['path'],
       );
     case 'unregisterBox':
-      boxHandlers.remove(call.arguments['name']);
+      boxHandlers.remove(call.arguments['name'])?.close();
     default:
       return call.notImplemented();
   }

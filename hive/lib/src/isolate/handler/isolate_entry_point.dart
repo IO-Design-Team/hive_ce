@@ -34,7 +34,10 @@ void isolateEntryPoint(SendPort? send) {
   );
   boxChannel.setMethodCallHandler((call) {
     final name = call.arguments['name'];
-    final handler = boxHandlers[name];
+    final handler = switch (call.method) {
+      'close' || 'deleteFromDisk' => boxHandlers.remove(name),
+      _ => boxHandlers[name],
+    };
     if (handler == null) {
       return IsolateException(
         code: 'no_box_handler',
