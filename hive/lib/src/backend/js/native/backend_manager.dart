@@ -69,7 +69,14 @@ class BackendManager implements BackendManagerInterface {
     if (collection == null) {
       await indexedDB.deleteDatabase(databaseName).asFuture();
     } else {
-      final request = indexedDB.open(databaseName, 1);
+      final current =
+          await indexedDB.open(databaseName).asFuture<IDBDatabase>();
+      final hasStore = current.objectStoreNames.contains(objectStoreName);
+      final nextVersion = current.version + 1;
+      current.close();
+      if (!hasStore) return;
+
+      final request = indexedDB.open(databaseName, nextVersion);
       request.onupgradeneeded = (IDBVersionChangeEvent e) {
         final db = (e.target as IDBOpenDBRequest).result as IDBDatabase;
         if (db.objectStoreNames.contains(objectStoreName)) {
@@ -77,7 +84,9 @@ class BackendManager implements BackendManagerInterface {
         }
       }.toJS;
       final db = await request.asFuture<IDBDatabase>();
-      if (db.objectStoreNames.length == 0) {
+      final isEmpty = db.objectStoreNames.length == 0;
+      db.close();
+      if (isEmpty) {
         await indexedDB.deleteDatabase(databaseName).asFuture();
       }
     }

@@ -5,6 +5,7 @@ import 'dart:js_interop';
 
 import 'package:hive_ce/src/backend/js/backend_manager.dart';
 import 'package:hive_ce/src/backend/js/native/utils.dart';
+import 'package:hive_ce/src/binary/frame.dart';
 import 'package:test/test.dart';
 import 'package:web/web.dart';
 
@@ -122,6 +123,115 @@ void main() {
             .timeout(const Duration(seconds: 5));
 
         expect(await _hasObjectStore(boxName, 'other'), isTrue);
+      });
+    });
+
+    group('.deleteBox()', () {
+      test(
+          'deletes only the target store in a multi-box collection DB above '
+          'version 1', () async {
+        final backendManager = BackendManager.select();
+        final collection = _uniqueName('collection');
+
+        final box1 = await backendManager.open(
+          'box1',
+          null,
+          false,
+          null,
+          null,
+          collection,
+        );
+        await box1.writeFrames([Frame('k1', 'v1')]);
+        await box1.close();
+
+        final box2 = await backendManager.open(
+          'box2',
+          null,
+          false,
+          null,
+          null,
+          collection,
+        );
+        await box2.writeFrames([Frame('k2', 'v2')]);
+        await box2.close();
+
+        await backendManager
+            .deleteBox('box1', null, collection)
+            .timeout(const Duration(seconds: 5));
+
+        expect(
+          await backendManager.boxExists('box1', null, collection),
+          isFalse,
+        );
+        expect(
+          await backendManager.boxExists('box2', null, collection),
+          isTrue,
+        );
+
+        final reopened = await backendManager
+            .open('box2', null, false, null, null, collection)
+            .timeout(const Duration(seconds: 5));
+        expect(await reopened.readValue(Frame('k2', null)), 'v2');
+        await reopened.close();
+
+        await _addObjectStore(collection, 'box3')
+            .timeout(const Duration(seconds: 5));
+        expect(await _hasObjectStore(collection, 'box3'), isTrue);
+      });
+
+      test(
+          'completes cleanly when deleting a non-existent store in a '
+          'collection DB', () async {
+        final backendManager = BackendManager.select();
+        final collection = _uniqueName('missing-store-collection');
+        await _createDb(collection, storeName: 'box1');
+        await _addObjectStore(collection, 'box2');
+
+        await backendManager
+            .deleteBox('missing', null, collection)
+            .timeout(const Duration(seconds: 5));
+
+        expect(await _hasObjectStore(collection, 'box1'), isTrue);
+        expect(await _hasObjectStore(collection, 'box2'), isTrue);
+
+        await _addObjectStore(collection, 'box3')
+            .timeout(const Duration(seconds: 5));
+        expect(await _hasObjectStore(collection, 'box3'), isTrue);
+      });
+
+      test(
+          'deletes the database and closes handles when deleting the last '
+          'store in a collection DB', () async {
+        final backendManager = BackendManager.select();
+        final collection = _uniqueName('last-store-collection');
+        await _createDb(collection);
+        await _addObjectStore(collection, 'box1');
+
+        await backendManager
+            .deleteBox('box1', null, collection)
+            .timeout(const Duration(seconds: 5));
+
+        expect(
+          await backendManager.boxExists('box1', null, collection),
+          isFalse,
+        );
+
+        final backend = await backendManager
+            .open('box2', null, false, null, null, collection)
+            .timeout(const Duration(seconds: 5));
+        await backend.close();
+
+        final reopened = await window.self.indexedDB
+            .open(collection)
+            .asFuture<IDBDatabase>()
+            .timeout(const Duration(seconds: 5));
+        expect(reopened.version, 1);
+        expect(reopened.objectStoreNames.contains('box2'), isTrue);
+        reopened.close();
+
+        await _addObjectStore(collection, 'box3')
+            .timeout(const Duration(seconds: 5));
+        expect(await _hasObjectStore(collection, 'box3'), isTrue);
       });
     });
   });
