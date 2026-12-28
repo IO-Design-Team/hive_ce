@@ -594,7 +594,10 @@ static int32_t arm_cbc_encrypt(const uint8_t rk_bytes[240], const uint8_t* iv,
   size_t total = (full_blocks + 1) * 16;
   if (out_avail < total) return -1;
 
-  const uint8x16_t* rk = (const uint8x16_t*)rk_bytes;
+  uint8x16_t rk[15];
+  for (int r = 0; r < 15; r++) {
+    rk[r] = vld1q_u8(rk_bytes + r * 16);
+  }
   uint8x16_t c = vld1q_u8(iv);
 
   size_t off = 0;
@@ -620,7 +623,10 @@ static int32_t arm_cbc_decrypt(const uint8_t rk_bytes[240], const uint8_t* iv,
   size_t blocks = inp_len / 16;
   if (out_avail < (blocks - 1) * 16) return -1;
 
-  const uint8x16_t* rk = (const uint8x16_t*)rk_bytes;
+  uint8x16_t rk[15];
+  for (int r = 0; r < 15; r++) {
+    rk[r] = vld1q_u8(rk_bytes + r * 16);
+  }
   uint8x16_t prev = vld1q_u8(iv);
 
   size_t b = 0;

@@ -422,10 +422,10 @@ int _decryptApple(
       outAvail,
       _outLen.address,
     );
-    if (status != 0) {
+    if (status != 0 || _outLen[0] != inpLength) {
       throw ArgumentError('Invalid or corrupted pad block');
     }
-    return _stripPkcs7Padding(out, outOff, _outLen[0]);
+    return _stripPkcs7Padding(out, outOff, inpLength);
   } finally {
     entry.releaseIfUncached();
   }
@@ -522,10 +522,10 @@ int _decryptWindows(
       _outLen32.address,
       0, // raw CBC; validate PKCS7 padding explicitly below
     );
-    if (status != 0) {
+    if (status != 0 || _outLen32[0] != inpLength) {
       throw ArgumentError('Invalid or corrupted pad block');
     }
-    return _stripPkcs7Padding(out, outOff, _outLen32[0]);
+    return _stripPkcs7Padding(out, outOff, inpLength);
   } finally {
     entry.releaseIfUncached();
   }
