@@ -1,3 +1,15 @@
+## 2.28.0
+
+- Adds support for native secure random IV acceleration via `installAes256CbcAccelerator` and `SecureRandomBytesAccelerator`
+- Speeds up encrypted writes with batched IV generation and speeds up opening web boxes
+- Fixes partial write recovery and concurrent compaction cleanup on VM
+- Fixes IndexedDB store deletion, write ordering, and `BoxCollection` schema upgrades and concurrent transactions on web
+- Fixes VM `BoxCollection` box caching and `bad_keys` decoding
+- Fixes `IsolatedHive` box cleanup on close and delete, and fixes `HiveConnect` release-mode guards and event handling
+- Fixes pure-Dart AES-256-CBC ciphertext length and padding validation to match native accelerators
+- Improves the Hive CE DevTools inspector with faster schema discovery, live box status updates, a Refresh button, `Map` drill-down, better schema-drift handling, and `TimeOfDay`/`Uint8List` formatting
+- Updates README benchmark charts
+
 ## 2.27.0
 
 - Adds support for AES-256-CBC acceleration via `installAes256CbcAccelerator` and `Aes256CbcAccelerator`

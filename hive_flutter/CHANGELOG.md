@@ -1,3 +1,11 @@
+## 2.8.0
+
+- Accelerates native AES-256-CBC on Android and Linux using hardware AES-NI and ARMv8 Crypto Extensions
+- Speeds up native AES-256-CBC on Apple platforms by caching `CCCryptorRef` handles per key
+- Switches Windows native AES-256-CBC to `bcrypt.dll` (CNG) with no C compiler requirement, and caches key handles when a C compiler is available
+- Installs native secure random IV acceleration for faster encrypted writes
+- Reduces allocations and hardens fallback error handling in native zlib CRC32 checksums
+
 ## 2.7.0
 
 - `initFlutter` installs native AES-256-CBC acceleration using CommonCrypto on Apple platforms and a bundled C implementation on Android, Linux, and Windows
