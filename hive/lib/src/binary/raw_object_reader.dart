@@ -4,7 +4,6 @@
 import 'dart:typed_data';
 
 import 'package:hive_ce/src/binary/binary_reader_impl.dart';
-import 'package:hive_ce/src/hive_error.dart';
 import 'package:hive_ce/src/registry/type_registry_impl.dart';
 import 'package:hive_ce/src/schema/hive_schema.dart';
 import 'package:meta/meta.dart';
@@ -43,7 +42,7 @@ class RawObjectReader extends BinaryReaderImpl {
         final totalMinutes = readInt();
         final hour = totalMinutes ~/ 60;
         final minute = totalMinutes % 60;
-        return '$hour:$minute';
+        return '$hour:${minute.toString().padLeft(2, '0')}';
       } else {
         return readBytes(dataLength);
       }
@@ -58,22 +57,14 @@ class RawObjectReader extends BinaryReaderImpl {
     if (isEnum) {
       final index = readByte();
       final field = getField(index);
-
-      if (field == null) {
-        throw HiveError('Unknown enum index: ${type.key}[$index]');
-      }
-      return RawEnum(type.key, field.key);
+      return RawEnum(type.key, field?.key ?? '#$index');
     } else {
       final length = readByte();
-      final fields = List<RawField>.filled(length, RawField('', null));
+      final fields = List<RawField>.filled(length, const RawField('', null));
       for (var i = 0; i < length; i++) {
         final index = readByte();
         final field = getField(index);
-
-        if (field == null) {
-          throw HiveError('Unknown field index: ${type.key}[$index]');
-        }
-        fields[i] = RawField(field.key, read());
+        fields[i] = RawField(field?.key ?? '#$index', read());
       }
       return RawObject(type.key, fields);
     }

@@ -131,6 +131,65 @@ void main() {
       final raw = br.read() as String;
       expect(raw, '$hour:$minute');
     });
+
+    test('TimeOfDay pads single-digit minute with leading zero', () {
+      final typeRegistry = TypeRegistryImpl();
+      final totalMinutes = 9 * 60 + 5;
+
+      final bw = RawObjectWriter(typeRegistry);
+      bw.writeTypeId(233);
+      bw.writeByte(0);
+      bw.writeInt32(8);
+      bw.writeInt(totalMinutes);
+
+      final br = RawObjectReader({}, bw.toBytes());
+      expect(br.read(), '9:05');
+    });
+
+    test('unknown enum index falls back to #<index>', () {
+      final typeRegistry = TypeRegistryImpl()
+        ..registerAdapter(TestEnumAdapter());
+      final types = {
+        'TestEnum': HiveSchemaType(
+          typeId: 100,
+          nextIndex: 1,
+          fields: {
+            'value1': HiveSchemaField(index: 0),
+          },
+        ),
+      };
+
+      final bw = RawObjectWriter(typeRegistry);
+      bw.write(TestEnum.value2);
+
+      final br = RawObjectReader(types, bw.toBytes());
+      final raw = br.read() as RawEnum;
+      expect(raw.name, 'TestEnum');
+      expect(raw.value, '#1');
+    });
+
+    test('unknown field index falls back to #<index>', () {
+      final typeRegistry = TypeRegistryImpl()..registerAdapter(TestAdapter());
+      final types = {
+        'TestObject': HiveSchemaType(
+          typeId: 100,
+          nextIndex: 1,
+          fields: {
+            'field1': HiveSchemaField(index: 0),
+          },
+        ),
+      };
+
+      final bw = RawObjectWriter(typeRegistry);
+      bw.write(const TestObject('test', 123));
+
+      final br = RawObjectReader(types, bw.toBytes());
+      final raw = br.read() as RawObject;
+      expect(raw.fields[0].name, 'field1');
+      expect(raw.fields[0].value, 'test');
+      expect(raw.fields[1].name, '#1');
+      expect(raw.fields[1].value, 123);
+    });
   });
 }
 
