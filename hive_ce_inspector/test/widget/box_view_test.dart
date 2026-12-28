@@ -141,6 +141,46 @@ void main() {
         expect(find.text('42'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'supports Map drill-down and shows counts for Map and Iterable cells',
+      (tester) async {
+        _setDesktopSurface(tester);
+        final client = _FakeConnectClient();
+        addTearDown(client.dispose);
+
+        final data = BoxData(
+          name: 'collectionsBox',
+          loaded: true,
+          open: true,
+          frames: const {
+            'mapKey': InspectorFrame(
+              key: 'mapKey',
+              value: {'foo': 'bar', 'baz': 1},
+            ),
+            'emptyMapKey': InspectorFrame(key: 'emptyMapKey', value: {}),
+            'listKey': InspectorFrame(key: 'listKey', value: ['a', 'b', 'c']),
+          },
+        );
+
+        await tester.pumpWidget(_wrap(BoxView(client: client, data: data)));
+        await tester.pumpAndSettle();
+
+        expect(find.text('[Map (2)]'), findsOneWidget);
+        expect(find.text('[Empty Map]'), findsOneWidget);
+        expect(find.text('[Iterable (3)]'), findsOneWidget);
+
+        // Tap Map cell to drill down into its entries
+        await tester.tap(find.text('[Map (2)]'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('mapKey.value'), findsOneWidget);
+        expect(find.text('foo'), findsOneWidget);
+        expect(find.text('bar'), findsOneWidget);
+        expect(find.text('baz'), findsOneWidget);
+        expect(find.text('1'), findsOneWidget);
+      },
+    );
   });
 }
 
