@@ -59,6 +59,12 @@ external int _ccUpdate(
 )
 external int _ccRelease(Pointer<Void> cryptorRef);
 
+@Native<Void Function(Pointer<Uint8> buf, Size nbytes)>(
+  symbol: 'arc4random_buf',
+  isLeaf: true,
+)
+external void _arc4randomBuf(Pointer<Uint8> buf, int nbytes);
+
 // --- Windows CNG (bcrypt.dll) ---
 
 @Native<
@@ -142,6 +148,21 @@ external int _bcryptDecrypt(
   int dwFlags,
 );
 
+@Native<
+  Int32 Function(
+    Pointer<Void> hAlgorithm,
+    Pointer<Uint8> pbBuffer,
+    Uint32 cbBuffer,
+    Uint32 dwFlags,
+  )
+>(symbol: 'BCryptGenRandom', isLeaf: true)
+external int _bcryptGenRandom(
+  Pointer<Void> hAlgorithm,
+  Pointer<Uint8> pbBuffer,
+  int cbBuffer,
+  int dwFlags,
+);
+
 // --- Bundled C implementation (Android / Linux) ---
 
 @Native<
@@ -166,6 +187,12 @@ external int _hiveAes256CbcCrypt(
   int outAvail,
   Pointer<Uint64> outLen,
 );
+
+@Native<Int32 Function(Pointer<Uint8> out, Size len)>(
+  symbol: 'hive_secure_random_bytes',
+  isLeaf: true,
+)
+external int _hiveSecureRandomBytes(Pointer<Uint8> out, int len);
 
 // --- Shared scratch buffers and helpers ---
 
@@ -404,9 +431,15 @@ int _decryptApple(
   }
 }
 
+void _fillRandomApple(Uint8List out) {
+  if (out.isEmpty) return;
+  _arc4randomBuf(out.address, out.length);
+}
+
 // --- Windows CNG (bcrypt.dll) implementation ---
 
 const _bcryptBlockPadding = 1;
+const _bcryptUseSystemPreferredRng = 2;
 
 int _encryptWindows(
   Uint8List key,
@@ -498,6 +531,19 @@ int _decryptWindows(
   }
 }
 
+void _fillRandomWindows(Uint8List out) {
+  if (out.isEmpty) return;
+  final status = _bcryptGenRandom(
+    nullptr,
+    out.address,
+    out.length,
+    _bcryptUseSystemPreferredRng,
+  );
+  if (status != 0) {
+    throw StateError('BCryptGenRandom failed: $status');
+  }
+}
+
 // --- Android / Linux bundled C implementation ---
 
 int _computeC(
@@ -547,6 +593,14 @@ int _decryptC(
   int outOff,
 ) => _computeC(key, iv, inp, inpOff, inpLength, out, outOff, encrypt: false);
 
+void _fillRandomC(Uint8List out) {
+  if (out.isEmpty) return;
+  final status = _hiveSecureRandomBytes(out.address, out.length);
+  if (status != 0) {
+    throw StateError('Native CSPRNG failed: $status');
+  }
+}
+
 // --- Accelerator descriptors & installation ---
 
 const _appleAccelerator = Aes256CbcAccelerator(
@@ -585,5 +639,43 @@ void useNativeAes256Cbc() {
   } catch (_) {
     return;
   }
-  installAes256CbcAccelerator(accelerator);
+  _installAccelerator(installAes256CbcAccelerator, accelerator);
+}
+
+// Hive CE 2.27 only accepts the AES accelerator.
+void _installAccelerator(
+  void Function(Aes256CbcAccelerator) install,
+  Aes256CbcAccelerator accelerator,
+) {
+  if (install is _InstallWithRandom) {
+    install(accelerator, fillRandomBytes: _nativeRandom());
+  } else {
+    install(accelerator);
+  }
+}
+
+typedef _InstallWithRandom =
+    void Function(
+      Aes256CbcAccelerator, {
+      void Function(Uint8List)? fillRandomBytes,
+    });
+
+void Function(Uint8List)? _nativeRandom() {
+  final fill = Platform.isMacOS || Platform.isIOS
+      ? _fillRandomApple
+      : Platform.isWindows
+      ? _fillRandomWindows
+      : _fillRandomC;
+  try {
+    final probe = Uint8List(32);
+    fill(probe);
+    var nonZero = 0;
+    for (var i = 0; i < probe.length; i++) {
+      nonZero |= probe[i];
+    }
+    if (nonZero == 0) return null;
+  } catch (_) {
+    return null;
+  }
+  return fill;
 }
