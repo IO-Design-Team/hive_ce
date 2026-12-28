@@ -10,7 +10,7 @@ import 'package:hive_ce/hive.dart';
 external int _crc32(int crc, Pointer<Uint8> buf, int len);
 
 int _compute(Uint8List bytes, int crc, int offset, int length) {
-  final buf = offset == 0
+  final buf = offset == 0 && length >= 0 && length <= bytes.length
       ? bytes
       : Uint8List.sublistView(bytes, offset, offset + length);
   return _crc32(crc, buf.address, length);
