@@ -7,21 +7,12 @@ import 'package:hive_ce/src/crypto/crc32.dart';
 import 'package:hive_ce/src/crypto/hive_cipher.dart';
 import 'package:meta/meta.dart';
 
-/// Native cryptographically secure random byte generator.
-///
-/// Fills [out] completely with cryptographically secure random bytes.
-typedef SecureRandomBytesAccelerator = void Function(Uint8List out);
-
 /// Default encryption algorithm. Uses AES256 CBC with PKCS7 padding.
 @immutable
 class HiveAesCipher implements HiveCipher {
   static const _ivBatchBytes = 4096;
 
   static final _ivRandom = Random.secure();
-
-  /// Optional native CSPRNG accelerator installed via
-  /// `installAes256CbcAccelerator`.
-  static SecureRandomBytesAccelerator? nativeFillRandomBytes;
 
   static var _ivPool = Uint8List(0);
   static var _ivPoolOffset = 0;
@@ -63,7 +54,7 @@ class HiveAesCipher implements HiveCipher {
   /// Generates a random initialization vector (internal)
   @visibleForTesting
   Uint8List generateIv() {
-    final fill = nativeFillRandomBytes;
+    final fill = AesCbcPkcs7.nativeFillRandomBytes;
     if (fill != null) {
       if (!identical(_ivPoolAccelerator, fill) ||
           _ivPoolOffset + 16 > _ivPool.length) {
