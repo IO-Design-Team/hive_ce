@@ -89,7 +89,7 @@ abstract final class SchemaMigrator {
 
       final uri = library.uri;
       final isEnum = cls.thisType.isEnum;
-      final constructor = getConstructor(cls);
+      final constructor = isEnum ? null : getConstructor(cls);
       final accessors = [
         ...cls.getters,
         ...cls.setters,
@@ -175,7 +175,7 @@ class _SchemaInfo {
     required this.uri,
     required this.className,
     required bool isEnum,
-    required ConstructorElement constructor,
+    required ConstructorElement? constructor,
     required List<PropertyAccessorElement> accessors,
     required HiveSchemaType schema,
   })  : ignoredFields = {},
@@ -208,11 +208,11 @@ class _SchemaInfo {
     required String className,
     required bool isEnum,
     required HiveSchemaType schema,
-    required ConstructorElement constructor,
+    required ConstructorElement? constructor,
     required List<PropertyAccessorElement> accessors,
   }) {
     // Enums need no sanitization
-    if (isEnum) return schema;
+    if (isEnum || constructor == null) return schema;
 
     final sanitizedFields = <String, HiveSchemaField>{};
     for (final MapEntry(key: fieldName, value: schema)
