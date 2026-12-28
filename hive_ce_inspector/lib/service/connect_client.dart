@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:devtools_extensions/devtools_extensions.dart';
+import 'package:devtools_app_shared/service.dart';
+import 'package:devtools_app_shared/utils.dart';
 import 'package:devtools_shared/devtools_shared.dart';
 import 'package:dtd/dtd.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hive_ce_inspector/model/hive_internal.dart';
 import 'package:hive_ce_inspector/service/dtd_extension.dart';
 import 'package:hive_ce_inspector/util/base_schema.dart';
 import 'package:vm_service/vm_service.dart';
-import 'package:flutter/foundation.dart';
 import 'package:yaml/yaml.dart';
 
 @immutable
@@ -17,19 +18,56 @@ class ConnectClient {
   final String isolateId;
   final Map<String, HiveSchemaType> types;
 
-  ConnectClient(this.vmService, this.isolateId, this.types);
+  late final StreamSubscription<Event> _extensionEventSubscription;
+  final _loadingKeys = <String, Set<Object>>{};
+
+  @visibleForTesting
+  ConnectClient.forTesting(
+    VmService vmService,
+    String isolateId,
+    Map<String, HiveSchemaType> types,
+  ) : this._(vmService, isolateId, types);
+
+  ConnectClient._(this.vmService, this.isolateId, this.types) {
+    final handlers = <String, void Function(Map<String, dynamic>)>{
+      ConnectEvent.boxRegistered.event: (json) {
+        _boxRegisteredController.add(json['name'] as String);
+      },
+      ConnectEvent.boxUnregistered.event: (json) {
+        _boxUnregisteredController.add(json['name'] as String);
+      },
+      ConnectEvent.boxEvent.event: (json) {
+        final payload = BoxEventPayload.fromJson(json);
+        _boxEventController.add(
+          payload.copyWith(
+            frame: payload.frame.copyWith(
+              value: _readValue(payload.frame.value),
+            ),
+          ),
+        );
+      },
+    };
+    _extensionEventSubscription = vmService.onExtensionEvent.listen((event) {
+      final data = event.extensionData?.data ?? {};
+      handlers[event.extensionKind]?.call(data);
+    });
+  }
 
   static Future<ConnectClient> connect() async {
-    final service = serviceManager.service;
-    if (service == null) throw 'VM service not found';
+    final serviceManager = globals[ServiceManager] as ServiceManager?;
+    final service = serviceManager?.service;
+    if (service == null) throw StateError('VM service not found');
 
     final vm = await service.getVM();
-    final isolateId = vm.isolates
-        ?.where((e) => e.name?.contains('main') ?? false)
-        .first
-        .id;
+    final isolateId =
+        serviceManager?.isolateManager.mainIsolate.value?.id ??
+        vm.isolates
+            ?.where((e) => e.name?.contains('main') ?? false)
+            .firstOrNull
+            ?.id ??
+        vm.isolates?.firstOrNull?.id;
 
-    if (isolateId == null) throw 'Main isolate not found';
+    if (isolateId == null) throw StateError('Main isolate not found');
 
     try {
       await service.streamListen(EventStreams.kExtension);
@@ -37,11 +75,12 @@ class ConnectClient {
       // Throws if the stream is already listened to
     }
 
-    final dtd = dtdManager.connection.value;
-    if (dtd == null) throw 'DTD not found';
+    final dtdManager = globals[DTDManager] as DTDManager?;
+    final dtd = dtdManager?.connection.value;
+    if (dtd == null) throw StateError('DTD not found');
 
-    final rootsResponse = await dtdManager.projectRoots();
-    if (rootsResponse == null) throw 'Workspace roots not found';
+    final rootsResponse = await dtdManager?.projectRoots();
+    if (rootsResponse == null) throw StateError('Workspace roots not found');
 
     final uris = <Uri>[];
     for (final root in rootsResponse.uris ?? <Uri>[]) {
@@ -84,31 +123,7 @@ class ConnectClient {
       for (final schema in appSchemas) ...schema.types,
     };
 
-    final client = ConnectClient(service, isolateId, types);
-    final handlers = <String, Function(Map<String, dynamic>)>{
-      ConnectEvent.boxRegistered.event: (Map<String, dynamic> json) {
-        client._boxRegisteredController.add(json['name']);
-      },
-      ConnectEvent.boxUnregistered.event: (Map<String, dynamic> json) {
-        client._boxUnregisteredController.add(json['name']);
-      },
-      ConnectEvent.boxEvent.event: (Map<String, dynamic> json) {
-        final payload = BoxEventPayload.fromJson(json);
-        client._boxEventController.add(
-          payload.copyWith(
-            frame: payload.frame.copyWith(
-              value: client._readValue(payload.frame.value),
-            ),
-          ),
-        );
-      },
-    };
-    service.onExtensionEvent.listen((event) {
-      final data = event.extensionData?.data ?? {};
-      handlers[event.extensionKind]?.call(data);
-    });
-
-    return client;
+    return ConnectClient._(service, isolateId, types);
   }
 
   final _boxRegisteredController = StreamController<String>.broadcast();
@@ -118,6 +133,13 @@ class ConnectClient {
   Stream<String> get boxRegistered => _boxRegisteredController.stream;
   Stream<String> get boxUnregistered => _boxUnregisteredController.stream;
   Stream<BoxEventPayload> get boxEvent => _boxEventController.stream;
+
+  void dispose() {
+    unawaited(_extensionEventSubscription.cancel());
+    unawaited(_boxRegisteredController.close());
+    unawaited(_boxUnregisteredController.close());
+    unawaited(_boxEventController.close());
+  }
 
   Future<Object?> _call(ConnectAction action, {dynamic param}) async {
     final response = await vmService.callServiceExtension(
@@ -151,18 +173,25 @@ class ConnectClient {
   }
 
   Future<void> loadValue(String name, InspectorFrame frame) async {
-    final value = await _call(
-      ConnectAction.loadValue,
-      param: {'name': name, 'key': frame.key},
-    );
-    if (value == null) return;
+    final inFlight = _loadingKeys.putIfAbsent(name, () => <Object>{});
+    if (!inFlight.add(frame.key)) return;
 
-    _boxEventController.add(
-      BoxEventPayload(
-        box: name,
-        frame: frame.copyWith(value: _readValue(value), lazy: false),
-      ),
-    );
+    try {
+      final value = await _call(
+        ConnectAction.loadValue,
+        param: {'name': name, 'key': frame.key},
+      );
+      if (value == null || _boxEventController.isClosed) return;
+
+      _boxEventController.add(
+        BoxEventPayload(
+          box: name,
+          frame: frame.copyWith(value: _readValue(value), lazy: false),
+        ),
+      );
+    } finally {
+      inFlight.remove(frame.key);
+    }
   }
 
   Object? _readValue(Object? value) {
