@@ -54,6 +54,7 @@ class HiveConnect {
 
   /// Register a box for inspection
   static void registerBox(InspectableBox box) {
+    if (const bool.fromEnvironment('dart.vm.product')) return;
     if (_boxes.containsKey(box.name)) return;
     _initialize();
 
@@ -63,6 +64,7 @@ class HiveConnect {
 
   /// Remove a box from inspection
   static void unregisterBox(InspectableBox box) {
+    if (const bool.fromEnvironment('dart.vm.product')) return;
     _boxes.remove(box.name);
     _subscriptions.remove(box.name)?.cancel();
     postEvent(ConnectEvent.boxUnregistered.event, {'name': box.name});
