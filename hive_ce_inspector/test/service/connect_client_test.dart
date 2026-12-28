@@ -102,6 +102,38 @@ void main() {
         expect(eventDone, isTrue);
       },
     );
+
+    test('mergeSchemas deduplicates by typeId with app schema precedence', () {
+      const baseType = HiveSchemaType(typeId: 0, nextIndex: 0, fields: {});
+      const otherOverride = HiveSchemaType(typeId: 0, nextIndex: 1, fields: {});
+      const otherOnly = HiveSchemaType(typeId: 1, nextIndex: 0, fields: {});
+      const appOverride = HiveSchemaType(typeId: 1, nextIndex: 2, fields: {});
+      const appOnly = HiveSchemaType(typeId: 2, nextIndex: 0, fields: {});
+
+      final merged = ConnectClient.mergeSchemas(
+        base: const {'BaseType': baseType},
+        otherSchemas: const [
+          HiveSchema(
+            nextTypeId: 2,
+            types: {'OtherOverride': otherOverride, 'OtherOnly': otherOnly},
+          ),
+        ],
+        appSchemas: const [
+          HiveSchema(
+            nextTypeId: 3,
+            types: {'AppOverride': appOverride, 'AppOnly': appOnly},
+          ),
+        ],
+      );
+
+      expect(
+        merged.keys,
+        unorderedEquals(['OtherOverride', 'AppOverride', 'AppOnly']),
+      );
+      expect(merged['OtherOverride'], otherOverride);
+      expect(merged['AppOverride'], appOverride);
+      expect(merged['AppOnly'], appOnly);
+    });
   });
 }
 
