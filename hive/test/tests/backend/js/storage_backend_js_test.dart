@@ -370,7 +370,7 @@ void main() async {
         expect(await backend.getValues(), ['before']);
       });
 
-      test('serializes overlapping writeFrames and clear calls in FIFO order',
+      test('submits writes immediately and completes them in FIFO order',
           () async {
         final db = await _getDbWith({});
         final events = <String>[];
@@ -392,21 +392,47 @@ void main() async {
         final f1 = backend.writeFrames([Frame('a', 1)]);
         final f2 = backend.clear();
         final f3 = backend.writeFrames([Frame('b', 2)]);
+        expect(events, ['start:1', 'start:2', 'start:3']);
         await Future.wait([f1, f2, f3]);
 
         expect(
           events,
           [
             'start:1',
-            'complete:1',
             'start:2',
-            'complete:2',
             'start:3',
+            'complete:1',
+            'complete:2',
             'complete:3',
           ],
         );
         expect(await backend.getKeys(), ['b']);
         expect(await backend.getValues(), [2]);
+      });
+
+      test('captures mutable values and orders lazy reads after writes',
+          () async {
+        final backend = _getBackend(db: await _getDbWith({'key': 'before'}));
+        final bytes = Uint8List.fromList([1, 2]);
+        final list = [3, 4];
+        final first = backend.writeFrames([Frame('key', bytes)]);
+        final read = backend.readValue(Frame.lazy('key'));
+        final second = backend.writeFrames([Frame('key', list)]);
+        bytes.fillRange(0, bytes.length, 0);
+        list.clear();
+        await Future.wait([first, second]);
+        expect(await read, [1, 2]);
+        expect(await backend.readValue(Frame.lazy('key')), [3, 4]);
+      });
+
+      test('an encoding error cannot roll back an earlier pending put',
+          () async {
+        final box = await Hive.openBox(_uniqueName('rollback'));
+        addTearDown(box.deleteFromDisk);
+        final first = box.put('good', 1);
+        await expectLater(box.put('bad', Object()), throwsA(isA<HiveError>()));
+        await first;
+        expect(box.toMap(), {'good': 1});
       });
 
       test('recovers write queue after a failing writeFrames call', () async {
