@@ -208,6 +208,25 @@ void main() {
           expect(box.isOpen, false);
         },
       );
+
+      test(
+        'deletes an already closed box from disk',
+        () async {
+          final hive = IsolatedHiveImpl();
+          addTearDown(hive.close);
+
+          final dir = isBrowser ? null : await getTempDir();
+          await hive.init(dir?.path, isolateNameServer: StubIns());
+          final name = generateBoxName();
+          final box = await hive.openBox(name);
+          await box.put('key', 'value');
+          await box.close();
+          expect(await hive.boxExists(name), isTrue);
+
+          await box.deleteFromDisk();
+          expect(await hive.boxExists(name), isFalse);
+        },
+      );
     });
   });
 }
