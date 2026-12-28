@@ -108,9 +108,15 @@ class BoxCollection implements implementation.BoxCollection {
   }
 
   @override
-  Future<void> deleteFromDisk() => Future.wait(
-        boxNames.map(Hive.deleteBoxFromDisk),
-      );
+  Future<void> deleteFromDisk() async {
+    final hive = Hive as HiveImpl;
+    await Future.wait([
+      for (final boxName in boxNames)
+        hive.deleteBoxFromDisk('${name}_$boxName', collection: name),
+      hive.deleteBoxFromDisk('${name}_bad_keys'),
+    ]);
+    _openBoxes.clear();
+  }
 }
 
 /// represents a [Box] being part of a [BoxCollection]
