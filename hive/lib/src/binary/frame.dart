@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:hive_ce/hive_ce.dart';
 
 /// Not part of public API
@@ -24,7 +26,7 @@ class Frame {
   Frame(this.key, this.value, {this.length, this.offset = -1})
       : lazy = false,
         deleted = false {
-    assert(assertKey(key));
+    assertKey(key);
   }
 
   /// Not part of public API
@@ -33,7 +35,7 @@ class Frame {
         lazy = false,
         deleted = true,
         offset = -1 {
-    assert(assertKey(key));
+    assertKey(key);
   }
 
   /// Not part of public API
@@ -41,7 +43,7 @@ class Frame {
       : value = null,
         lazy = true,
         deleted = false {
-    assert(assertKey(key));
+    assertKey(key);
   }
 
   /// Not part of public API
@@ -51,8 +53,11 @@ class Frame {
         throw HiveError('Integer keys need to be in the range 0 - 0xFFFFFFFF');
       }
     } else if (key is String) {
-      if (key.length > 0xFF) {
-        throw HiveError('String keys need to be a max length of 255');
+      if (key.length > 0xFF ||
+          (key.length > 85 && utf8.encode(key).length > 0xFF)) {
+        throw HiveError(
+          'String keys need to be a max length of 255 UTF-8 bytes',
+        );
       }
     } else {
       throw HiveError('Keys need to be Strings or integers');
