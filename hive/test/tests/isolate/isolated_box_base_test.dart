@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/binary/frame.dart';
 import 'package:hive_ce/src/isolate/isolated_hive_impl/isolated_hive_impl.dart';
@@ -200,6 +202,38 @@ void main() {
     });
 
     group('.deleteFromDisk()', () {
+      test(
+        'closed handles only delete their original file',
+        () async {
+          final hive = IsolatedHiveImpl();
+          addTearDown(hive.close);
+          final home = await getTempDir();
+          final other = await getTempDir();
+          await hive.init(home.path, isolateNameServer: StubIns());
+          final name = generateBoxName();
+          final original = await hive.openBox(name);
+          await original.put('key', 'keep');
+          await original.close();
+
+          final memory = await hive.openBox(name, bytes: Uint8List(0));
+          await memory.close();
+          await memory.deleteFromDisk();
+          expect(await hive.boxExists(name), isTrue);
+
+          final second = await hive.openLazyBox(name, path: other.path);
+          await second.put('key', 'remove');
+          await second.close();
+          final reopened = await hive.openBox(name);
+          await expectLater(second.deleteFromDisk(), throwsHiveError());
+          expect(await reopened.get('key'), 'keep');
+          await reopened.close();
+          await second.deleteFromDisk();
+          expect(await hive.boxExists(name, path: other.path), isFalse);
+          expect(await hive.boxExists(name), isTrue);
+        },
+        skip: isBrowser,
+      );
+
       test(
         'closes and deletes box',
         () async {

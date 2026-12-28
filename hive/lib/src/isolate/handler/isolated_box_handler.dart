@@ -168,6 +168,7 @@ class IsolatedBoxHandler extends IsolateStreamHandler {
       case 'close':
         await box.close();
         close();
+        return box.path;
       case 'deleteFromDisk':
         await box.deleteFromDisk();
         close();

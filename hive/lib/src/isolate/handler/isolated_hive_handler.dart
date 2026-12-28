@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
@@ -76,6 +77,13 @@ Future<dynamic> handleHiveMethodCall(
       boxHandlers[name] = IsolatedBoxHandler(box, connection);
     case 'flush':
       await Hive.flush();
+    case 'deleteClosedBox':
+      final name = call.arguments['name'] as String;
+      // Check in the worker because another client may have reopened the name.
+      if (Hive.isBoxOpen(name)) return false;
+      final file = File(call.arguments['path']);
+      await Hive.deleteBoxFromDisk(name, path: file.parent.path);
+      return true;
     case 'deleteBoxFromDisk':
       final name = call.arguments['name'] as String;
       boxHandlers.remove(name)?.close();

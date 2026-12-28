@@ -298,6 +298,19 @@ class IsolatedHiveImpl extends TypeRegistryImpl
     await _hiveChannel.invokeMethod('unregisterBox', {'name': name});
   }
 
+  /// Delete the original file without resolving a replacement box by name.
+  Future<void> deleteClosedBox(String name, String path) async {
+    final deleted = await _hiveChannel.invokeMethod<bool>(
+      'deleteClosedBox',
+      {'name': name, 'path': path},
+    );
+    if (!deleted) {
+      throw HiveError(
+        'Cannot delete a closed box after its name was reopened.',
+      );
+    }
+  }
+
   @override
   Future<void> deleteBoxFromDisk(String name, {String? path}) async {
     final lowerCaseName = name.toLowerCase();

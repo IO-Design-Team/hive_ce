@@ -23,6 +23,7 @@ abstract class IsolatedBoxBaseImpl<E>
   Stream<BoxEvent>? _stream;
 
   var _open = true;
+  String? _closedPath;
 
   /// Constructor
   IsolatedBoxBaseImpl(
@@ -134,7 +135,7 @@ abstract class IsolatedBoxBaseImpl<E>
   @override
   Future<void> close() async {
     if (!_open) return;
-    await _channel.invokeMethod('close', {'name': name});
+    _closedPath = await _channel.invokeMethod<String?>('close', {'name': name});
     _open = false;
     await _hive.unregisterBox(name);
     HiveConnect.unregisterBox(this);
@@ -147,8 +148,9 @@ abstract class IsolatedBoxBaseImpl<E>
       await _channel.invokeMethod('deleteFromDisk', {'name': name});
       await _hive.unregisterBox(name);
       HiveConnect.unregisterBox(this);
-    } else {
-      await _hive.deleteBoxFromDisk(name);
+    } else if (_closedPath case final path?) {
+      await _hive.deleteClosedBox(name, path);
+      _closedPath = null;
     }
   }
 
