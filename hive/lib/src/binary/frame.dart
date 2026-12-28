@@ -29,6 +29,19 @@ class Frame {
     assertKey(key);
   }
 
+  /// IndexedDB keys written by older clients can exceed the binary key limit.
+  /// Only use for records already present in the store.
+  Frame.fromIndexedDB(this.key, this.value, {this.lazy = false})
+      : deleted = false;
+
+  /// Existing IndexedDB keys must remain removable after an upgrade.
+  Frame.deleteExisting(this.key)
+      : value = null,
+        lazy = false,
+        deleted = true {
+    if (!const bool.fromEnvironment('dart.library.js_interop')) assertKey(key);
+  }
+
   /// Not part of public API
   Frame.deleted(this.key, {this.length})
       : value = null,

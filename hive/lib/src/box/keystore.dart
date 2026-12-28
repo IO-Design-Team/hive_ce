@@ -315,7 +315,10 @@ class Keystore<E> {
       if (frame.value is HiveObjectMixin) {
         (frame.value as HiveObjectMixin).dispose();
       }
-      _notifier.notify(Frame.deleted(frame.key), deletedValue: frame.value);
+      _notifier.notify(
+        Frame.deleteExisting(frame.key),
+        deletedValue: frame.value,
+      );
     }
 
     return cleared;

@@ -71,7 +71,7 @@ class BoxImpl<E> extends BoxBaseImpl<E> implements Box<E> {
     final frames = <Frame>[];
     for (final key in keys) {
       if (keystore.containsKey(key)) {
-        frames.add(Frame.deleted(key));
+        frames.add(Frame.deleteExisting(key));
       }
     }
 

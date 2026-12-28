@@ -154,7 +154,10 @@ class StorageBackendJs extends StorageBackend {
     if (lazy) {
       final keys = await getKeys();
       for (final key in keys) {
-        keystore.insert(Frame.lazy(key), notify: false);
+        keystore.insert(
+          Frame.fromIndexedDB(key, null, lazy: true),
+          notify: false,
+        );
       }
       return 0;
     }
@@ -168,7 +171,10 @@ class StorageBackendJs extends StorageBackend {
     for (var i = 0; i < keys.length; i++) {
       final key = _decodeKey(keys[i]);
       if (key != null) {
-        keystore.insert(Frame(key, decodeValue(values[i])), notify: false);
+        keystore.insert(
+          Frame.fromIndexedDB(key, decodeValue(values[i])),
+          notify: false,
+        );
       }
     }
 

@@ -75,7 +75,7 @@ class LazyBoxImpl<E> extends BoxBaseImpl<E> implements LazyBox<E> {
     final frames = <Frame>[];
     for (final key in keys) {
       if (keystore.containsKey(key)) {
-        frames.add(Frame.deleted(key));
+        frames.add(Frame.deleteExisting(key));
       }
     }
 

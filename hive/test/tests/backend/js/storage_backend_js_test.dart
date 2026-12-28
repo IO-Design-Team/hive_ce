@@ -431,6 +431,31 @@ void main() async {
       });
     });
 
+    for (final lazy in [true, false]) {
+      test('reads and removes legacy multibyte keys, lazy: $lazy', () async {
+        final name = _uniqueName('legacy');
+        final db = await _openDb(name);
+        final key = '界' * 90;
+        final store = _getStore(db);
+        await store.transaction.run(() {
+          store.put('old'.toJS, key.toJS);
+          store.put('other'.toJS, '${key}2'.toJS);
+        });
+        db.close();
+        final box =
+            lazy ? await Hive.openLazyBox(name) : await Hive.openBox(name);
+        addTearDown(box.deleteFromDisk);
+        expect(
+          lazy ? await (box as LazyBox).get(key) : (box as Box).get(key),
+          'old',
+        );
+        await box.delete(key);
+        expect(box.containsKey(key), isFalse);
+        await box.clear();
+        expect(box.isEmpty, isTrue);
+      });
+    }
+
     test('.compact()', () async {
       final db = await _getDbWith({});
       final backend = _getBackend(db: db);
