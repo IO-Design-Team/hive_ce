@@ -112,7 +112,28 @@ void main() {
         expectFrames(keystore.frames, testKeystore.frames);
       });
 
-      test('returns offset if problem occurs', () {});
+      test('decodes the valid prefix of a truncated byte view', () async {
+        final bytes = _getBytes([
+          Uint8List(1),
+          ...frameBytesEncrypted,
+          Uint8List(1),
+        ]);
+        final view = Uint8List.sublistView(bytes, 1);
+        final keystore = Keystore.debug();
+        final recoveryOffset = await _FrameIoHelperTest(view).framesFromFile(
+          'null',
+          keystore,
+          testRegistry,
+          testCipher,
+          null,
+        );
+
+        expect(recoveryOffset, view.length - 1);
+        final expected = Keystore.debug(
+          frames: framesSetLengthOffset(testFrames, frameBytesEncrypted),
+        );
+        expectFrames(keystore.frames, expected.frames);
+      });
     });
   });
 }
