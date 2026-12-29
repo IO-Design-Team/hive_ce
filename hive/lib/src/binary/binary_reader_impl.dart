@@ -11,6 +11,18 @@ import 'package:hive_ce/src/util/logger.dart';
 import 'package:meta/meta.dart';
 
 /// Not part of public API
+class DeferredReadError {
+  /// Not part of public API
+  final Object error;
+
+  /// Not part of public API
+  final StackTrace stackTrace;
+
+  /// Not part of public API
+  const DeferredReadError(this.error, this.stackTrace);
+}
+
+/// Not part of public API
 class BinaryReaderImpl extends BinaryReader {
   final Uint8List _buffer;
   final ByteData _byteData;
@@ -277,6 +289,7 @@ class BinaryReaderImpl extends BinaryReader {
     bool lazy = false,
     int frameOffset = 0,
     bool verbatim = false,
+    bool deferErrors = false,
   }) {
     // frame length is stored on 4 bytes
     if (availableBytes < 4) return null;
@@ -329,10 +342,13 @@ class BinaryReaderImpl extends BinaryReader {
       frame = Frame.lazy(key);
     } else if (verbatim) {
       frame = Frame(key, viewBytes(availableBytes));
-    } else if (cipher == null) {
-      frame = Frame(key, read());
     } else {
-      frame = Frame(key, readEncrypted(cipher));
+      try {
+        frame = Frame(key, cipher == null ? read() : readEncrypted(cipher));
+      } catch (e, st) {
+        if (!deferErrors) rethrow;
+        frame = Frame(key, DeferredReadError(e, st));
+      }
     }
 
     frame

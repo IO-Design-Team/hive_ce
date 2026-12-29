@@ -192,6 +192,42 @@ void main() {
         final concurrentError = await errorOf(concurrent);
         expect(concurrentError, same(retryError));
       });
+
+      test('skips overwritten and deleted values on reopen', () async {
+        final hive = await initHive();
+        hive.registerAdapter(_ThrowsOnReadAdapter());
+
+        final box = await hive.openBox<dynamic>('box');
+        await box.put('key', const _ThrowsOnRead());
+        await box.put(1, const _ThrowsOnRead());
+        await box.put('key', 'current');
+        await box.delete(1);
+        await box.close();
+
+        hive.resetAdapters();
+        final reopened = await hive.openBox<dynamic>('box');
+        expect(reopened.toMap(), {'key': 'current'});
+        expect(await reopened.add('next'), 2);
+
+        await hive.close();
+      });
+
+      test('still requires an adapter for a live value', () async {
+        final hive = await initHive();
+        hive.registerAdapter(_ThrowsOnReadAdapter());
+
+        final box = await hive.openBox<dynamic>('box');
+        await box.put(0, const _ThrowsOnRead());
+        await box.close();
+
+        hive.resetAdapters();
+        await expectLater(
+          hive.openBox<dynamic>('box'),
+          throwsHiveError(['unknown typeId']),
+        );
+
+        await hive.close();
+      });
     });
 
     group('.openLazyBox()', () {

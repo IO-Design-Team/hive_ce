@@ -16,6 +16,8 @@ class FrameHelper {
     bool verbatim = false,
   }) {
     final reader = BinaryReaderImpl(bytes, registry);
+    var recoveryOffset = -1;
+    var hasDeferredError = false;
 
     while (reader.availableBytes != 0) {
       final frameOffset = reader.usedBytes;
@@ -26,12 +28,29 @@ class FrameHelper {
         lazy: false,
         frameOffset: frameOffset,
         verbatim: verbatim,
+        deferErrors: true,
       );
-      if (frame == null) return frameOffset;
+      if (frame == null) {
+        recoveryOffset = frameOffset;
+        break;
+      }
+
+      if (frame.value is DeferredReadError) {
+        hasDeferredError = true;
+      }
 
       keystore.insert(frame, notify: false);
     }
 
-    return -1;
+    if (hasDeferredError) {
+      for (final frame in keystore.frames) {
+        final value = frame.value;
+        if (value is DeferredReadError) {
+          Error.throwWithStackTrace(value.error, value.stackTrace);
+        }
+      }
+    }
+
+    return recoveryOffset;
   }
 }
