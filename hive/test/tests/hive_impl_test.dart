@@ -197,15 +197,15 @@ void main() {
         final hive = await initHive();
         hive.registerAdapter(_ThrowsOnReadAdapter());
 
-        final box = await hive.openBox<dynamic>('box');
-        await box.put('key', const _ThrowsOnRead());
-        await box.put(1, const _ThrowsOnRead());
+        final box = await hive.openBox('box');
+        const old = _ThrowsOnRead();
+        await box.putAll({'key': old, 1: old});
         await box.put('key', 'current');
         await box.delete(1);
         await box.close();
 
         hive.resetAdapters();
-        final reopened = await hive.openBox<dynamic>('box');
+        final reopened = await hive.openBox('box');
         expect(reopened.toMap(), {'key': 'current'});
         expect(await reopened.add('next'), 2);
 
@@ -216,13 +216,13 @@ void main() {
         final hive = await initHive();
         hive.registerAdapter(_ThrowsOnReadAdapter());
 
-        final box = await hive.openBox<dynamic>('box');
+        final box = await hive.openBox('box');
         await box.put(0, const _ThrowsOnRead());
         await box.close();
 
         hive.resetAdapters();
         await expectLater(
-          hive.openBox<dynamic>('box'),
+          hive.openBox('box'),
           throwsHiveError(['unknown typeId']),
         );
 

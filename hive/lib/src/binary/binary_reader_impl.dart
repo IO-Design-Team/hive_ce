@@ -11,6 +11,7 @@ import 'package:hive_ce/src/util/logger.dart';
 import 'package:meta/meta.dart';
 
 /// Not part of public API
+@immutable
 class DeferredReadError {
   /// Not part of public API
   final Object error;
