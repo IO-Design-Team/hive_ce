@@ -31,6 +31,10 @@ class StorageBackendVm extends StorageBackend {
   static const _winErrorAccessDenied = 5;
   static const _winErrorNotSameDevice = 17;
   static const _winErrorSharingViolation = 32;
+  static const _winRetryableRenameErrors = {
+    _winErrorAccessDenied,
+    _winErrorSharingViolation,
+  };
 
   final File _file;
   final File _lockFile;
@@ -389,11 +393,9 @@ class StorageBackendVm extends StorageBackend {
         await fileIo.rename(compactFile, path);
         return;
       } on FileSystemException catch (e) {
-        final code = e.osError?.errorCode;
         if (!_isWindows ||
             attempt >= 5 ||
-            (code != _winErrorAccessDenied &&
-                code != _winErrorSharingViolation)) {
+            !_winRetryableRenameErrors.contains(e.osError?.errorCode)) {
           rethrow;
         }
         await Future<void>.delayed(delay);
