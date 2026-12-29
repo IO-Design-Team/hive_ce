@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/frame.dart';
 import 'package:hive_ce/src/box/keystore.dart';
 
 /// Not part of public API
@@ -16,8 +18,8 @@ class FrameHelper {
     bool verbatim = false,
   }) {
     final reader = BinaryReaderImpl(bytes, registry);
+    final errors = Map<Frame, AsyncError>.identity();
     var recoveryOffset = -1;
-    var hasDeferredError = false;
 
     while (reader.availableBytes != 0) {
       final frameOffset = reader.usedBytes;
@@ -28,27 +30,20 @@ class FrameHelper {
         lazy: false,
         frameOffset: frameOffset,
         verbatim: verbatim,
-        deferErrors: true,
+        deferredErrors: errors,
       );
       if (frame == null) {
         recoveryOffset = frameOffset;
         break;
       }
 
-      if (frame.value is DeferredReadError) {
-        hasDeferredError = true;
-      }
-
-      keystore.insert(frame, notify: false);
+      final previous = keystore.insert(frame, notify: false);
+      if (previous != null && errors.isNotEmpty) errors.remove(previous);
     }
 
-    if (hasDeferredError) {
-      for (final frame in keystore.frames) {
-        final value = frame.value;
-        if (value is DeferredReadError) {
-          Error.throwWithStackTrace(value.error, value.stackTrace);
-        }
-      }
+    if (errors.isNotEmpty) {
+      final error = errors.values.first;
+      Error.throwWithStackTrace(error.error, error.stackTrace);
     }
 
     return recoveryOffset;

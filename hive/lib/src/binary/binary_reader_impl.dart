@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,19 +10,6 @@ import 'package:hive_ce/src/registry/type_registry_impl.dart';
 import 'package:hive_ce/src/util/extensions.dart';
 import 'package:hive_ce/src/util/logger.dart';
 import 'package:meta/meta.dart';
-
-/// Not part of public API
-@immutable
-class DeferredReadError {
-  /// Not part of public API
-  final Object error;
-
-  /// Not part of public API
-  final StackTrace stackTrace;
-
-  /// Not part of public API
-  const DeferredReadError(this.error, this.stackTrace);
-}
 
 /// Not part of public API
 class BinaryReaderImpl extends BinaryReader {
@@ -290,7 +278,7 @@ class BinaryReaderImpl extends BinaryReader {
     bool lazy = false,
     int frameOffset = 0,
     bool verbatim = false,
-    bool deferErrors = false,
+    Map<Frame, AsyncError>? deferredErrors,
   }) {
     // frame length is stored on 4 bytes
     if (availableBytes < 4) return null;
@@ -347,8 +335,9 @@ class BinaryReaderImpl extends BinaryReader {
       try {
         frame = Frame(key, cipher == null ? read() : readEncrypted(cipher));
       } catch (e, st) {
-        if (!deferErrors) rethrow;
-        frame = Frame(key, DeferredReadError(e, st));
+        if (deferredErrors == null) rethrow;
+        frame = Frame(key, null);
+        deferredErrors[frame] = AsyncError(e, st);
       }
     }
 

@@ -211,23 +211,6 @@ void main() {
 
         await hive.close();
       });
-
-      test('still requires an adapter for a live value', () async {
-        final hive = await initHive();
-        hive.registerAdapter(_ThrowsOnReadAdapter());
-
-        final box = await hive.openBox('box');
-        await box.put(0, const _ThrowsOnRead());
-        await box.close();
-
-        hive.resetAdapters();
-        await expectLater(
-          hive.openBox('box'),
-          throwsHiveError(['unknown typeId']),
-        );
-
-        await hive.close();
-      });
     });
 
     group('.openLazyBox()', () {

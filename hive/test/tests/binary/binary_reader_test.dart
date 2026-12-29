@@ -446,7 +446,7 @@ void main() {
         }
       });
 
-      test('rethrows read errors when deferErrors is false', () {
+      test('rethrows read errors immediately by default', () {
         final registry = TypeRegistryImpl()..resetAdapters();
         final reader = BinaryReaderImpl(frameBytes.last, registry);
         expect(reader.readFrame, throwsHiveError(['unknown typeId']));
