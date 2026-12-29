@@ -49,6 +49,7 @@ StorageBackendVm _getBackend({
   ReadWriteSync? sync,
   RandomAccessFile? readRaf,
   RandomAccessFile? writeRaf,
+  bool? isWindows,
 }) {
   final backend = StorageBackendVm.debug(
     file ?? MockFile(),
@@ -58,6 +59,7 @@ StorageBackendVm _getBackend({
     keyCrc,
     ioHelper ?? MockFrameIoHelper(),
     sync ?? ReadWriteSync(),
+    isWindows: isWindows,
   );
   if (readRaf != null) {
     backend.readRaf = readRaf;
@@ -684,6 +686,194 @@ void main() {
       verify(compactRaf.close).called(1);
       verify(compactFile.delete).called(1);
       verifyNever(() => compactFile.rename(any()));
+    });
+
+    group('.compact() rename handling', () {
+      ({
+        StorageBackendVm backend,
+        MockFile file,
+        MockFile compactFile,
+      }) setupCompactMocks({required bool isWindows}) {
+        final file = MockFile();
+        final readRaf = MockRandomAccessFile();
+        final writeRaf = MockRandomAccessFile();
+        final compactFile = MockFile();
+        final compactRaf = MockRandomAccessFile();
+
+        when(() => file.path).thenReturn('box.hive');
+        when(file.open).thenAnswer((_) async => readRaf);
+        when(() => file.open(mode: FileMode.writeOnlyAppend))
+            .thenAnswer((_) async => writeRaf);
+        when(writeRaf.length).thenAnswer((_) async => 4);
+        when(() => readRaf.setPosition(any())).thenAnswer((_) async => readRaf);
+        when(() => readRaf.readInto(any(), any(), any()))
+            .thenAnswer((_) async => 4);
+        returnFutureVoid(when(readRaf.close));
+        returnFutureVoid(when(writeRaf.close));
+
+        when(() => compactFile.open(mode: FileMode.write))
+            .thenAnswer((_) async => compactRaf);
+        when(() => compactRaf.writeFrom(any()))
+            .thenAnswer((_) async => compactRaf);
+        when(compactRaf.flush).thenAnswer((_) async => compactRaf);
+        returnFutureVoid(when(compactRaf.close));
+        when(compactFile.delete).thenAnswer((_) async => compactFile);
+
+        final backend = _getBackend(
+          file: file,
+          readRaf: readRaf,
+          writeRaf: writeRaf,
+          isWindows: isWindows,
+        );
+        return (backend: backend, file: file, compactFile: compactFile);
+      }
+
+      test(
+          'retries Windows transient lock errors (5 and 32) until rename succeeds',
+          () async {
+        final (:backend, :file, :compactFile) =
+            setupCompactMocks(isWindows: true);
+        var attempts = 0;
+        when(() => compactFile.rename('box.hive')).thenAnswer((_) async {
+          attempts++;
+          if (attempts == 1) {
+            throw const FileSystemException(
+              'rename failed',
+              'box.hive',
+              OSError('access denied', 5),
+            );
+          }
+          if (attempts == 2) {
+            throw const FileSystemException(
+              'rename failed',
+              'box.hive',
+              OSError('sharing violation', 32),
+            );
+          }
+          return file;
+        });
+
+        final frame = Frame('key', 'value', length: 4, offset: 42);
+        await IOOverrides.runZoned(
+          () => backend.compact([frame]),
+          createFile: (_) => compactFile,
+        );
+
+        verify(() => compactFile.rename('box.hive')).called(3);
+        verifyNever(compactFile.delete);
+        expect(frame.offset, 0);
+        expect(backend.supportsCompaction, isTrue);
+      });
+
+      test('rethrows after 5 Windows transient lock errors', () async {
+        final (:backend, :file, :compactFile) =
+            setupCompactMocks(isWindows: true);
+        when(() => compactFile.rename('box.hive')).thenAnswer(
+          (_) async => throw const FileSystemException(
+            'rename failed',
+            'box.hive',
+            OSError('access denied', 5),
+          ),
+        );
+
+        await IOOverrides.runZoned(
+          () => expectLater(
+            () =>
+                backend.compact([Frame('key', 'value', length: 4, offset: 0)]),
+            throwsA(isA<FileSystemException>()),
+          ),
+          createFile: (_) => compactFile,
+        );
+
+        verify(() => compactFile.rename('box.hive')).called(5);
+        verify(compactFile.delete).called(1);
+        verify(file.open).called(1);
+        verify(() => file.open(mode: FileMode.writeOnlyAppend)).called(1);
+      });
+
+      test('does not retry non-Windows errno 5 or Windows non-transient errors',
+          () async {
+        for (final (:isWindows, :osError) in [
+          (isWindows: false, osError: const OSError('access denied', 5)),
+          (isWindows: true, osError: const OSError('not found', 2)),
+        ]) {
+          final (:backend, :file, :compactFile) =
+              setupCompactMocks(isWindows: isWindows);
+          when(() => compactFile.rename('box.hive')).thenAnswer(
+            (_) async => throw FileSystemException(
+              'rename failed',
+              'box.hive',
+              osError,
+            ),
+          );
+
+          await IOOverrides.runZoned(
+            () => expectLater(
+              () => backend
+                  .compact([Frame('key', 'value', length: 4, offset: 0)]),
+              throwsA(isA<FileSystemException>()),
+            ),
+            createFile: (_) => compactFile,
+          );
+
+          verify(() => compactFile.rename('box.hive')).called(1);
+          verify(compactFile.delete).called(1);
+          verify(file.open).called(1);
+          verify(() => file.open(mode: FileMode.writeOnlyAppend)).called(1);
+        }
+      });
+
+      test('disables compaction on Windows cross-device error (17)', () async {
+        final (:backend, :file, :compactFile) =
+            setupCompactMocks(isWindows: true);
+        when(() => compactFile.rename('box.hive')).thenAnswer(
+          (_) async => throw const FileSystemException(
+            'rename failed',
+            'box.hive',
+            OSError('not same device', 17),
+          ),
+        );
+
+        final frame = Frame('key', 'value', length: 4, offset: 42);
+        await IOOverrides.runZoned(
+          () => backend.compact([frame]),
+          createFile: (_) => compactFile,
+        );
+
+        verify(() => compactFile.rename('box.hive')).called(1);
+        verify(compactFile.delete).called(1);
+        verify(file.open).called(1);
+        verify(() => file.open(mode: FileMode.writeOnlyAppend)).called(1);
+        expect(backend.supportsCompaction, isFalse);
+        expect(frame.offset, 42);
+      });
+
+      test('rethrows cross-device error (17) on non-Windows', () async {
+        final (:backend, :file, :compactFile) =
+            setupCompactMocks(isWindows: false);
+        when(() => compactFile.rename('box.hive')).thenAnswer(
+          (_) async => throw const FileSystemException(
+            'rename failed',
+            'box.hive',
+            OSError('not same device', 17),
+          ),
+        );
+
+        await IOOverrides.runZoned(
+          () => expectLater(
+            () =>
+                backend.compact([Frame('key', 'value', length: 4, offset: 42)]),
+            throwsA(isA<FileSystemException>()),
+          ),
+          createFile: (_) => compactFile,
+        );
+
+        verify(() => compactFile.rename('box.hive')).called(1);
+        verify(compactFile.delete).called(1);
+        verify(file.open).called(1);
+        verify(() => file.open(mode: FileMode.writeOnlyAppend)).called(1);
+        expect(backend.supportsCompaction, isTrue);
+      });
     });
 
     test('.clear()', () async {

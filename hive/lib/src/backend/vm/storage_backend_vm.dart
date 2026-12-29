@@ -37,6 +37,7 @@ class StorageBackendVm extends StorageBackend {
   final FrameIoHelper _frameHelper;
 
   final ReadWriteSync _sync;
+  final bool _isWindows;
 
   /// Not part of public API
   ///
@@ -77,7 +78,8 @@ class StorageBackendVm extends StorageBackend {
     this._cipher,
     this._keyCrc,
   )   : _frameHelper = FrameIoHelper(),
-        _sync = ReadWriteSync();
+        _sync = ReadWriteSync(),
+        _isWindows = Platform.isWindows;
 
   /// Not part of public API
   StorageBackendVm.debug(
@@ -87,8 +89,9 @@ class StorageBackendVm extends StorageBackend {
     this._cipher,
     this._keyCrc,
     this._frameHelper,
-    this._sync,
-  );
+    this._sync, {
+    bool? isWindows,
+  }) : _isWindows = isWindows ?? Platform.isWindows;
 
   @override
   String get path => _file.path;
@@ -352,7 +355,7 @@ class StorageBackendVm extends StorageBackend {
         await _renameCompactFile(compactFile);
       } on FileSystemException catch (e) {
         await fileIo.delete(compactFile);
-        if (!Platform.isWindows || e.osError?.errorCode != 17) rethrow;
+        if (!_isWindows || e.osError?.errorCode != 17) rethrow;
 
         // A cross-device rename can't safely replace the original box.
         supportsCompaction = false;
@@ -383,7 +386,7 @@ class StorageBackendVm extends StorageBackend {
       } on FileSystemException catch (e) {
         // Windows can briefly deny access (5) or report a sharing violation (32).
         final code = e.osError?.errorCode;
-        if (!Platform.isWindows || attempt >= 5 || (code != 5 && code != 32)) {
+        if (!_isWindows || attempt >= 5 || (code != 5 && code != 32)) {
           rethrow;
         }
         await Future<void>.delayed(delay);
