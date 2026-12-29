@@ -28,6 +28,9 @@ extension on Frame {
 /// Storage backend for the Dart VM
 class StorageBackendVm extends StorageBackend {
   static const _writeBatchThreshold = 64 * 1024;
+  static const _winErrorAccessDenied = 5;
+  static const _winErrorNotSameDevice = 17;
+  static const _winErrorSharingViolation = 32;
 
   final File _file;
   final File _lockFile;
@@ -355,7 +358,9 @@ class StorageBackendVm extends StorageBackend {
         await _renameCompactFile(compactFile);
       } on FileSystemException catch (e) {
         await fileIo.delete(compactFile);
-        if (!_isWindows || e.osError?.errorCode != 17) rethrow;
+        if (!_isWindows || e.osError?.errorCode != _winErrorNotSameDevice) {
+          rethrow;
+        }
 
         // A cross-device rename can't safely replace the original box.
         supportsCompaction = false;
@@ -384,9 +389,11 @@ class StorageBackendVm extends StorageBackend {
         await fileIo.rename(compactFile, path);
         return;
       } on FileSystemException catch (e) {
-        // Windows can briefly deny access (5) or report a sharing violation (32).
         final code = e.osError?.errorCode;
-        if (!_isWindows || attempt >= 5 || (code != 5 && code != 32)) {
+        if (!_isWindows ||
+            attempt >= 5 ||
+            (code != _winErrorAccessDenied &&
+                code != _winErrorSharingViolation)) {
           rethrow;
         }
         await Future<void>.delayed(delay);
