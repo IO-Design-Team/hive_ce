@@ -823,29 +823,48 @@ void main() {
         }
       });
 
-      test('disables compaction on Windows cross-device error (17)', () async {
-        final (:backend, :file, :compactFile) =
-            setupCompactMocks(isWindows: true);
-        when(() => compactFile.rename('box.hive')).thenAnswer(
-          (_) async => throw const FileSystemException(
+      test('keeps the original box on Windows cross-device error (17)',
+          () async {
+        final dir = await getTempDir();
+        addTearDown(() => dir.delete(recursive: true));
+        final file = File(path.join(dir.path, 'box.hive'));
+        final old = getFrameBytes([Frame('key', 'old')]);
+        final live = getFrameBytes([Frame('key', 'value')]);
+        final original = [...old, ...live];
+        await file.writeAsBytes(original);
+        final backend = _getBackend(file: file, isWindows: true)
+          ..registry = TypeRegistryImpl.nullImpl;
+        await backend.open();
+        addTearDown(backend.close);
+
+        final temp = File(path.join(dir.path, 'box.hivec'));
+        final compactFile = MockFile();
+        when(() => compactFile.open(mode: FileMode.write))
+            .thenAnswer((_) => temp.open(mode: FileMode.write));
+        when(compactFile.delete).thenAnswer((_) => temp.delete());
+        when(() => compactFile.rename(file.path)).thenThrow(
+          const FileSystemException(
             'rename failed',
             'box.hive',
             OSError('not same device', 17),
           ),
         );
 
-        final frame = Frame('key', 'value', length: 4, offset: 42);
+        final frame =
+            Frame.lazy('key', length: live.length, offset: old.length);
         await IOOverrides.runZoned(
           () => backend.compact([frame]),
           createFile: (_) => compactFile,
         );
 
-        verify(() => compactFile.rename('box.hive')).called(1);
-        verify(compactFile.delete).called(1);
-        verify(file.open).called(1);
-        verify(() => file.open(mode: FileMode.writeOnlyAppend)).called(1);
+        verify(() => compactFile.rename(file.path)).called(1);
+        expect(await temp.exists(), isFalse);
+        expect(await file.readAsBytes(), original);
         expect(backend.supportsCompaction, isFalse);
-        expect(frame.offset, 42);
+        expect(frame.offset, old.length);
+        expect(backend.writeOffset, original.length);
+        expect(await backend.readValue(frame), 'value');
+        expect(await backend.writeRaf.length(), original.length);
       });
 
       test('rethrows cross-device error (17) on non-Windows', () async {
