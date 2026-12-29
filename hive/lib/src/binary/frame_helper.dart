@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/binary/binary_reader_impl.dart';
+import 'package:hive_ce/src/binary/frame.dart';
 import 'package:hive_ce/src/box/keystore.dart';
 
 /// Not part of public API
@@ -16,6 +18,8 @@ class FrameHelper {
     bool verbatim = false,
   }) {
     final reader = BinaryReaderImpl(bytes, registry);
+    final errors = Map<Frame, AsyncError>.identity();
+    var recoveryOffset = -1;
 
     while (reader.availableBytes != 0) {
       final frameOffset = reader.usedBytes;
@@ -26,12 +30,21 @@ class FrameHelper {
         lazy: false,
         frameOffset: frameOffset,
         verbatim: verbatim,
+        deferredErrors: errors,
       );
-      if (frame == null) return frameOffset;
+      if (frame == null) {
+        recoveryOffset = frameOffset;
+        break;
+      }
 
-      keystore.insert(frame, notify: false);
+      errors.remove(keystore.insert(frame, notify: false));
     }
 
-    return -1;
+    if (errors.isNotEmpty) {
+      final error = errors.values.first;
+      Error.throwWithStackTrace(error.error, error.stackTrace);
+    }
+
+    return recoveryOffset;
   }
 }

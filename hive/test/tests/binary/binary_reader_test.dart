@@ -445,6 +445,12 @@ void main() {
           offset += frameBytesEncrypted[i].length;
         }
       });
+
+      test('rethrows read errors immediately by default', () {
+        final registry = TypeRegistryImpl()..resetAdapters();
+        final reader = BinaryReaderImpl(frameBytes.last, registry);
+        expect(reader.readFrame, throwsHiveError(['unknown typeId']));
+      });
     });
 
     group('.read()', () {

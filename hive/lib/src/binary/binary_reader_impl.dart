@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -277,6 +278,7 @@ class BinaryReaderImpl extends BinaryReader {
     bool lazy = false,
     int frameOffset = 0,
     bool verbatim = false,
+    Map<Frame, AsyncError>? deferredErrors,
   }) {
     // frame length is stored on 4 bytes
     if (availableBytes < 4) return null;
@@ -329,10 +331,14 @@ class BinaryReaderImpl extends BinaryReader {
       frame = Frame.lazy(key);
     } else if (verbatim) {
       frame = Frame(key, viewBytes(availableBytes));
-    } else if (cipher == null) {
-      frame = Frame(key, read());
     } else {
-      frame = Frame(key, readEncrypted(cipher));
+      try {
+        frame = Frame(key, cipher == null ? read() : readEncrypted(cipher));
+      } catch (e, st) {
+        if (deferredErrors == null) rethrow;
+        frame = Frame(key, null);
+        deferredErrors[frame] = AsyncError(e, st);
+      }
     }
 
     frame
