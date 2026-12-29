@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/binary/frame.dart';
@@ -205,19 +206,14 @@ class Keystore<E> {
   }
 
   /// Not part of public API
-  void hydrateFrames(Object? Function(Frame frame) readValue) {
-    _store.replaceValues((frame) {
-      final value = readValue(frame);
+  void decodeValues(Object? Function(Uint8List bytes) decode) {
+    for (final frame in frames) {
+      final value = decode(frame.value as Uint8List);
       if (value is HiveObjectMixin) {
         value.init(frame.key, _box);
       }
-      return Frame(
-        frame.key,
-        value,
-        length: frame.length,
-        offset: frame.offset,
-      );
-    });
+      frame.value = value;
+    }
   }
 
   /// Not part of public API

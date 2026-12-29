@@ -429,11 +429,12 @@ IsolatedHive to prevent this in the future. Examples of isolate usage include:
     return valueReader.read();
   }
 
-  /// Reads a single value bounded to [length] bytes, advancing past any unread
-  /// trailing bytes.
+  /// Reads a value at [offset] or the current position, skipping any unread
+  /// bytes within [length].
   ///
   /// Not part of public API
-  dynamic readValue(int length, {HiveCipher? cipher}) {
+  dynamic readValue(int length, {HiveCipher? cipher, int? offset}) {
+    if (offset != null) _offset = offset;
     _limitAvailableBytes(length);
     try {
       return cipher == null ? read() : readEncrypted(cipher);
@@ -441,20 +442,5 @@ IsolatedHive to prevent this in the future. Examples of isolate usage include:
       skip(availableBytes);
       _resetLimit();
     }
-  }
-
-  /// Reads the value of an already-validated frame at [frameOffset], skipping
-  /// the frame header, key, and trailing CRC.
-  ///
-  /// Not part of public API
-  dynamic readFrameValue(int frameOffset, {HiveCipher? cipher}) {
-    final frameLength = _buffer.readUint32(frameOffset);
-    final keyTypeOffset = frameOffset + 4;
-    final valueOffset = _buffer[keyTypeOffset] == FrameKeyType.uintT
-        ? keyTypeOffset + 5
-        : keyTypeOffset + 2 + _buffer[keyTypeOffset + 1];
-    final valueLength = frameOffset + frameLength - 4 - valueOffset;
-    _offset = valueOffset;
-    return readValue(valueLength, cipher: cipher);
   }
 }

@@ -24,9 +24,8 @@ class FrameHelper {
       final frame = reader.readFrame(
         cipher: cipher,
         keyCrc: keyCrc,
-        lazy: !verbatim,
         frameOffset: frameOffset,
-        verbatim: verbatim,
+        verbatim: true,
       );
       if (frame == null) {
         recoveryOffset = frameOffset;
@@ -36,9 +35,14 @@ class FrameHelper {
       keystore.insert(frame, notify: false);
     }
 
+    // Overwritten or deleted values may need adapters that no longer exist.
     if (!verbatim) {
-      keystore.hydrateFrames(
-        (frame) => reader.readFrameValue(frame.offset, cipher: cipher),
+      keystore.decodeValues(
+        (view) => reader.readValue(
+          view.length,
+          cipher: cipher,
+          offset: view.offsetInBytes - bytes.offsetInBytes,
+        ),
       );
     }
 

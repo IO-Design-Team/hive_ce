@@ -38,15 +38,6 @@ class IndexableSkipList<K, V> {
   Iterable<V> get values => _ValueIterable(_head);
 
   /// Not part of public API
-  void replaceValues(V Function(V value) update) {
-    var current = _head.next[0];
-    while (current != null) {
-      current.value = update(current.value as V);
-      current = current.next[0];
-    }
-  }
-
-  /// Not part of public API
   V? insert(K key, V? value) {
     final existingNode = _getNode(key, recordPath: true);
     if (existingNode != null) {

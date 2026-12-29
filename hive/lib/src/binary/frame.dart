@@ -5,8 +5,10 @@ class Frame {
   /// Not part of public API
   final Object key;
 
+  /// During box opening, the decoded value replaces the raw byte view.
+  ///
   /// Not part of public API
-  final Object? value;
+  Object? value;
 
   /// Not part of public API
   final bool deleted;
