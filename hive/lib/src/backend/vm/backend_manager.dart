@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/backend/storage_backend.dart';
-import 'package:hive_ce/src/backend/vm/file_replace.dart';
 import 'package:hive_ce/src/backend/vm/storage_backend_vm.dart';
 import 'package:hive_ce/src/util/logger.dart';
 import 'package:meta/meta.dart';
@@ -61,12 +60,12 @@ class BackendManager implements BackendManagerInterface {
 
     if (await hiveFile.exists()) {
       if (await compactedFile.exists()) {
-        await deleteFileWithRetry(compactedFile);
+        await compactedFile.delete();
       }
       return hiveFile;
     } else if (await compactedFile.exists()) {
       Logger.i('Restoring compacted file.');
-      return await replaceFile(compactedFile, hiveFile);
+      return await compactedFile.rename(hiveFile.path);
     } else {
       await hiveFile.create();
       return hiveFile;

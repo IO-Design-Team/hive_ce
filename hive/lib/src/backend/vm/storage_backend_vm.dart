@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/backend/lock_props.dart';
 import 'package:hive_ce/src/backend/storage_backend.dart';
-import 'package:hive_ce/src/backend/vm/file_replace.dart';
 import 'package:hive_ce/src/backend/vm/read_write_sync.dart';
 import 'package:hive_ce/src/binary/binary_reader_impl.dart';
 import 'package:hive_ce/src/binary/binary_writer_impl.dart';
@@ -342,34 +341,28 @@ class StorageBackendVm extends StorageBackend {
       } finally {
         await fileIo.close(compactRaf);
         if (!writeSucceeded) {
-          await deleteFileWithRetry(compactFile);
+          await fileIo.delete(compactFile);
         }
       }
 
       await fileIo.close(readRaf);
       await fileIo.close(writeRaf);
 
-      var targetIntact = true;
       try {
-        // This can fail on some systems
-        await replaceFile(
-          compactFile,
-          _file,
-          deleteTarget: () async {
-            await deleteFileWithRetry(_file);
-            targetIntact = false;
-          },
+        await _renameCompactFile(compactFile);
+      } on FileSystemException catch (e) {
+        await fileIo.delete(compactFile);
+        if (!Platform.isWindows || e.osError?.errorCode != 17) rethrow;
+
+        // A cross-device rename can't safely replace the original box.
+        supportsCompaction = false;
+        Logger.w(
+          'Windows reported a cross-device rename for $path. '
+          'Skipping compaction until the box is reopened.',
         );
-        targetIntact = true;
-      } catch (_) {
-        if (targetIntact) {
-          await deleteFileBestEffort(compactFile);
-        }
-        rethrow;
+        return;
       } finally {
-        if (targetIntact) {
-          await open();
-        }
+        await open();
       }
 
       var offset = 0;
@@ -379,6 +372,24 @@ class StorageBackendVm extends StorageBackend {
         offset += frame.requireLength;
       }
     }).whenComplete(() => _compactionFuture = null);
+  }
+
+  Future<void> _renameCompactFile(File compactFile) async {
+    var delay = const Duration(milliseconds: 10);
+    for (var attempt = 1;; attempt++) {
+      try {
+        await fileIo.rename(compactFile, path);
+        return;
+      } on FileSystemException catch (e) {
+        // Windows can briefly deny access (5) or report a sharing violation (32).
+        final code = e.osError?.errorCode;
+        if (!Platform.isWindows || attempt >= 5 || (code != 5 && code != 32)) {
+          rethrow;
+        }
+        await Future<void>.delayed(delay);
+        delay *= 2;
+      }
+    }
   }
 
   @override
