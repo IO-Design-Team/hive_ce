@@ -28,6 +28,13 @@ extension on Frame {
 /// Storage backend for the Dart VM
 class StorageBackendVm extends StorageBackend {
   static const _writeBatchThreshold = 64 * 1024;
+  static const _winErrorAccessDenied = 5;
+  static const _winErrorNotSameDevice = 17;
+  static const _winErrorSharingViolation = 32;
+  static const _winRetryableRenameErrors = {
+    _winErrorAccessDenied,
+    _winErrorSharingViolation,
+  };
 
   final File _file;
   final File _lockFile;
@@ -37,6 +44,7 @@ class StorageBackendVm extends StorageBackend {
   final FrameIoHelper _frameHelper;
 
   final ReadWriteSync _sync;
+  final bool _isWindows;
 
   /// Not part of public API
   ///
@@ -77,7 +85,8 @@ class StorageBackendVm extends StorageBackend {
     this._cipher,
     this._keyCrc,
   )   : _frameHelper = FrameIoHelper(),
-        _sync = ReadWriteSync();
+        _sync = ReadWriteSync(),
+        _isWindows = Platform.isWindows;
 
   /// Not part of public API
   StorageBackendVm.debug(
@@ -87,8 +96,9 @@ class StorageBackendVm extends StorageBackend {
     this._cipher,
     this._keyCrc,
     this._frameHelper,
-    this._sync,
-  );
+    this._sync, {
+    bool? isWindows,
+  }) : _isWindows = isWindows ?? Platform.isWindows;
 
   @override
   String get path => _file.path;
@@ -349,11 +359,20 @@ class StorageBackendVm extends StorageBackend {
       await fileIo.close(writeRaf);
 
       try {
-        // This can fail on some systems
-        await fileIo.rename(compactFile, path);
-      } catch (e) {
-        await compactFile.delete();
-        rethrow;
+        await _renameCompactFile(compactFile);
+      } on FileSystemException catch (e) {
+        await fileIo.delete(compactFile);
+        if (!_isWindows || e.osError?.errorCode != _winErrorNotSameDevice) {
+          rethrow;
+        }
+
+        // A cross-device rename can't safely replace the original box.
+        supportsCompaction = false;
+        Logger.w(
+          'Windows reported a cross-device rename for $path. '
+          'Skipping compaction until the box is reopened.',
+        );
+        return;
       } finally {
         await open();
       }
@@ -365,6 +384,24 @@ class StorageBackendVm extends StorageBackend {
         offset += frame.requireLength;
       }
     }).whenComplete(() => _compactionFuture = null);
+  }
+
+  Future<void> _renameCompactFile(File compactFile) async {
+    var delay = const Duration(milliseconds: 10);
+    for (var attempt = 1;; attempt++) {
+      try {
+        await fileIo.rename(compactFile, path);
+        return;
+      } on FileSystemException catch (e) {
+        if (!_isWindows ||
+            attempt >= 5 ||
+            !_winRetryableRenameErrors.contains(e.osError?.errorCode)) {
+          rethrow;
+        }
+        await Future<void>.delayed(delay);
+        delay *= 2;
+      }
+    }
   }
 
   @override

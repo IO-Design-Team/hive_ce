@@ -49,6 +49,7 @@ StorageBackendVm _getBackend({
   ReadWriteSync? sync,
   RandomAccessFile? readRaf,
   RandomAccessFile? writeRaf,
+  bool? isWindows,
 }) {
   final backend = StorageBackendVm.debug(
     file ?? MockFile(),
@@ -58,6 +59,7 @@ StorageBackendVm _getBackend({
     keyCrc,
     ioHelper ?? MockFrameIoHelper(),
     sync ?? ReadWriteSync(),
+    isWindows: isWindows,
   );
   if (readRaf != null) {
     backend.readRaf = readRaf;
@@ -684,6 +686,163 @@ void main() {
       verify(compactRaf.close).called(1);
       verify(compactFile.delete).called(1);
       verifyNever(() => compactFile.rename(any()));
+    });
+
+    group('.compact() rename handling', () {
+      ({
+        StorageBackendVm backend,
+        MockFile file,
+        MockFile compactFile,
+      }) setupCompactMocks({required bool isWindows}) {
+        final file = MockFile();
+        final readRaf = MockRandomAccessFile();
+        final writeRaf = MockRandomAccessFile();
+        final compactFile = MockFile();
+        final compactRaf = MockRandomAccessFile();
+
+        when(() => file.path).thenReturn('box.hive');
+        when(file.open).thenAnswer((_) async => readRaf);
+        when(() => file.open(mode: FileMode.writeOnlyAppend))
+            .thenAnswer((_) async => writeRaf);
+        when(writeRaf.length).thenAnswer((_) async => 4);
+        when(() => readRaf.setPosition(any())).thenAnswer((_) async => readRaf);
+        when(() => readRaf.readInto(any(), any(), any()))
+            .thenAnswer((_) async => 4);
+        returnFutureVoid(when(readRaf.close));
+        returnFutureVoid(when(writeRaf.close));
+
+        when(() => compactFile.open(mode: FileMode.write))
+            .thenAnswer((_) async => compactRaf);
+        when(() => compactRaf.writeFrom(any()))
+            .thenAnswer((_) async => compactRaf);
+        when(compactRaf.flush).thenAnswer((_) async => compactRaf);
+        returnFutureVoid(when(compactRaf.close));
+        when(compactFile.delete).thenAnswer((_) async => compactFile);
+
+        final backend = _getBackend(
+          file: file,
+          readRaf: readRaf,
+          writeRaf: writeRaf,
+          isWindows: isWindows,
+        );
+        return (backend: backend, file: file, compactFile: compactFile);
+      }
+
+      FileSystemException renameError(int code) => FileSystemException(
+            'rename failed',
+            'box.hive',
+            OSError('err', code),
+          );
+
+      Future<void> compactExpectingFailure({
+        required bool isWindows,
+        required int code,
+        required int renameCalls,
+      }) async {
+        final (:backend, :file, :compactFile) =
+            setupCompactMocks(isWindows: isWindows);
+        when(() => compactFile.rename('box.hive')).thenThrow(renameError(code));
+
+        await IOOverrides.runZoned(
+          () => expectLater(
+            () =>
+                backend.compact([Frame('key', 'value', length: 4, offset: 0)]),
+            throwsA(isA<FileSystemException>()),
+          ),
+          createFile: (_) => compactFile,
+        );
+
+        verify(() => compactFile.rename('box.hive')).called(renameCalls);
+        verify(compactFile.delete).called(1);
+        verify(file.open).called(1);
+        verify(() => file.open(mode: FileMode.writeOnlyAppend)).called(1);
+        expect(backend.supportsCompaction, isTrue);
+      }
+
+      test(
+          'retries Windows transient lock errors (5 and 32) until rename succeeds',
+          () async {
+        final (:backend, :file, :compactFile) =
+            setupCompactMocks(isWindows: true);
+        var attempts = 0;
+        when(() => compactFile.rename('box.hive')).thenAnswer((_) async {
+          attempts++;
+          if (attempts == 1) throw renameError(5);
+          if (attempts == 2) throw renameError(32);
+          return file;
+        });
+
+        final frame = Frame('key', 'value', length: 4, offset: 42);
+        await IOOverrides.runZoned(
+          () => backend.compact([frame]),
+          createFile: (_) => compactFile,
+        );
+
+        verify(() => compactFile.rename('box.hive')).called(3);
+        verifyNever(compactFile.delete);
+        expect(frame.offset, 0);
+        expect(backend.supportsCompaction, isTrue);
+      });
+
+      test('rethrows after 5 Windows transient lock errors', () async {
+        await compactExpectingFailure(
+          isWindows: true,
+          code: 5,
+          renameCalls: 5,
+        );
+      });
+
+      test('does not retry or suppress non-matching rename errors', () async {
+        for (final (:isWindows, :code) in [
+          (isWindows: false, code: 5),
+          (isWindows: true, code: 2),
+          (isWindows: false, code: 17),
+        ]) {
+          await compactExpectingFailure(
+            isWindows: isWindows,
+            code: code,
+            renameCalls: 1,
+          );
+        }
+      });
+
+      test('keeps the original box on Windows cross-device error (17)',
+          () async {
+        final dir = await getTempDir();
+        addTearDown(() => dir.delete(recursive: true));
+        final file = File(path.join(dir.path, 'box.hive'));
+        final old = getFrameBytes([Frame('key', 'old')]);
+        final live = getFrameBytes([Frame('key', 'value')]);
+        final original = [...old, ...live];
+        await file.writeAsBytes(original);
+        final backend = _getBackend(file: file, isWindows: true)
+          ..registry = TypeRegistryImpl.nullImpl;
+        await backend.open();
+        addTearDown(backend.close);
+
+        final temp = File(path.join(dir.path, 'box.hivec'));
+        final compactFile = MockFile();
+        when(() => compactFile.open(mode: FileMode.write))
+            .thenAnswer((_) => temp.open(mode: FileMode.write));
+        when(compactFile.delete).thenAnswer((_) => temp.delete());
+        when(() => compactFile.rename(file.path)).thenThrow(renameError(17));
+
+        final frame =
+            Frame.lazy('key', length: live.length, offset: old.length);
+        await IOOverrides.runZoned(
+          () => backend.compact([frame]),
+          createFile: (_) => compactFile,
+        );
+
+        verify(() => compactFile.rename(file.path)).called(1);
+        expect(await temp.exists(), isFalse);
+        expect(await file.readAsBytes(), original);
+        expect(backend.supportsCompaction, isFalse);
+        expect(frame.offset, old.length);
+        expect(backend.writeOffset, original.length);
+        expect(await backend.readValue(frame), 'value');
+        expect(await backend.writeRaf.length(), original.length);
+      });
     });
 
     test('.clear()', () async {
