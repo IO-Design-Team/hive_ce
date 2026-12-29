@@ -37,8 +37,7 @@ class FrameHelper {
         break;
       }
 
-      final previous = keystore.insert(frame, notify: false);
-      if (previous != null && errors.isNotEmpty) errors.remove(previous);
+      errors.remove(keystore.insert(frame, notify: false));
     }
 
     if (errors.isNotEmpty) {
