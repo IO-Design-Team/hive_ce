@@ -161,7 +161,7 @@ void main() {
       final output2 =
           await captureOutput(() => bw.writeInt(BinaryWriterImpl.maxInt))
               .toList();
-      expect(output2, contains(HiveWarning.bigInt));
+      expect(output2, contains(HiveWarning.bigInt.message));
 
       bw = getWriter();
       bw.writeInt(BinaryWriterImpl.maxInt + 1);

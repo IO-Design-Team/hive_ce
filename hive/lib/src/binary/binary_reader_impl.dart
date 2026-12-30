@@ -20,8 +20,6 @@ class BinaryReaderImpl extends BinaryReader {
   int _bufferLimit;
   var _offset = 0;
 
-  var _crcRecomputeWarningPrinted = false;
-
   /// Not part of public API
   BinaryReaderImpl(this._buffer, TypeRegistry typeRegistry, [int? bufferLength])
       : _byteData = ByteData.view(_buffer.buffer, _buffer.offsetInBytes),
@@ -311,10 +309,7 @@ class BinaryReaderImpl extends BinaryReader {
         );
         if (computedCrc2 != crc) return null;
 
-        if (Logger.crcRecomputeWarning && !_crcRecomputeWarningPrinted) {
-          Logger.w(HiveWarning.crcRecomputeNeeded);
-          _crcRecomputeWarningPrinted = true;
-        }
+        HiveWarning.crcRecompute.log();
       } else {
         return null;
       }

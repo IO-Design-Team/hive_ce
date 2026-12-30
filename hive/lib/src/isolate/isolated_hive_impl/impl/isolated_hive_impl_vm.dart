@@ -75,8 +75,8 @@ class IsolatedHiveImpl extends TypeRegistryImpl
     if (_connection == null) {
       _isolateNameServer = isolateNameServer;
 
-      if (Logger.noIsolateNameServerWarning && _isolateNameServer == null) {
-        Logger.w(HiveWarning.noIsolateNameServer);
+      if (_isolateNameServer == null) {
+        HiveWarning.noIsolateNameServer.log();
       }
 
       final send =
@@ -109,7 +109,7 @@ class IsolatedHiveImpl extends TypeRegistryImpl
 
     return await _hiveChannel.invokeMethod(
       'init',
-      {'path': path, 'logger_level': Logger.level.name},
+      {'path': path, 'logger_config': loggerConfig},
     );
   }
 

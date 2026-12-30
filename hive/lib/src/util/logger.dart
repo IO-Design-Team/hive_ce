@@ -1,55 +1,62 @@
 import 'package:hive_ce/src/isolate/isolate_debug_name/isolate_debug_name.dart';
 import 'package:hive_ce/src/util/debug_utils.dart';
+import 'package:meta/meta.dart';
+
+part 'warnings.dart';
+
+final _defaultLevel = kDebugMode ? LoggerLevel.debug : LoggerLevel.info;
+final _warningFlags = List.filled(HiveWarning.values.length, true);
+final _loggedWarnings = List.filled(HiveWarning.values.length, false);
 
 /// Configures the logging behavior of Hive
 abstract class Logger {
   /// The overall logging level
-  static var level = kDebugMode ? LoggerLevel.debug : LoggerLevel.info;
+  static var level = _defaultLevel;
 
   /// If the big int warning is enabled
-  static var bigIntWarning = true;
+  static bool get bigIntWarning => HiveWarning.bigInt.enabled;
+  static set bigIntWarning(bool value) => HiveWarning.bigInt.enabled = value;
 
   /// If the unsafe isolate warning is enabled
-  static var unsafeIsolateWarning = true;
+  static bool get unsafeIsolateWarning => HiveWarning.unsafeIsolate.enabled;
+  static set unsafeIsolateWarning(bool value) =>
+      HiveWarning.unsafeIsolate.enabled = value;
 
   /// If the unmatched isolation warning is enabled
-  static var unmatchedIsolationWarning = true;
+  static bool get unmatchedIsolationWarning =>
+      HiveWarning.unmatchedIsolation.enabled;
+  static set unmatchedIsolationWarning(bool value) =>
+      HiveWarning.unmatchedIsolation.enabled = value;
 
   /// If the no isolate name server warning is enabled
-  static var noIsolateNameServerWarning = true;
+  static bool get noIsolateNameServerWarning =>
+      HiveWarning.noIsolateNameServer.enabled;
+  static set noIsolateNameServerWarning(bool value) =>
+      HiveWarning.noIsolateNameServer.enabled = value;
 
   /// If the crc recompute warning is enabled
-  static var crcRecomputeWarning = true;
+  static bool get crcRecomputeWarning => HiveWarning.crcRecompute.enabled;
+  static set crcRecomputeWarning(bool value) =>
+      HiveWarning.crcRecompute.enabled = value;
+
+  static void _log(LoggerLevel logLevel, Object? message) {
+    if (level.index <= logLevel.index) print(message);
+  }
 
   /// Log a verbose message
-  static void v(Object? message) {
-    if (level.index > LoggerLevel.verbose.index) return;
-    print(message);
-  }
+  static void v(Object? message) => _log(LoggerLevel.verbose, message);
 
   /// Log a debug message
-  static void d(Object? message) {
-    if (level.index > LoggerLevel.debug.index) return;
-    print(message);
-  }
+  static void d(Object? message) => _log(LoggerLevel.debug, message);
 
   /// Log an informational message
-  static void i(Object? message) {
-    if (level.index > LoggerLevel.info.index) return;
-    print(message);
-  }
+  static void i(Object? message) => _log(LoggerLevel.info, message);
 
   /// Log a warning message
-  static void w(Object? message) {
-    if (level.index > LoggerLevel.warn.index) return;
-    print(message);
-  }
+  static void w(Object? message) => _log(LoggerLevel.warn, message);
 
   /// Log an error message
-  static void e(Object? message) {
-    if (level.index > LoggerLevel.error.index) return;
-    print(message);
-  }
+  static void e(Object? message) => _log(LoggerLevel.error, message);
 
   /// Log a message for an event that should not be possible
   static void wtf(Object? message) => print(message);
@@ -73,68 +80,43 @@ enum LoggerLevel {
   error;
 }
 
-/// Warning messages from Hive
-abstract class HiveWarning {
-  const HiveWarning._();
+/// Handles warning suppression in the current isolate.
+extension WarningLogging on HiveWarning {
+  /// Whether this warning is enabled.
+  bool get enabled => _warningFlags[index];
+  set enabled(bool value) => _warningFlags[index] = value;
 
-  /// Warning message printed when attempting to store an integer that is too large
-  static const bigInt =
-      'WARNING: Writing integer values greater than 2^53 will result in precision loss.'
-      ' This is due to Hive storing all numbers as 64 bit floats.'
-      ' Consider using a BigInt.';
+  /// Logs this warning if enabled, respecting [HiveWarning.once].
+  void log() {
+    if (!enabled || Logger.level.index > LoggerLevel.warn.index) return;
+    if (once) {
+      if (_loggedWarnings[index]) return;
+      _loggedWarnings[index] = true;
+    }
+    print(message);
+  }
+}
 
-  /// Warning message printed when accessing Hive from an unsafe isolate
-  static final unsafeIsolate = '''
-⚠️ WARNING: HIVE MULTI-ISOLATE RISK DETECTED ⚠️
+/// The current isolate's logger settings in a sendable format for worker
+/// isolates.
+// Uses primitive types only so it can cross Isolate.spawnUri isolate groups.
+Map<String, Object> get loggerConfig => {
+      'level': Logger.level.name,
+      'warnings': List<bool>.of(_warningFlags),
+    };
+set loggerConfig(Map<Object?, Object?> config) {
+  Logger.level = LoggerLevel.values.byName(config['level'] as String);
+  _warningFlags.setRange(
+    0,
+    _warningFlags.length,
+    (config['warnings'] as List).cast<bool>(),
+  );
+}
 
-Accessing Hive from an unsafe isolate (current isolate: "$isolateDebugName")
-This can lead to DATA CORRUPTION as Hive boxes are not designed for concurrent
-access across isolates. Each isolate would maintain its own box cache,
-potentially causing data inconsistency and corruption.
-
-RECOMMENDED ACTIONS:
-- Use IsolatedHive instead
-
-''';
-
-  /// Warning for existing lock of unmatched isolation
-  static const unmatchedIsolation = '''
-⚠️ WARNING: HIVE MULTI-ISOLATE RISK DETECTED ⚠️
-
-You are opening this box with Hive, but this box was previously opened with
-IsolatedHive. This can lead to DATA CORRUPTION as Hive boxes are not designed
-for concurrent access across isolates. Each isolate would maintain its own box
-cache, potentially causing data inconsistency and corruption.
-
-RECOMMENDED ACTIONS:
-- ALWAYS use IsolatedHive to perform box operations when working with multiple
-  isolates
-''';
-
-  /// Warning message printed when using [IsolatedHive] without an [IsolateNameServer]
-  static final noIsolateNameServer = '''
-⚠️ WARNING: HIVE MULTI-ISOLATE RISK DETECTED ⚠️
-
-Using IsolatedHive without an IsolateNameServer is unsafe. This can lead to
-DATA CORRUPTION as Hive boxes are not designed for concurrent access across
-isolates. Using an IsolateNameServer allows IsolatedHive to maintain a single
-isolate for all Hive operations.
-
-RECOMMENDED ACTIONS:
-- Initialize IsolatedHive with IsolatedHive.initFlutter from hive_ce_flutter
-- Provide your own IsolateNameServer
-
-''';
-
-  /// Warning message printed when CRC recompute is needed
-  static const crcRecomputeNeeded = 'WARNING: CRC recompute needed for frame.'
-      ' This happens when IsolatedHive was used with encryption before it was properly handled.'
-      ' IsolatedHive will continue to work, but read performance may be degraded for old entries.'
-      ' To restore performance, rewrite all box entries.'
-      ' This only needs to be done once.'
-      '\n\nEXAMPLE:\n'
-      '''
-for (final key in await box.keys) {
-  await box.put(key, await box.get(key));
-}''';
+/// Restores defaults between tests.
+@visibleForTesting
+void resetLogger() {
+  Logger.level = _defaultLevel;
+  _warningFlags.fillRange(0, _warningFlags.length, true);
+  _loggedWarnings.fillRange(0, _loggedWarnings.length, false);
 }
