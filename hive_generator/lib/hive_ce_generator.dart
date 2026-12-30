@@ -33,7 +33,7 @@
 /// }
 /// ```
 ///
-/// See the [Generate adapters guide](https://docs.hive.isar.community/#/custom-objects/generate_adapters)
+/// See the [Generate adapters guide](https://docs.hive.isar.community/custom-objects/generate_adapters)
 /// for full usage details.
 library;
 

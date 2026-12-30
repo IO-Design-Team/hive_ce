@@ -47,4 +47,4 @@ void main() {
 }
 ```
 
-See the [Generate adapters guide](https://docs.hive.isar.community/#/custom-objects/generate_adapters) for full usage details, field converters, and schema migration.
+See the [Generate adapters guide](https://docs.hive.isar.community/custom-objects/generate_adapters) for full usage details, field converters, and schema migration.

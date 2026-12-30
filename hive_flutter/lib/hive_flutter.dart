@@ -4,10 +4,11 @@
 /// application code.
 ///
 /// Provides [HiveX.initFlutter] and [IsolatedHiveX.initFlutter] for automatic
-/// storage setup, built-in `ColorAdapter` and `TimeOfDayAdapter` registration,
-/// and automatic flushing of open boxes when the app is paused.
+/// storage setup, native zlib CRC32 and AES-256-CBC acceleration, built-in
+/// `ColorAdapter` and `TimeOfDayAdapter` registration, and automatic flushing
+/// of open boxes when the app is hidden or detached.
 ///
-/// See the [Hive CE Flutter documentation](https://docs.hive.isar.community/#/basics/hive_in_flutter)
+/// See the [Hive CE Flutter documentation](https://docs.hive.isar.community/basics/hive_in_flutter)
 /// for full usage details.
 library;
 
