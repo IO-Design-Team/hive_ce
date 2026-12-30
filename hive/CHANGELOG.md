@@ -1,3 +1,9 @@
+## 2.28.2
+
+- Propagates `HiveLogger` warning flags and log level to the `IsolatedHive` worker isolate on initialization
+- Deduplicates CRC recompute warnings to log once per isolate
+- Updates documentation link in unknown-type error message
+
 ## 2.28.1
 
 - Fixes `Hive.openBox` failing when an overwritten or deleted frame cannot be decoded
