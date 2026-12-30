@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:hive_ce/hive_ce.dart';
@@ -18,7 +17,7 @@ class FrameHelper {
     bool verbatim = false,
   }) {
     final reader = BinaryReaderImpl(bytes, registry);
-    final errors = Map<Frame, AsyncError>.identity();
+    final failedFrames = Set<Frame>.identity();
     var recoveryOffset = -1;
 
     while (reader.availableBytes != 0) {
@@ -30,19 +29,24 @@ class FrameHelper {
         lazy: false,
         frameOffset: frameOffset,
         verbatim: verbatim,
-        deferredErrors: errors,
+        failedFrames: failedFrames,
       );
       if (frame == null) {
         recoveryOffset = frameOffset;
         break;
       }
 
-      errors.remove(keystore.insert(frame, notify: false));
+      failedFrames.remove(keystore.insert(frame, notify: false));
     }
 
-    if (errors.isNotEmpty) {
-      final error = errors.values.first;
-      Error.throwWithStackTrace(error.error, error.stackTrace);
+    if (failedFrames.isNotEmpty) {
+      // Reproduce the first live error without retaining every stack trace.
+      final frame = failedFrames.first;
+      BinaryReaderImpl(bytes, registry)
+        ..skip(frame.offset)
+        ..readFrame(cipher: cipher, keyCrc: keyCrc);
+      // Even if the adapter succeeds on retry, the keystore has a placeholder.
+      throw HiveError('Could not read value for key ${frame.key}.');
     }
 
     return recoveryOffset;
