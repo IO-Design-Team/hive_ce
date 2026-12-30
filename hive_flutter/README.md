@@ -35,4 +35,4 @@ void main() async {
 }
 ```
 
-See the [Hive CE documentation](https://docs.hive.isar.community/#/basics/hive_in_flutter) for full usage details.
+See the [Hive CE documentation](https://docs.hive.isar.community/basics/hive_in_flutter) for full usage details.
