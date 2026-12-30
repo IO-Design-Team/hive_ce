@@ -16,10 +16,9 @@ Future<dynamic> handleHiveMethodCall(
 ) async {
   switch (call.method) {
     case 'init':
+      loggerConfig = call.arguments['logger_config'] as Map;
       Hive.init(call.arguments['path']);
       (Hive as HiveImpl).setIsolated();
-      final loggerLevel = call.arguments['logger_level'];
-      Logger.level = LoggerLevel.values.byName(loggerLevel);
     case 'openBox':
       final name = call.arguments['name'];
       final lazy = call.arguments['lazy'];

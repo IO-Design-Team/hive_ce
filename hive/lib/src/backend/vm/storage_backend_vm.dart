@@ -130,8 +130,8 @@ class StorageBackendVm extends StorageBackend {
       } catch (_) {
         props = LockProps();
       }
-      if (Logger.unmatchedIsolationWarning && props.isolated && !isolated) {
-        Logger.w(HiveWarning.unmatchedIsolation);
+      if (props.isolated && !isolated) {
+        HiveWarning.unmatchedIsolation.log();
       }
     }
 

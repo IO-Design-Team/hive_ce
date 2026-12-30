@@ -9,6 +9,7 @@ import 'package:hive_ce/hive_ce.dart';
 import 'package:hive_ce/src/crypto/aes_cbc_pkcs7.dart';
 import 'package:hive_ce/src/hive_impl.dart';
 import 'package:hive_ce/src/isolate/handler/isolate_entry_point.dart';
+import 'package:hive_ce/src/isolate/handler/isolated_hive_handler.dart';
 import 'package:hive_ce/src/isolate/isolated_hive_impl/hive_isolate.dart';
 import 'package:hive_ce/src/isolate/isolated_hive_impl/hive_isolate_name.dart';
 import 'package:hive_ce/src/isolate/isolated_hive_impl/isolated_hive_impl.dart';
@@ -123,9 +124,11 @@ void main() {
       });
 
       group('warnings', () {
+        tearDown(resetLogger);
+
         test('unsafe isolate', () async {
-          final patchedWarning =
-              HiveWarning.unsafeIsolate.replaceFirst(isolateNameRegex, '');
+          final patchedWarning = HiveWarning.unsafeIsolate.message
+              .replaceFirst(isolateNameRegex, '');
 
           final safeOutput = await Isolate.run(
             debugName: 'main',
@@ -175,7 +178,7 @@ void main() {
               await captureOutput(() => IsolatedHiveImpl().init(null)).toList();
           expect(
             unsafeOutput,
-            contains(HiveWarning.noIsolateNameServer),
+            contains(HiveWarning.noIsolateNameServer.message),
           );
 
           final safeOutput = await captureOutput(
@@ -203,7 +206,7 @@ void main() {
 
           expect(
             output,
-            contains(HiveWarning.unmatchedIsolation),
+            contains(HiveWarning.unmatchedIsolation.message),
           );
 
           await IsolatedHive.openBox('box2');
@@ -214,8 +217,40 @@ void main() {
 
           expect(
             ignoredOutput,
-            isNot(contains(HiveWarning.unmatchedIsolation)),
+            isNot(contains(HiveWarning.unmatchedIsolation.message)),
           );
+        });
+
+        test('syncs logger config to isolate on init', () async {
+          final hive = IsolatedHiveImpl();
+
+          HiveLogger.level = HiveLoggerLevel.error;
+          HiveLogger.crcRecomputeWarning = false;
+          HiveLogger.bigIntWarning = false;
+
+          (hive as HiveIsolate).entryPoint = (send) {
+            final connection = setupIsolate(send);
+            final hiveChannel = IsolateMethodChannel('hive', connection);
+            final testChannel = IsolateMethodChannel('test', connection);
+            hiveChannel.setMethodCallHandler(
+              (call) => handleHiveMethodCall(call, connection, {}),
+            );
+            testChannel.setMethodCallHandler(
+              (_) => (
+                HiveLogger.level,
+                HiveLogger.crcRecomputeWarning,
+                HiveLogger.bigIntWarning
+              ),
+            );
+          };
+
+          await hive.init(null, isolateNameServer: StubIns());
+          final connection = (hive as HiveIsolate).connection;
+          addTearDown(connection.close);
+
+          final channel = IsolateMethodChannel('test', connection);
+          final result = await channel.invokeMethod('');
+          expect(result, (HiveLoggerLevel.error, false, false));
         });
       });
 

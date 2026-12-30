@@ -52,11 +52,10 @@ class HiveImpl extends TypeRegistryImpl implements HiveInterface {
     HiveStorageBackendPreference backendPreference =
         HiveStorageBackendPreference.native,
   }) {
-    if (Logger.unsafeIsolateWarning &&
-        !{'main', hiveIsolateName}.contains(isolateDebugName) &&
+    if (!{'main', hiveIsolateName}.contains(isolateDebugName) &&
         // Do not print this warning if this code is running in a test
         !isolateDebugName.startsWith('test_suite')) {
-      Logger.w(HiveWarning.unsafeIsolate);
+      HiveWarning.unsafeIsolate.log();
     }
     homePath = path;
     _managerOverride = BackendManager.select(backendPreference);

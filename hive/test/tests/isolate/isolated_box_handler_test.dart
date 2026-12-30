@@ -184,7 +184,7 @@ void main() {
 
         await hiveChannel.invokeMethod('init', {
           'path': dir.path,
-          'logger_level': Logger.level.name,
+          'logger_config': loggerConfig,
         });
 
         final boxName = generateBoxName();

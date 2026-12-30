@@ -99,8 +99,8 @@ class BinaryWriterImpl extends BinaryWriter {
   @override
   void writeInt(int value) {
     // Web truncates values greater than 2^53 to 2^53
-    if (Logger.bigIntWarning && value >= maxInt) {
-      Logger.w(HiveWarning.bigInt);
+    if (value >= maxInt) {
+      HiveWarning.bigInt.log();
     }
     writeDouble(value.toDouble());
   }
