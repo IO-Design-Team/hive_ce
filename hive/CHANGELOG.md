@@ -1,3 +1,8 @@
+## 2.28.1
+
+- Fixes `Hive.openBox` failing when an overwritten or deleted frame cannot be decoded
+- Fixes VM compaction failing on transient Windows file locks by retrying the rename, and skips unsafe cross-device compaction on Windows
+
 ## 2.28.0
 
 - Adds support for native secure random IV acceleration via `installAes256CbcAccelerator` and `SecureRandomBytesAccelerator`
